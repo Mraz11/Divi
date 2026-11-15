@@ -158,24 +158,30 @@ def _go(step: Step, forward: bool, marker: str, solid: bool = False) -> None:
     button.mark(marker)
 
 
-def journey_bar(step: Step, maps_only: bool = False) -> None:
-    """'Step 2 of 8': which engine this is, what you do here, where it stands, back and next."""
+def journey_bar(step: Step, maps_only: bool = False, title: str = "") -> None:
+    """The page head: 'Step 2 of 8', the screen title, what you do here, where it stands, back
+    and next."""
     spec = engine(step.engine)
     state = projects.state_of(step.engine)
-    with ui.card().classes("w-full av-note-info").mark("journey-bar"):
-        with ui.row().classes("w-full items-center gap-2"):
-            ui.badge(f"Step {step.number} of {TOTAL}").props("color=primary").mark("step-badge")
-            ui.label(spec.name).classes("av-label")
-            ui.space()
-            ui.chip(
-                state.label,
-                icon="check_circle" if state.done else "radio_button_unchecked",
-                color="positive" if state.done else "grey-5",
-            ).props("dense").mark("step-status")
-        ui.label(step.what).classes("text-sm font-medium")
-        ui.label(state.detail).classes("text-sm av-muted").mark("step-detail")
+    with (
+        ui.element("section").classes("w-full av-pagehead").mark("journey-bar"),
+        ui.row().classes("w-full items-end gap-4 no-wrap av-pagehead-row"),
+    ):
+        with ui.column().classes("gap-1 grow min-w-0"):
+            with ui.row().classes("items-center gap-2"):
+                ui.label(f"Step {step.number} of {TOTAL}").classes("av-step").mark("step-badge")
+                ui.label(spec.name).classes("av-step-name")
+                ui.chip(
+                    state.label,
+                    icon="check_circle" if state.done else "radio_button_unchecked",
+                    color="positive" if state.done else "grey-5",
+                ).props("dense").classes("q-ml-sm").mark("step-status")
+            if title:
+                ui.label(title).classes("av-title")
+            ui.label(step.what).classes("text-base")
+            ui.label(state.detail).classes("text-sm av-muted").mark("step-detail")
         before, after = neighbours(step, maps_only)
-        with ui.row().classes("w-full gap-2 items-center").mark("journey-moves"):
+        with ui.row().classes("gap-2 items-center no-wrap av-pagehead-moves").mark("journey-moves"):
             if before is not None:
                 _go(before, False, "back-button")
             ui.space()
@@ -184,27 +190,30 @@ def journey_bar(step: Step, maps_only: bool = False) -> None:
 
 
 def next_step_card(step: Step, maps_only: bool = False) -> None:
-    """At the bottom of a screen: back, and where to go once this one is done."""
+    """At the foot of a screen: back, and where to go once this one is done."""
     before, after = neighbours(step, maps_only)
-    with ui.card().classes("w-full av-note-info").mark("next-step"):
-        if after is not None:
-            ui.label("When you are done here").classes("font-bold")
-            ui.label(after.what).classes("text-sm")
-        else:
-            ui.label("That is the whole journey").classes("font-bold")
-            ui.label(
-                "Open the maps folder to see your maps, measurements and the report. To "
-                "fly somewhere else, start a new project: nothing is deleted."
-            ).classes("text-sm")
-        with ui.row().classes("w-full gap-2 items-center"):
+    with (
+        ui.element("section").classes("w-full av-pagefoot").mark("next-step"),
+        ui.row().classes("w-full items-center gap-4 av-pagehead-row no-wrap"),
+    ):
+        with ui.column().classes("gap-0 grow min-w-0"):
+            if after is not None:
+                ui.label("When you are done here").classes("font-bold")
+                ui.label(after.what).classes("text-sm av-muted")
+            else:
+                ui.label("That is the whole journey").classes("font-bold")
+                ui.label(
+                    "Open the maps folder to see your maps, measurements and the report. To "
+                    "fly somewhere else, start a new project: nothing is deleted."
+                ).classes("text-sm av-muted")
+        with ui.row().classes("gap-2 items-center no-wrap av-pagehead-moves"):
             if before is not None:
                 _go(before, False, "back-step-button")
-            ui.space()
             if after is not None:
                 _go(after, True, "next-step-button", solid=True)
             elif not maps_only:
                 ui.button("Start a new project", icon="replay", on_click=ask_new_project).props(
-                    "no-caps"
+                    "no-caps color=primary"
                 ).mark("next-step-button")
 
 

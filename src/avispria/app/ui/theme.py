@@ -18,8 +18,9 @@ reaches against white or near-black, so labels on the fills are dark ink and sma
 page uses a measured darker (light mode) or brighter (dark mode) shade of the same hue. Errors
 need a colour of their own that means "stop": a brick red that sits with the logo's warm yellow.
 
-Light: a pale lichen page and white cards. Dark: a forest-night page with the same three hues
-glowing brighter for text and data overlays.
+Light: a quiet grey page and white panels. Dark: a near-black page with the same three hues
+glowing brighter for text and data overlays. The greys stay nearly neutral so the logo's colours
+and the maps carry the colour.
 """
 
 from __future__ import annotations
@@ -58,8 +59,8 @@ def contrast_ratio(a: str, b: str) -> float:
 
 # the logo
 VEG, AGRI, URBAN, INK = "#669762", "#DBB241", "#7A96AA", "#47545E"
-WHITE, MIST = "#FFFFFF", "#EDF1EE"  # MIST: pale lichen, the page behind white cards
-NIGHT, CONSOLE, DEEP = "#0E1714", "#15211D", "#10181C"  # forest night page, dark cards, label ink
+WHITE, MIST = "#FFFFFF", "#EEF0EF"  # MIST: a quiet grey, the page behind white panels
+NIGHT, CONSOLE, DEEP = "#121716", "#1A201F", "#10181C"  # night page, dark panels, label ink
 DANGER = "#C4513C"  # errors only
 
 
@@ -106,8 +107,8 @@ LIGHT = Palette(
     name="light",
     bg=MIST,
     surface=WHITE,
-    surface_2="#EEF2EF",
-    border="#C6D0CA",  # the 1px wireframe around every block
+    surface_2="#F4F6F5",
+    border="#D3D9D6",  # the 1px wireframe around every block
     border_strong="#7B8891",
     text="#17221E",
     muted="#4F5E58",

@@ -1,4 +1,8 @@
-Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo) Archivo-Italic[wdth,wght].ttf: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+IBM Plex Sans (variable, wght) and IBM Plex Mono (Regular, SemiBold), latin and latin-ext subsets,
+from https://github.com/IBM/plex via the Fontsource packages.
+
+Copyright 2017 IBM Corp. All rights reserved. (IBM Plex Mono)
+Copyright 2019 IBM Corp. All rights reserved. (IBM Plex Sans)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

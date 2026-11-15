@@ -23,25 +23,26 @@ from avispria.core.pipeline import diagram
 from avispria.core.report_text import LIMITS, findings, key_numbers, methods, num, references
 from avispria.core.version import __version__
 
-FONTS = (  # (family, file): Archivo for text, JetBrains Mono for numbers, as in the program
-    ("Archivo", "archivo-latin.woff2"),
-    ("Archivo", "archivo-latin-ext.woff2"),
-    ("JetBrains Mono", "jetbrains-mono-latin.woff2"),
-    ("JetBrains Mono", "jetbrains-mono-latin-ext.woff2"),
+FONTS = (  # (family, weight, file): Plex Sans for text, Plex Mono for numbers, as in the program
+    ("IBM Plex Sans", "100 700", "plex-sans-latin.woff2"),
+    ("IBM Plex Sans", "100 700", "plex-sans-latin-ext.woff2"),
+    ("IBM Plex Mono", "400", "plex-mono-latin-400.woff2"),
+    ("IBM Plex Mono", "600", "plex-mono-latin-600.woff2"),
+    ("IBM Plex Mono", "400", "plex-mono-latin-ext-400.woff2"),
+    ("IBM Plex Mono", "600", "plex-mono-latin-ext-600.woff2"),
 )
 
 
 def _font_faces() -> str:
     folder = files("avispria.app.ui") / "assets" / "fonts"
     faces = []
-    for family, name in FONTS:
+    for family, weight, name in FONTS:
         try:
             data = base64.b64encode((folder / name).read_bytes()).decode("ascii")
         except OSError:
             continue
-        stretch = "font-stretch:62% 125%;" if family == "Archivo" else ""
         faces.append(
-            f"@font-face{{font-family:'{family}';font-weight:100 900;{stretch}"
+            f"@font-face{{font-family:'{family}';font-weight:{weight};"
             f"src:url(data:font/woff2;base64,{data}) format('woff2')}}"
         )
     return "".join(faces)
@@ -56,25 +57,25 @@ def _style() -> str:
 --accent:{p.primary};--accent-text:{p.primary_text};--caution:{p.caution_bg};--good:{p.good_bg}}}
 *{{box-sizing:border-box}}
 body{{margin:0;background:var(--bg);color:var(--text);
-font:15px/1.6 Archivo,'Segoe UI',system-ui,sans-serif;font-variant-numeric:tabular-nums}}
-td.value,td.num,.cite,.data{{font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;
+font:15px/1.6 'IBM Plex Sans','Segoe UI',system-ui,sans-serif;font-variant-numeric:tabular-nums}}
+td.value,td.num,.cite,.data{{font-family:'IBM Plex Mono',ui-monospace,Consolas,monospace;
 font-size:13.5px}}
 main{{max-width:960px;margin:0 auto;padding:24px 16px 48px}}
-header{{border:1px solid var(--line);border-radius:8px 8px 0 0;background:var(--surface);
+header{{border:1px solid var(--line);border-radius:3px 3px 0 0;background:var(--surface);
 padding:22px 24px}}
 .kicker{{font-size:14px;color:var(--muted)}}
-h1{{font-size:32px;font-stretch:118%;font-weight:750;letter-spacing:-.01em;line-height:1.15;
+h1{{font-size:26px;font-weight:600;letter-spacing:-.01em;line-height:1.2;
 margin:4px 0 6px}}
-h2{{font-size:19px;font-stretch:112%;font-weight:700;margin:0 0 12px}}
-h3{{font-size:15.5px;font-weight:650;margin:16px 0 4px}}
+h2{{font-size:18px;font-weight:600;margin:0 0 12px}}
+h3{{font-size:15px;font-weight:600;margin:16px 0 4px}}
 p,li{{max-width:78ch}}
 section{{background:var(--surface);border:1px solid var(--line);border-top:0;padding:20px 24px}}
-section:last-of-type{{border-radius:0 0 8px 8px}}
+section:last-of-type{{border-radius:0 0 3px 3px}}
 table{{border-collapse:collapse;width:100%;font-size:13px}}
 th,td{{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--line)}}
 th{{font-size:13px;color:var(--muted);font-weight:600}}
 td{{overflow-wrap:anywhere}}
-td.value{{font-weight:700}}
+td.value{{font-weight:600}}
 table.numbers td:first-child{{width:30%}}
 table.numbers td.value{{width:38%}}
 .muted{{color:var(--muted)}}
@@ -88,7 +89,7 @@ background:var(--line)}}
 .pipe span:first-child::after{{left:50%}}.pipe span:last-child::after{{right:50%}}
 .pipe span.done{{color:var(--text)}}
 .pipe span.done::before{{background:var(--accent);border-color:var(--accent)}}
-figure{{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}}
+figure{{margin:0;border:1px solid var(--line);border-radius:3px;overflow:hidden}}
 .maps{{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
 figure img{{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;
 background:repeating-conic-gradient(#eef2f4 0 25%,#fff 0 50%) 0 0/16px 16px}}
@@ -96,11 +97,11 @@ background:repeating-conic-gradient(#eef2f4 0 25%,#fff 0 50%) 0 0/16px 16px}}
 .legend{{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px}}
 figcaption{{padding:6px 10px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}}
 ul{{margin:0;padding-left:20px}}
-.note{{background:var(--caution);border:1px solid var(--line);border-radius:6px;padding:10px 14px}}
-.cite{{background:var(--good);border:1px solid var(--line);border-radius:6px;padding:10px 14px;
+.note{{background:var(--caution);border:1px solid var(--line);border-radius:3px;padding:10px 14px}}
+.cite{{background:var(--good);border:1px solid var(--line);border-radius:3px;padding:10px 14px;
 word-break:break-word}}
 .print{{float:right;font:inherit;font-size:14px;font-weight:600;padding:8px 14px;
-border:1px solid var(--line);border-radius:6px;background:var(--surface);cursor:pointer}}
+border:1px solid var(--line);border-radius:3px;background:var(--surface);cursor:pointer}}
 footer{{font-size:12px;color:var(--muted);margin-top:16px}}
 @page{{size:A4;margin:14mm}}
 @media print{{body{{background:#fff;font-size:11.5px}}main{{padding:0;max-width:none}}

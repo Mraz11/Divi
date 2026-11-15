@@ -8,10 +8,11 @@ from collections.abc import Iterable
 
 from nicegui import ui
 
-# JetBrains Mono's letters are all 0.6 em wide, so a box's width can be worked out from its text:
-# the small capitals of a label (11.5 px, spaced) and the value (16 px), plus the padding.
-LABEL_PX = 8.1
-VALUE_PX = 9.7
+# A box's width worked out from its text, with a little to spare: the label (IBM Plex Sans,
+# 12.5 px, about 0.55 em a letter) and the value (15 px; numbers in IBM Plex Mono, 0.6 em a
+# letter), plus the padding.
+LABEL_PX = 7.0
+VALUE_PX = 9.0
 PAD_PX = 30
 ARROW_PX = 34
 

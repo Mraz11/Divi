@@ -53,6 +53,15 @@ def test_quasar_is_told_before_it_starts_and_only_once() -> None:
 
 def test_the_font_ships_with_the_program_and_its_licence() -> None:
     fonts = ASSETS / "fonts"
-    for name in ("jetbrains-mono-latin.woff2", "jetbrains-mono-latin-ext.woff2"):
+    for name in (
+        "plex-sans-latin.woff2",
+        "plex-sans-latin-ext.woff2",
+        "plex-mono-latin-400.woff2",
+        "plex-mono-latin-600.woff2",
+        "plex-mono-latin-ext-400.woff2",
+        "plex-mono-latin-ext-600.woff2",
+    ):
         assert (fonts / name).read_bytes()[:4] == b"wOF2"
-    assert "SIL Open Font License" in (fonts / "OFL.txt").read_text(encoding="utf-8")
+        assert f"/assets/fonts/{name}" in (ASSETS / "avispria.css").read_text(encoding="utf-8")
+    licence = (fonts / "OFL-IBM-Plex.txt").read_text(encoding="utf-8")
+    assert "SIL Open Font License" in licence and "IBM Plex" in licence

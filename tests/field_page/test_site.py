@@ -279,7 +279,7 @@ def test_the_stylesheet_has_no_colours_of_its_own() -> None:
 
 def test_the_generated_theme_carries_both_palettes_for_the_phone() -> None:
     css = (SITE / "css" / "theme.css").read_text(encoding="utf-8")
-    assert "--bg: #EDF1EE;" in css and "--bg: #0E1714;" in css  # mist, telemetry console
+    assert "--bg: #EEF0EF;" in css and "--bg: #121716;" in css  # light and dark page
     assert '[data-theme="dark"]' in css and "prefers-color-scheme: dark" in css
     assert "--q-" not in css  # Quasar's names are for the desktop interface only
     js = (SITE / "js" / "theme.js").read_text(encoding="utf-8")

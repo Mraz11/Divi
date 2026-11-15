@@ -2,10 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The frame around every screen: header with logo and navigation, content, footer.
 
-The look is a precise survey instrument: Archivo for text and JetBrains Mono for data, 1px edges,
-gently rounded corners, no shadows (``assets/avispria.css``), Lucide outline icons (``icons.py``),
-and Quasar's controls made compact and flat by default (``install_look``). The top bar draws the
-pipeline as a flight line with one waypoint per step (``transect``).
+The look is desktop mapping software: IBM Plex Sans for text and IBM Plex Mono for data, 1px
+edges, square-cut corners, no shadows (``assets/avispria.css``), Lucide outline icons
+(``icons.py``), and Quasar's controls made compact and flat by default (``install_look``). The top
+bar shows the pipeline as step tabs, each marked with its state (``transect``).
 """
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ def last_reached(keys: list[str], done: set[str]) -> int:
 
 
 def transect(title: str, engine: str, maps_only: bool) -> None:
-    """The top bar's flight line: Start, then a waypoint per engine, green as far as it is done."""
+    """The top bar's step tabs: Start, then one per engine, each marked done, started or not."""
     status = {s.spec.key: s.status for s in projects.states()}
     items = nav_items(maps_only)
     keys = [key for _, _, key in items]
@@ -119,7 +119,7 @@ def transect(title: str, engine: str, maps_only: bool) -> None:
 
 
 @contextmanager
-def frame(title: str) -> Iterator[None]:
+def frame(title: str, heading: bool = True) -> Iterator[None]:
     ui.page_title(f"{title} - {BRAND}")
     ui.add_head_html(f"<script>{THEME_BOOT_JS}</script>")  # the right colours from the first paint
     ui.add_css(themed_css())
@@ -144,10 +144,11 @@ def frame(title: str) -> Iterator[None]:
         step = step_for(title)
         transect(title, step.engine if step is not None else "", maps_only)
         _theme_button(state)
-    with ui.column().classes("w-full max-w-6xl mx-auto p-3 gap-4 pb-10"):
-        ui.label(title).classes("av-title")
+    with ui.column().classes("w-full max-w-6xl mx-auto px-4 pt-3 gap-4 pb-10"):
         if step is not None:
-            journey_bar(step, maps_only)
+            journey_bar(step, maps_only, title)
+        elif heading:  # the Start screen has a heading of its own
+            ui.label(title).classes("av-title av-title-plain")
         yield
         if step is not None:
             next_step_card(step, maps_only)

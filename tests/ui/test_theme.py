@@ -68,7 +68,7 @@ def test_the_logo_colours_are_used_exactly_as_given_where_they_are_fills() -> No
     for p in (LIGHT, DARK):
         assert (p.primary, p.highlight, p.secondary) == logo, p.name
     assert LIGHT.outline == "#47545E"  # the drone's slate
-    assert (DARK.bg, DARK.surface) == ("#0E1714", "#15211D")  # the telemetry console
+    assert (DARK.bg, DARK.surface) == ("#121716", "#1A201F")  # near-black page, dark panels
     assert (DARK.outline, DARK.points) == ("#8EC5FF", "#7CF29A")  # data overlays in dark mode
 
 
@@ -102,9 +102,9 @@ def test_the_contrast_checker_agrees_with_known_values() -> None:
 
 def test_css_gives_each_mode_its_variables() -> None:
     css = tokens_css(quasar=True)
-    assert css.startswith(":root {") and "--bg: #EDF1EE;" in css and "--surface: #FFFFFF;" in css
+    assert css.startswith(":root {") and "--bg: #EEF0EF;" in css and "--surface: #FFFFFF;" in css
     assert 'html[data-theme="dark"]' in css or ':root[data-theme="dark"]' in css
-    assert "body.body--dark" in css and "--bg: #0E1714;" in css and "--primary: #669762;" in css
+    assert "body.body--dark" in css and "--bg: #121716;" in css and "--primary: #669762;" in css
     assert "--q-negative: #C4513C !important;" in css and "--q-negative: #E07A63 !important;" in css
     # NiceGUI sets a blue primary as an inline style on <body>: only !important on body beats it
     assert "body {\n  --q-primary: #669762 !important;" in css

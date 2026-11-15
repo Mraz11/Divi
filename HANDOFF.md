@@ -651,3 +651,26 @@ reverted to 1.4.4 and NumPy to 2.4.6: rasterio 1.5.2 ships macOS wheels for macO
 would stop older Macs installing Dīvi. `.github/dependabot.yml` now ignores rasterio >=1.5 and
 NumPy >=2.5; lift both caps together when rasterio has wheels for older macOS (or the project
 decides macOS 15+ is acceptable).
+
+## Patch 0069: a calmer, professional look (2026-11-15)
+
+The founder said the interface "looks vibe coded": round boxes and buttons, round fonts. The look
+now follows desktop mapping software (QGIS, Metashape) rather than a landing page:
+- Type: IBM Plex Sans for text (variable weight) and IBM Plex Mono for data, replacing Archivo
+  (wide display headings) and JetBrains Mono. Files and `OFL-IBM-Plex.txt` in
+  `ui/assets/fonts/`; the report embeds the same fonts. Scale 13/14/15/17/20/24 px, body 15 px,
+  semibold headings, no font-stretch. `plan_form_parts.LABEL_PX/VALUE_PX` re-measured for Plex.
+- Shape: 3px corners on panels and controls, 2px on chips and badges (no pills); buttons 34 px,
+  weight 500; dense fields 48 px with the label on top.
+- Colour: the page greys are near neutral (light `#EEF0EF`, dark `#121716`/`#1A201F`), so the logo
+  colours and the maps carry the colour. The phone page's theme.css follows (generated).
+- Header: 48 px; the pipeline is a row of step tabs, each with a state mark (ring, half ring,
+  green tick) and the current one underlined. The old flight-line classes stay (`av-nav-reached`,
+  `av-nav-tip`) but draw nothing.
+- Page head: "Step 4 of 8 / Reconstruct" with its status, the screen title, what you do here,
+  and Back/Next on the right, on the page with a rule under it (`journey_bar(step, maps_only,
+  title)`; the frame no longer prints the title separately on step screens). The foot mirrors it
+  (`next_step_card`). On a phone Back and Next stack full width; button labels never wrap inside.
+- Start: a compact heading instead of the welcome card, and the steps as one list panel with
+  rows (the one to do next marked at the left) instead of nine cards.
+Checked in a browser, light and dark, 1366 px and 390 px.

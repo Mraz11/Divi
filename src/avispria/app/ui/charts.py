@@ -22,7 +22,7 @@ from avispria.core.plan_model import PlanResult
 MAX_PHOTO_DOTS = 600
 
 
-MONO = "JetBrains Mono, ui-monospace, Consolas, monospace"  # the one font of the interface
+MONO = "IBM Plex Mono, ui-monospace, Consolas, monospace"  # the data font of the interface
 
 
 def _square(xs: Sequence[float], ys: Sequence[float], pad: float = 0.08) -> dict[str, float]:

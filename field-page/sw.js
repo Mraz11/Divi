@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Keeps the field page working offline. The asset list and BUILD are written by
 // scripts/field_page.py: run it after changing any file of the page.
-const BUILD = "fd7e97953b29";
+const BUILD = "80a222c44b84";
 const CACHE = `avispria-field-${BUILD}`;
 // BEGIN GENERATED ASSETS
 const ASSETS = [

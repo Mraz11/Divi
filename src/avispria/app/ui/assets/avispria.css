@@ -1,44 +1,58 @@
 /* SPDX-FileCopyrightText: 2026 Dīvi contributors */
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
-/* The look of every NiceGUI/Quasar component: a precise survey instrument. Archivo (a grotesque
-   with a width axis) for all text, set wider for headings; JetBrains Mono only for data (numbers,
-   paths, coordinates). 1px edges, gently rounded (8px panels, 6px controls), no shadows, no
-   gradients, sentence case everywhere. The one bold element is the top bar: the pipeline drawn as
-   a flight line with a waypoint per step. The colours are variables defined in
-   src/avispria/app/ui/theme.py (light and dark); nothing here hard-codes a colour. */
+/* The look of every NiceGUI/Quasar component: desktop mapping software, not a web page. IBM Plex
+   Sans for all text, IBM Plex Mono only for data (numbers, paths, coordinates). Square-cut 1px
+   edges (3px corners on panels and controls, 2px on tags), no shadows, no gradients, sentence case,
+   compact controls. The one strong element is the step bar in the header: the pipeline as tabs,
+   each with its state. The colours are variables defined in src/avispria/app/ui/theme.py (light
+   and dark); nothing here hard-codes a colour. */
 
 @font-face {
-  font-family: "Archivo";
-  src: url("/assets/fonts/archivo-latin.woff2") format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-display: swap;
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
-    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: "Archivo";
-  src: url("/assets/fonts/archivo-latin-ext.woff2") format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
-  font-display: swap;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
-    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
-    U+2C60-2C7F, U+A720-A7FF;
-}
-
-@font-face {
-  font-family: "JetBrains Mono";
-  src: url("/assets/fonts/jetbrains-mono-latin.woff2") format("woff2");
-  font-weight: 100 800;
+  font-family: "IBM Plex Sans";
+  src: url("/assets/fonts/plex-sans-latin.woff2") format("woff2");
+  font-weight: 100 700;
   font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
     U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {  /* the "ī" of Dīvi, and other accented letters */
-  font-family: "JetBrains Mono";
-  src: url("/assets/fonts/jetbrains-mono-latin-ext.woff2") format("woff2");
-  font-weight: 100 800;
+  font-family: "IBM Plex Sans";
+  src: url("/assets/fonts/plex-sans-latin-ext.woff2") format("woff2");
+  font-weight: 100 700;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/assets/fonts/plex-mono-latin-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/assets/fonts/plex-mono-latin-ext-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/assets/fonts/plex-mono-latin-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("/assets/fonts/plex-mono-latin-ext-600.woff2") format("woff2");
+  font-weight: 600;
   font-display: swap;
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
     U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
@@ -46,10 +60,11 @@
 }
 
 :root {
-  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
-  --sans: "Archivo", "Segoe UI", system-ui, sans-serif;
-  --r-panel: 8px;  /* cards, tables, maps */
-  --r-control: 6px;  /* buttons, fields, chips */
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --r-panel: 3px;  /* cards, tables, maps */
+  --r-control: 3px;  /* buttons, fields */
+  --r-tag: 2px;  /* chips and badges */
   --line: var(--border);  /* the wireframe */
   --edge: var(--border-strong);  /* controls: 3:1 against the surface */
   --nicegui-default-padding: 0.75rem;
@@ -69,8 +84,8 @@
 html, body, .q-layout, .q-page { background: var(--bg) !important; color: var(--text); }
 body, body *:not(.material-icons):not(.q-icon) { font-family: var(--sans) !important; }
 body {
-  font-size: 16px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;  /* figures line up in columns, in the sans too */
   letter-spacing: 0;
 }
@@ -81,22 +96,19 @@ body .q-field__native[type="number"], body .av-data, body .leaflet-container {
   font-feature-settings: "zero" 1;
 }
 a { color: var(--primary-text); }
-/* one type scale with clear steps: 13.5 / 15 / 16 / 19 / 23 / 32 px. Body text is 16px. Help text is
-   never smaller than 13.5px, and long paragraphs stop at a readable line length (about 75 characters
-   of Archivo). Headings are set wider (font-stretch) and heavier, never in capitals. */
-.text-xs { font-size: 13.5px; line-height: 1.5; }
-.text-sm { font-size: 15px; line-height: 1.55; }
-.text-base { font-size: 16px; }
-.text-lg { font-size: 19px; line-height: 1.3; }
-.text-xl { font-size: 23px; line-height: 1.25; }
-.text-2xl { font-size: 27px; line-height: 1.2; }
-.q-card .q-label, .q-card > .nicegui-column > .nicegui-label { max-width: 82ch; }
-.av-muted.text-sm, .av-muted.text-xs, .text-base { max-width: 82ch; }
-.text-lg.font-bold, .text-lg.font-semibold, .text-xl, .text-2xl {
-  font-stretch: 112%;
-  font-weight: 700;
-  letter-spacing: -0.005em;
-}
+/* one type scale with clear steps: 13 / 14 / 15 / 17 / 20 / 24 px. Body text is 15px, help text
+   never smaller than 13px, and long paragraphs stop at a readable line length. Headings are
+   semibold, never wider, never in capitals. */
+.text-xs { font-size: 13px; line-height: 1.45; }
+.text-sm { font-size: 14px; line-height: 1.5; }
+.text-base { font-size: 15px; }
+.text-lg { font-size: 17px; line-height: 1.35; }
+.text-xl { font-size: 20px; line-height: 1.3; }
+.text-2xl { font-size: 24px; line-height: 1.25; }
+.q-card .q-label, .q-card > .nicegui-column > .nicegui-label { max-width: 86ch; }
+.av-muted.text-sm, .av-muted.text-xs, .text-base { max-width: 86ch; }
+.font-bold, .text-lg.font-semibold, .text-xl, .text-2xl { font-weight: 600 !important; }
+.text-xl, .text-2xl { letter-spacing: -0.01em; }
 .font-bold, .font-semibold, .font-medium { color: var(--text); }
 
 /* ---- icons: Lucide outlines drawn in the text colour (assets/icons.css holds the shapes) */
@@ -109,20 +121,20 @@ a { color: var(--primary-text); }
 }
 
 /* ---- small labels, tags and table headers: sentence case, a size smaller, muted */
-.av-label, .av-tile-label { font-size: 13.5px; color: var(--muted); font-weight: 600; }
+.av-label, .av-tile-label { font-size: 13px; color: var(--muted); font-weight: 600; }
 
-/* ---- header: the brand, then the pipeline drawn as a flight line (a transect) with one waypoint
-   per step. A finished step is a filled green waypoint and the line behind it is green; a step
-   that was started and stopped is half filled; the step on screen has a gold ring. */
+/* ---- header: the brand, then the steps of the project as tabs. Each tab carries its state in a
+   small mark: an empty ring for not started, half filled for started, a filled circle with a tick
+   for done. The step on screen is underlined and set in the text colour. */
 .q-header {
   background: var(--surface) !important;
   color: var(--text) !important;
   border-bottom: 1px solid var(--line);
   padding: 0 !important;
-  min-height: 60px;
+  min-height: 48px;
 }
 .q-header > * { align-self: stretch; }
-.av-cell { display: flex; align-items: center; padding: 0 14px; min-height: 60px; }
+.av-cell { display: flex; align-items: center; padding: 0 14px; min-height: 48px; }
 .q-footer {
   background: var(--surface) !important;
   color: var(--muted) !important;
@@ -130,69 +142,69 @@ a { color: var(--primary-text); }
   padding: 3px 12px !important;
   font-size: 12.5px;
 }
-.av-brand { text-decoration: none; color: var(--text) !important; gap: 10px; border-right: 1px solid var(--line); }
+.av-brand { text-decoration: none; color: var(--text) !important; gap: 8px; border-right: 1px solid var(--line); }
 .av-brand:hover { background: var(--surface-2); }
-.av-brand-name { font-weight: 800; font-size: 22px; font-stretch: 125%; letter-spacing: 0.01em; }
-.av-tagline { color: var(--muted); font-size: 13.5px; font-stretch: 112%; }
-.av-logo { display: block; width: 32px; height: auto; }
+.av-brand-name { font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
+.av-tagline { color: var(--muted); font-size: 13px; }
+.av-logo { display: block; width: 26px; height: auto; }
 .av-logo-dark { display: none; }
 :root[data-theme="dark"] .av-logo-light, body.body--dark .av-logo-light { display: none; }
 :root[data-theme="dark"] .av-logo-dark, body.body--dark .av-logo-dark { display: block; }
-.av-hero-logo { width: 88px; }
-.av-transect { display: flex; align-items: stretch; padding: 0 6px; }
+.av-hero-logo { width: 44px; }
+.av-transect { display: flex; align-items: stretch; }
 .av-nav {
   position: relative;
-  z-index: 1;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  gap: 5px;
-  padding: 13px 10px 6px;
+  gap: 7px;
+  padding: 0 11px;
   color: var(--muted) !important;
   text-decoration: none;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
   white-space: nowrap;
+  border-left: 1px solid transparent;
 }
-.av-nav::before {  /* the waypoint */
+.av-nav::before {  /* the state mark */
   content: "";
-  width: 14px;
-  height: 14px;
+  flex: none;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  border: 2px solid var(--edge);
+  border: 1.5px solid var(--edge);
   background: var(--surface);
 }
-.av-nav::after {  /* this step's piece of the flight line, behind its waypoint */
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 20px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--line);
-}
-.av-nav:first-child::after { left: 50%; }
-.av-nav:last-child::after { right: 50%; }
-.av-nav-reached::after { background: var(--primary); }  /* flown: up to the last finished step */
-.av-nav-tip::after { background: linear-gradient(90deg, var(--primary) 50%, var(--line) 50%); }
-.av-nav-tip:last-child::after { background: var(--primary); }
-.av-nav.av-nav-start::before { border-radius: 2px; transform: rotate(45deg) scale(0.85); }  /* take-off */
-.av-nav:hover { color: var(--text) !important; }
-.av-nav:hover::before { border-color: var(--text); }
+.av-nav.av-nav-start::before { display: none; }
+.av-nav:hover { color: var(--text) !important; background: var(--surface-2); }
 .av-nav-done { color: var(--text) !important; }
-.av-nav-done::before { background: var(--primary); border-color: var(--primary); }
+.av-nav-done::before {
+  content: "\2713";
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 13px;
+  text-align: center;
+}
 .av-nav-partial::before {
   border-color: var(--primary);
   background: linear-gradient(90deg, var(--primary) 50%, var(--surface) 50%);
 }
-.av-nav-active { color: var(--text) !important; font-weight: 750; }
-.av-nav-active::before {
-  border-color: var(--highlight);
-  outline: 3px solid var(--caution-bg);
+.av-nav-active { color: var(--text) !important; font-weight: 600; }
+.av-nav-active::after {  /* the underline of the step on screen */
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--primary-text);
 }
-.av-nav:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; border-radius: var(--r-control); }
+.av-nav:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
 @media (max-width: 900px) {  /* a narrow window: the header scrolls sideways, it never wraps */
   .q-header { overflow-x: auto; scrollbar-width: none; }
   .q-header > * { flex-shrink: 0; }
@@ -205,16 +217,28 @@ a { color: var(--primary-text); }
   .av-figure-controls { width: 100%; }
 }
 
-/* ---- the screen title: large, wide, unboxed */
-.av-title {
-  width: 100%;
-  padding: 18px 2px 2px;
-  font-size: 32px;
-  line-height: 1.15;
-  font-weight: 750;
-  font-stretch: 118%;
-  letter-spacing: -0.01em;
+/* ---- the page head: which step this is, the screen title, what you do here, back and next.
+   It sits on the page, not in a box, and ends in a rule. The page foot mirrors it. */
+.av-title { font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
+.av-title-plain { padding-top: 6px; }
+.av-pagehead { padding: 6px 0 14px; border-bottom: 1px solid var(--line); }
+.av-pagefoot { padding: 14px 0 4px; border-top: 1px solid var(--line); margin-top: 8px; }
+.av-step { font-size: 13px; font-weight: 600; color: var(--primary-text); }
+.av-step-name { font-size: 13px; color: var(--muted); }
+.av-step-name::before { content: "/"; margin-right: 8px; color: var(--edge); }
+@media (max-width: 760px) {  /* a phone: back and next below the text, each as wide as it can be */
+  .av-pagehead-row { flex-wrap: wrap !important; }
+  .av-pagehead-moves { width: 100%; flex-wrap: wrap !important; }
+  .av-pagehead-moves > .q-btn { flex: 1 1 auto; }
+  .av-pagehead-moves > .q-space { display: none; }
 }
+
+/* ---- lists of items in one panel: rows split by a rule, the one to do next marked at the left */
+.av-list { border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--surface); }
+.av-list > .av-list-row { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.av-list > .av-list-row:last-child { border-bottom: 0; }
+.av-list > .av-list-row.av-note-info { box-shadow: inset 3px 0 0 var(--primary) !important; background: var(--surface-2); }
+.av-list-num { font-family: var(--mono) !important; font-size: 13px; color: var(--muted); width: 1.4em; text-align: right; }
 
 /* ---- surfaces: every block has a 1px edge */
 .q-card, .q-expansion-item, .q-table__container, .q-menu, .q-list--bordered {
@@ -223,7 +247,7 @@ a { color: var(--primary-text); }
   border: 1px solid var(--line);
   border-radius: var(--r-panel) !important;
 }
-.q-card { padding: 16px 18px; }
+.q-card { padding: 14px 16px; }
 .q-card .q-card, .q-expansion-item .q-card { border-radius: 0 !important; }
 .q-expansion-item .q-card { border: 0; padding: 8px 12px; }
 .q-expansion-item .q-item { min-height: 30px; padding: 2px 8px; }
@@ -239,15 +263,15 @@ a { color: var(--primary-text); }
 .q-tooltip {
   background: var(--text) !important;
   color: var(--bg) !important;
-  border-radius: var(--r-control) !important;
+  border-radius: var(--r-tag) !important;
   font-size: 13px;
   padding: 4px 8px;
 }
 
 /* ---- tables: a cell grid, headers small and muted, data in the monospace */
 .q-table__container { overflow: hidden; }
-.q-table th { color: var(--muted) !important; font-size: 13.5px; font-weight: 600; }
-.q-table td { font-size: 15px; }
+.q-table th { color: var(--muted) !important; font-size: 13px; font-weight: 600; background: var(--surface-2); }
+.q-table td { font-size: 14px; }
 .q-table th, .q-table td {
   border: 1px solid var(--line) !important;
   padding: 4px 10px !important;
@@ -267,7 +291,7 @@ a { color: var(--primary-text); }
   width: 100%;
 }
 .av-grid > * { background: var(--surface) !important; padding: 10px 12px !important; border: 0 !important; }
-.av-tile-value { font-size: 24px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.av-tile-value { font-size: 22px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---- text roles */
 .av-muted { color: var(--muted) !important; }
@@ -283,23 +307,23 @@ a { color: var(--primary-text); }
 .q-card.av-note-caution { background: var(--caution-bg) !important; border-color: var(--highlight); }
 .q-card.av-note-info { background: var(--surface) !important; border-color: var(--line); }
 
-/* ---- buttons: sentence case, 6px corners; the main action solid green, the second blue-grey,
+/* ---- buttons: sentence case, 3px corners, compact; the main action solid green, the second blue-grey,
    red only for what cannot be undone or flown. Outlined buttons for moving between screens. */
 .q-btn {
   border: 1px solid var(--edge) !important;
   border-radius: var(--r-control) !important;
-  min-height: 40px !important;
-  padding: 0 16px !important;
-  font-size: 15px !important;
-  font-weight: 600 !important;
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
   line-height: 1 !important;
   text-transform: none !important;
   letter-spacing: 0 !important;
   background: var(--surface);
   color: var(--text) !important;
 }
-.q-btn .q-icon { font-size: 18px !important; }
-.q-btn .q-btn__content { gap: 8px; }
+.q-btn .q-icon { font-size: 16px !important; }
+.q-btn .q-btn__content { gap: 6px; flex-wrap: nowrap; }
 .q-btn .q-icon.on-left, .q-btn .q-icon.on-right { margin: 0 !important; }
 .q-btn--outline:before { border: 0 !important; }
 .q-btn--flat { background: transparent; border-color: transparent !important; }
@@ -344,34 +368,34 @@ body .q-btn.bg-negative:not(.disabled):not([disabled]):hover { background: var(-
   border: 0 !important;
   border-left: 1px solid var(--line) !important;
   border-radius: 0 !important;
-  min-height: 60px !important;
-  min-width: 52px;
+  min-height: 48px !important;
+  min-width: 48px;
   padding: 0 10px !important;
 }
 
 /* ---- form controls: outlined 1px boxes, labels always on top, numbers on the right */
-.q-field { font-size: 16px; }
+.q-field { font-size: 15px; }
 @media (max-width: 640px) {  /* a phone: full-width fields, and a long label wraps above the value */
   .q-field { min-width: 0 !important; width: 100% !important; max-width: 100%; }
   .nicegui-row { min-width: 0; max-width: 100%; }  /* a long choice never widens its row */
   .q-field--labeled .q-field__control-container { flex-direction: column; align-items: stretch; }
   .q-field--labeled .q-field__label {
     position: static !important; white-space: normal !important; max-width: none !important;
-    padding-top: 6px; line-height: 1.25; letter-spacing: 0.04em;
+    padding-top: 6px; line-height: 1.25;
   }
   .q-field--dense.q-field--labeled .q-field__native, .q-field--dense.q-field--labeled .q-field__input { padding-top: 2px !important; }
   .q-field--dense .q-field__control, .q-field--dense .q-field__marginal { height: auto !important; }
 }
 .q-field__native, .q-field__input, .q-field__prefix, .q-field__suffix { color: var(--text) !important; }
 .q-field__native[type="number"] { text-align: right; }
-.q-field__label { color: var(--muted) !important; font-size: 13px !important; font-weight: 600; letter-spacing: 0; }
+.q-field__label { color: var(--muted) !important; font-size: 12.5px !important; font-weight: 500; letter-spacing: 0; }
 /* the label sits at the top of the box at its full size (Quasar would shrink it to 75%) */
 .q-field--float .q-field__label, .q-field--labeled.q-field--dense .q-field__label {
   transform: none !important;
-  top: 6px !important;
+  top: 5px !important;
   max-width: calc(100% - 4px) !important;
 }
-.q-field__bottom { color: var(--muted) !important; font-size: 13.5px; padding: 2px 0 0 !important; min-height: 0 !important; }
+.q-field__bottom { color: var(--muted) !important; font-size: 13px; padding: 2px 0 0 !important; min-height: 0 !important; }
 .q-field__marginal { color: var(--muted) !important; }
 .q-field--outlined .q-field__control { background: var(--surface); padding: 0 10px !important; border-radius: var(--r-control) !important; }
 .q-field--outlined .q-field__control:before, .q-field--outlined .q-field__control:after { border-radius: var(--r-control) !important; }
@@ -395,27 +419,27 @@ body .q-btn.bg-negative:not(.disabled):not([disabled]):hover { background: var(-
   background: var(--surface) !important;
   color: var(--text) !important;
   border: 1px solid var(--line);
-  border-radius: 999px !important;
-  font-size: 13.5px;
-  height: 28px !important;
+  border-radius: var(--r-tag) !important;
+  font-size: 13px;
+  height: 24px !important;
   margin: 0 !important;
   padding: 0 8px !important;
 }
 .q-chip.bg-positive { background: var(--good-bg) !important; border-color: var(--primary); }
 .q-chip.bg-primary { background: var(--primary) !important; color: var(--on-primary) !important; border-color: var(--primary); }
 .q-chip--clickable:hover { background: var(--surface-2) !important; }
-.q-chip .q-icon { font-size: 15px; }
-.q-badge { font-size: 13px; padding: 3px 8px; font-weight: 650; border-radius: 4px !important; }
+.q-chip .q-icon { font-size: 14px; }
+.q-badge { font-size: 12.5px; padding: 2px 6px; font-weight: 600; border-radius: var(--r-tag) !important; }
 
 /* ---- notifications */
 .q-notification {
-  border-radius: var(--r-panel) !important;
+  border-radius: var(--r-control) !important;
   background: var(--surface) !important;
   color: var(--text) !important;
   border: 1px solid var(--edge);
   min-height: 0 !important;
   padding: 8px 12px !important;
-  font-size: 15px;
+  font-size: 14px;
 }
 .q-notification .q-icon { color: var(--primary-text); }
 
@@ -466,31 +490,31 @@ body .q-btn.bg-negative:not(.disabled):not([disabled]):hover { background: var(-
 
 /* ---- compact option lists, expansion headers and switches */
 .q-option-group > div { margin: 0 !important; }
-.q-radio, .q-checkbox, .q-toggle { min-height: 32px; }
+.q-radio, .q-checkbox, .q-toggle { min-height: 30px; }
 .q-option-group--inline > div { margin-right: 14px !important; }
-.q-radio__inner, .q-checkbox__inner { font-size: 30px !important; width: 30px !important; min-width: 30px !important; height: 30px !important; }
+.q-radio__inner, .q-checkbox__inner { font-size: 28px !important; width: 28px !important; min-width: 28px !important; height: 28px !important; }
 .q-radio__label, .q-checkbox__label, .q-toggle__label { padding-left: 2px !important; }
 .q-item__section--avatar { min-width: 0 !important; padding-right: 8px !important; }
 .q-item__section--avatar .q-icon { font-size: 18px !important; }
 .q-item__section--side .q-icon { font-size: 18px !important; }
 .q-chip .q-chip__icon--left { margin-right: 4px !important; margin-left: 0 !important; }
-.q-toggle__inner { font-size: 30px !important; }
+.q-toggle__inner { font-size: 28px !important; }
 .q-toggle__thumb:after { background: var(--edge) !important; }
 .q-toggle__inner--truthy .q-toggle__thumb:after { background: var(--primary) !important; border-color: var(--primary); }
 .q-toggle__inner--truthy .q-toggle__track { background: var(--good-bg); border-color: var(--primary); }
-.q-field--dense .q-field__control, .q-field--dense .q-field__marginal { height: 54px !important; min-height: 54px !important; }
+.q-field--dense .q-field__control, .q-field--dense .q-field__marginal { height: 48px !important; min-height: 48px !important; }
 .q-field--dense.q-textarea .q-field__control { height: auto !important; }
 .q-field--dense .q-field__control-container { padding-top: 0 !important; }
 .q-field--dense .q-field__native, .q-field--dense .q-field__input {
-  padding-top: 22px !important; padding-bottom: 4px !important; line-height: 1.4 !important; min-height: 0 !important;
+  padding-top: 19px !important; padding-bottom: 3px !important; line-height: 1.4 !important; min-height: 0 !important;
 }
 .q-field--dense:not(.q-field--labeled) .q-field__native { padding-top: 4px !important; }
 .q-field--dense.q-select .q-field__native { min-height: 0 !important; height: auto !important; align-self: stretch; }
 .q-field--dense.q-select .q-field__native > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---- headlines that carry a verdict or a section's name */
-.av-banner .font-bold { font-size: 18px; }
-.av-banner .q-icon { font-size: 26px !important; }
-.q-expansion-item .q-item__label { font-size: 16px; font-weight: 600; }
-.q-item { min-height: 36px; font-size: 16px; }
-.q-expansion-item .q-item { min-height: 42px; }
+.av-banner .font-bold { font-size: 16px; }
+.av-banner .q-icon { font-size: 22px !important; }
+.q-expansion-item .q-item__label { font-size: 15px; font-weight: 600; }
+.q-item { min-height: 34px; font-size: 15px; }
+.q-expansion-item .q-item { min-height: 40px; }

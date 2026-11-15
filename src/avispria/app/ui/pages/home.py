@@ -22,18 +22,17 @@ from avispria.core.pipeline import TOTAL, diagram
 
 
 async def home_page() -> None:
-    with frame("Start"):
-        with ui.card().classes("w-full"), ui.row().classes("items-center gap-2 no-wrap"):
+    with frame("Start", heading=False):
+        with ui.row().classes("w-full items-center gap-3 no-wrap av-pagehead"):
             logo("av-hero-logo")
-            with ui.column().classes("gap-1"):
-                ui.label(f"Welcome to {BRAND}").classes("text-2xl font-bold")
-                ui.label(TAGLINE).classes("av-muted font-medium")
-                ui.label(PURPOSE).classes("av-muted")
-                ui.label(
-                    "Plan drone flights, check your photos and turn them into maps, all on your "
-                    "own computer. Nothing is sent anywhere unless you ask: the map background "
-                    "and the place search in the map contact OpenStreetMap, only when you use them."
-                )
+            with ui.column().classes("gap-0"):
+                ui.label(f"Welcome to {BRAND}").classes("av-title")
+                ui.label(f"{TAGLINE} {PURPOSE}").classes("av-muted")
+        ui.label(
+            "Plan drone flights, check your photos and turn them into maps, all on your own "
+            "computer. Nothing is sent anywhere unless you ask: the map background and the place "
+            "search in the map contact OpenStreetMap, only when you use them."
+        ).classes("text-sm")
         ProjectPanel()
         next_box = ui.column().classes("w-full gap-2").mark("next-action-box")
 
@@ -52,49 +51,50 @@ async def home_page() -> None:
                         action.button,
                         icon="arrow_forward",
                         on_click=lambda: ui.navigate.to(action.path),
-                    ).props("no-caps").mark("next-action-button")
+                    ).props("no-caps color=primary").mark("next-action-button")
 
         show_next()
         ui.label(f"A project has {TOTAL} steps. Do them in this order.").classes(
-            "text-lg font-bold"
+            "text-lg font-bold q-mt-sm"
         )
         ui.label(f"One pipeline: {diagram()}.").classes("text-sm av-muted")
         action = next_action(current_progress())
         target = "" if action.step > TOTAL else (action.path or "/plan")
         first = action.step <= 1 and current_progress().planned == 0
         states = {s.spec.key: s for s in projects.states()}
-        for step in STEPS:
-            here = step.path == target
-            state = states[step.engine]
-            done = states["photos"].done if step.path == "/fly" else state.done
-            with (
-                ui.card()
-                .classes("w-full" + (" av-note-info" if here else ""))
-                .mark(f"step-{step.path.strip('/')}"),
-                ui.row().classes("w-full items-center gap-2 no-wrap"),
-            ):
-                ui.badge(str(step.number)).props(
-                    f"color={'positive' if done else 'primary'}"
-                ).classes("text-lg")
-                ui.icon("check_circle" if done else step.icon).classes(
-                    "text-2xl " + ("text-positive" if done else "text-primary")
-                )
-                with ui.column().classes("gap-0 grow"):
-                    with ui.row().classes("items-center gap-2"):
-                        ui.label(step.title).classes("text-lg font-bold")
-                        if done:
-                            ui.badge("Done").props("color=positive")
-                        elif here:
-                            ui.badge("Start here" if first else "Do this next").props(
-                                "color=primary"
-                            )
-                        elif state.status == "partial":
-                            ui.badge("Started").props("outline")
-                    ui.label(step.what).classes("text-sm av-muted")
-                ui.button(
-                    "Open" if not here else f"Go: {nav_label(step)}",
-                    on_click=lambda t=step.path: ui.navigate.to(t),
-                ).props("no-caps").mark(f"open-{step.path.strip('/')}")
+        with ui.element("div").classes("w-full av-list").mark("step-list"):
+            for step in STEPS:
+                here = step.path == target
+                state = states[step.engine]
+                done = states["photos"].done if step.path == "/fly" else state.done
+                with (
+                    ui.row()
+                    .classes("w-full items-center gap-3 no-wrap av-list-row")
+                    .classes("av-note-info" if here else "")
+                    .mark(f"step-{step.path.strip('/')}")
+                ):
+                    ui.label(str(step.number)).classes("av-list-num")
+                    ui.icon("check_circle" if done else step.icon).classes(
+                        "text-xl " + ("text-positive" if done else "av-muted")
+                    )
+                    with ui.column().classes("gap-0 grow min-w-0"):
+                        with ui.row().classes("items-center gap-2"):
+                            ui.label(step.title).classes("font-bold")
+                            if done:
+                                ui.badge("Done").props("color=positive")
+                            elif here:
+                                ui.badge("Start here" if first else "Do this next").props(
+                                    "color=primary"
+                                )
+                            elif state.status == "partial":
+                                ui.badge("Started").props("outline")
+                        ui.label(step.what).classes("text-sm av-muted")
+                    ui.button(
+                        "Open" if not here else f"Go: {nav_label(step)}",
+                        on_click=lambda t=step.path: ui.navigate.to(t),
+                    ).props("no-caps" + ("" if here else " outline")).mark(
+                        f"open-{step.path.strip('/')}"
+                    )
         with ui.card().classes("w-full"):
             with ui.row().classes("w-full items-center justify-between"):
                 ui.label("Your computer").classes("text-lg font-bold")

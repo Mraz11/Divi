@@ -127,7 +127,7 @@ def test_the_real_server_serves_the_logo_and_the_colours(
     )  # the header logo, both modes
     assert "data-theme" in page  # the script that picks light or dark before anything is drawn
     assert "--primary: #669762" in page  # the logo's vegetation green, both modes
-    assert "--bg: #EDF1EE" in page and "--bg: #0E1714" in page  # mist, telemetry console
+    assert "--bg: #EEF0EF" in page and "--bg: #121716" in page  # light and dark page
 
 
 def test_the_real_server_listens_on_this_computer_only(
