@@ -674,3 +674,19 @@ now follows desktop mapping software (QGIS, Metashape) rather than a landing pag
 - Start: a compact heading instead of the welcome card, and the steps as one list panel with
   rows (the one to do next marked at the left) instead of nine cards.
 Checked in a browser, light and dark, 1366 px and 390 px.
+
+## Patch 0070: the engine check finds WebODM's engine as the processing does (2026-11-15)
+
+On the founder's computer the Reconstruct screen said "WebODM's programs are running, but none is
+answering" while the engine was running and the processing itself had found it. The check looked
+for the engine only through the network ports Windows reports for each WebODM program; the
+processing reads the engine's port and token from its own command line (`find_local_node`).
+`probe_engines` now does that first too (with 4 s for a busy engine, and never showing the address
+with its token), so both agree. The engine row now also says how many jobs are queued. The advice
+no longer says WebODM's dashboard opens "in your browser": the Windows app has its own window
+(the browser is only for the Docker version). Opening the engine's own port in a browser shows
+"Invalid authentication token": that page is the engine's, it needs WebODM's token; ignore it.
+Two doctor tests failed on a computer where WebODM was really running: `_fake_doctor` now also
+replaces `running_engine_programs`, and `no_discovery` replaces `find_local_node`.
+A helper for the founder (not in the repository): `engine_tasks.py` lists the engine's jobs and
+cancels one; worth making a proper "jobs in the engine" panel on the Reconstruct screen later.

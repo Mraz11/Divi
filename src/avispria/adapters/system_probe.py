@@ -12,7 +12,7 @@ import shutil
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import psutil
@@ -211,10 +211,18 @@ def probe_engines(
 ) -> list[EngineStatus]:
     """WebODM (web app) and processing nodes answering locally.
 
-    Checks the usual addresses first, then every port opened by a running
-    WebODM/NodeODX program (the native Windows app may use its own port).
+    Checks the usual addresses first, then the engine WebODM started (found from its own command
+    line, as the processing finds it), then every port opened by a running WebODM/NodeODX program
+    (the native Windows app may use its own port).
     """
     out: list[EngineStatus] = []
+    local = find_local_node()
+    if local is not None:
+        try:  # a busy engine answers slowly: give it longer than the other addresses
+            status = probe_node(local.url, local.token, max(timeout, 4.0))
+            out.append(replace(status, url=local.url))  # never the address with its token
+        except PROBE_ERRORS as exc:
+            out.append(EngineStatus("Processing node", local.url, False, _reason(exc)))
     try:
         status, _ = _get(webodm_url, timeout)
         out.append(EngineStatus("WebODM", webodm_url, status < 500, f"HTTP {status}"))
@@ -224,9 +232,11 @@ def probe_engines(
         out.append(_probe_node(node_url, timeout))
     except PROBE_ERRORS as exc:
         out.append(EngineStatus("Processing node", node_url, False, _reason(exc)))
-    known = {webodm_url, node_url}
+    known = {webodm_url, node_url} | ({local.url + "/info"} if local is not None else set())
     for name, _pid, host, port in discover_local_services():
         base = f"http://{host}:{port}"
+        if base + "/info" in known:
+            continue
         try:
             node = _probe_node(base + "/info", timeout)
             if node.url not in known:

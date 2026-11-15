@@ -55,6 +55,7 @@ def no_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
     from avispria.adapters import system_probe
 
     monkeypatch.setattr(system_probe, "discover_local_services", lambda: [])
+    monkeypatch.setattr(system_probe, "find_local_node", lambda: None)
 
 
 def test_engines_found_and_missing(fake_node: str, no_discovery: None) -> None:
@@ -267,6 +268,33 @@ def test_token_protected_node_is_recognised(token_node: int) -> None:
     assert locked.reachable and locked.needs_token
     unlocked = probe_node(f"http://127.0.0.1:{token_node}", token="secret", timeout=2)
     assert not unlocked.needs_token and "odx 3.6.2" in unlocked.detail
+
+
+def test_the_check_finds_the_engine_webodm_started_as_the_processing_does(
+    token_node: int, no_discovery: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its port is read from its command line, so it is found even when Windows does not show
+    which ports the program has open; its token is used but never shown."""
+    url = f"http://127.0.0.1:{token_node}"
+    monkeypatch.setattr(
+        system_probe, "find_local_node", lambda: system_probe.LocalNode(url, "secret", 42, None)
+    )
+    dead = f"http://127.0.0.1:{_free_port()}/"
+    found = probe_engines(webodm_url=dead, node_url=dead + "info", timeout=0.5)
+    assert found[0].reachable and not found[0].needs_token
+    assert found[0].url == url and "secret" not in repr(found)
+    assert "odx 3.6.2, 0 task(s) queued" in found[0].detail
+
+
+def test_an_engine_that_does_not_answer_is_reported_with_its_address(
+    no_discovery: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = f"http://127.0.0.1:{_free_port()}"
+    monkeypatch.setattr(
+        system_probe, "find_local_node", lambda: system_probe.LocalNode(url, "secret", 42, None)
+    )
+    found = probe_engines(webodm_url=url + "/", node_url=url + "/info", timeout=0.3)
+    assert found[0].url == url and not found[0].reachable and found[0].detail == "not running"
 
 
 def test_the_standard_address_is_tried_when_there_is_no_nodeodx_program(monkeypatch) -> None:  # type: ignore[no-untyped-def]

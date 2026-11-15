@@ -270,6 +270,8 @@ def _fake_doctor(monkeypatch: pytest.MonkeyPatch, ram: float, webodm: bool) -> N
     ]
     monkeypatch.setattr(doctor_module, "probe_system", lambda workdir: spec)
     monkeypatch.setattr(doctor_module, "probe_engines", lambda: engines)
+    # independent of what runs on the machine: WebODM may really be running there
+    monkeypatch.setattr(doctor_module, "running_engine_programs", lambda: [])
 
 
 def test_doctor_without_photos(monkeypatch: pytest.MonkeyPatch) -> None:
