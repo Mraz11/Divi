@@ -690,3 +690,20 @@ Two doctor tests failed on a computer where WebODM was really running: `_fake_do
 replaces `running_engine_programs`, and `no_discovery` replaces `find_local_node`.
 A helper for the founder (not in the repository): `engine_tasks.py` lists the engine's jobs and
 cancels one; worth making a proper "jobs in the engine" panel on the Reconstruct screen later.
+
+## Patch 0071: a job survives a sleeping browser tab; no 3D model in "standard" (2026-11-16)
+
+The founder's first real job (45 photos, 12 MP, 16 GB computer with about 5 GB free) failed
+after 27 minutes in texturing (mvstex, "Child returned 3221226505", ODX: out of memory). Meanwhile
+he had minimised the browser; the page came back empty, so he pressed Start again and a second
+copy of the job was queued behind the first.
+- `ui/live_job.py`: the running map-making job is kept apart from the page (its own task, all
+  its progress events kept). A page opened while it runs shows the progress so far and follows
+  it; Cancel works from any page; Start refuses while it runs. One job at a time.
+- `process_work.busy_task` + `engine.active_task`: a new start is refused when the results
+  folder's work record names a task the engine still has waiting or running (a reload or a Dīvi
+  restart during a job); the message points to "Continue a job that stopped".
+- Preset "standard" sends `skip-3dmodel`: Dīvi never uses the textured 3D model, and texturing
+  it is the most memory-hungry step (where the job died). "detailed" still makes it.
+Open: the memory estimate (4.3 GB for this job) was too low for texturing on Windows; revisit
+`core/feasibility` with the real run's numbers.

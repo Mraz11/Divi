@@ -34,6 +34,7 @@ from avispria.app.process_record import sun_record, write_provenance
 from avispria.app.process_work import (
     SETTINGS,
     WorkError,
+    busy_task,
     extract,
     follow_task,
     load_work,
@@ -244,6 +245,9 @@ def run_process(
 
     rep.step("Processing engine")
     node, info = _engine(req, rep, find_node)
+    busy = None if req.resume else busy_task(node, req.out_dir, req.folder)
+    if busy is not None:
+        raise ProcessBlockedError(busy)
 
     rep.step("This computer")
     system = probe(req.out_dir if req.out_dir.exists() else req.out_dir.parent)

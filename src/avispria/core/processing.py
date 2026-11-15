@@ -39,13 +39,15 @@ PRESETS: dict[str, Preset] = {
     "standard": Preset(
         "standard",
         "Orthophoto, surface and ground models (DSM, DTM: canopy height) and a point cloud at "
-        "medium density.",
+        "medium density. No textured 3D model: Dīvi does not use it, and texturing it takes the "
+        "most memory.",
         {
             "dsm": True,
             "dtm": True,
             "pc-quality": "medium",
             "feature-quality": "high",
             "auto-boundary": True,
+            "skip-3dmodel": True,
         },
         ("orthophoto", "dsm", "dtm", "point cloud"),
         dem_gsd_factor=4.0,  # pc-quality medium

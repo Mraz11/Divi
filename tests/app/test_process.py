@@ -59,6 +59,7 @@ def test_process_end_to_end(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
         "dsm": True,
         "pc-quality": "medium",
         "feature-quality": "high",
+        "skip-3dmodel": True,
         "rolling-shutter": True,
     }
     assert "left out: dtm, auto-boundary, dem-resolution" in result.output  # fake engine lacks them

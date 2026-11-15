@@ -25,7 +25,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from avispria.adapters.engine import EngineError, reattach
+from avispria.adapters.engine import EngineError, active_task, reattach
 from avispria.adapters.resize import resize_photo
 
 WORK_FILE = "divi_work.json"
@@ -107,6 +107,28 @@ def record_for(
         if Path(record.folder).resolve() == folder.resolve():
             return record
     return WorkRecord(folder=str(folder.resolve()), settings=settings, name=name)
+
+
+def busy_task(node: Any, out_dir: Path, folder: Path) -> str | None:
+    """Why a new job must not start: an earlier start for the same photos and results folder is
+    still being worked on by the engine (a page reloaded, or Dīvi restarted, during the job)."""
+    try:
+        record = load_work(out_dir)
+    except WorkError:
+        return None
+    same = Path(record.folder).resolve() == folder.resolve()
+    if record.task_uuid is None or not same or record.reached("processed"):
+        return None
+    active = active_task(node, record.task_uuid)
+    if active is None:
+        return None
+    state, percent = active
+    return (
+        f"WebODM's engine is still making maps from these photos (an earlier start, {state}, "
+        f"{percent:.0f}% done). To follow it instead of sending the photos a second time, choose "
+        "'Continue a job that stopped' at the top and this results folder. To start over, "
+        "continue it first and press Cancel."
+    )
 
 
 def follow_task(

@@ -208,3 +208,23 @@ async def test_an_engine_at_another_address_can_be_given(
         user.find(marker="start-button").click()
         await user.should_see("Your results", retries=LONG)
     assert state.uploads == 6
+
+
+async def test_a_page_opened_again_during_a_job_follows_it_and_never_starts_a_second(
+    user: User, machine, tmp_path: Path
+) -> None:
+    """A minimised browser tab can lose its page; the job goes on and the new page shows it."""
+    folder = survey_photos(tmp_path)
+    with fake_engine("t", outcome="hang") as (port, state):
+        machine(port)
+        await user.open("/process")
+        set_text(user, "photos-input", str(folder))
+        user.find(marker="start-button").click()
+        await user.should_see("Making the maps", retries=LONG)
+        await user.open("/process")  # the page built anew, as after the tab slept
+        await user.should_see("Reading your photos", retries=LONG)  # the progress so far
+        await user.should_see("Making the maps")
+        assert state.uploads == 6
+        user.find(marker="cancel-button").click()
+        await user.should_see("Processing was cancelled", retries=LONG)
+    assert state.uploads == 6 and state.cancelled

@@ -182,3 +182,27 @@ def test_the_maps_are_cut_after_stitching_and_the_cut_survives_a_resume(
     again = request_from_work(out)
     assert again.clip_file == area
     assert again.clip_buffer_m == 2.0
+
+
+def test_the_same_photos_are_not_sent_again_while_the_engine_still_works_on_them(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A page reloaded (or Dīvi restarted) during a job: Start again must not queue a copy."""
+    from avispria.adapters.engine import connect
+    from avispria.app.process_work import busy_task
+    from avispria.app.process_workflow import ProcessBlockedError
+
+    with fake_engine("t", outcome="hang") as (port, state):
+        out = stopped_job(tmp_path, port, monkeypatch)
+        state.cancelled = False  # the engine is still working on it
+        again = ProcessRequest(folder=photo_folder_of(out), out_dir=out, preset="fast")
+        with pytest.raises(ProcessBlockedError, match="still making maps from these photos"):
+            run_process(again, Reporter())
+        assert state.uploads == 6  # not sent a second time
+        state.cancelled = True  # once it has stopped, a new start is fine
+        node = connect(f"http://127.0.0.1:{port}", "t")
+        assert busy_task(node, out, photo_folder_of(out)) is None
+
+
+def photo_folder_of(out: Path) -> Path:
+    return Path(load_work(out).folder)

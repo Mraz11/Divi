@@ -27,6 +27,7 @@ INFO = {
 OPTIONS = [
     {"name": "dsm", "type": "bool", "value": "false", "domain": "bool", "help": "Build a DSM"},
     {"name": "fast-orthophoto", "type": "bool", "value": "false", "domain": "bool", "help": ""},
+    {"name": "skip-3dmodel", "type": "bool", "value": "false", "domain": "bool", "help": ""},
     {
         "name": "pc-quality",
         "type": "enum",

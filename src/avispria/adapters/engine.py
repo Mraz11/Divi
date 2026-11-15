@@ -173,6 +173,20 @@ def reattach(node: Node, uuid: str) -> tuple[Task, str]:
         raise _friendly(exc, node) from exc
 
 
+def active_task(node: Node, uuid: str) -> tuple[str, float] | None:
+    """("waiting" or "running", percent done) if the engine still works on this task, else None
+    (finished, stopped, failed, or unknown to it)."""
+    try:
+        info = node.get_task(uuid).info()
+    except (odx_errors.GenericError, OSError):
+        return None
+    if info.status == TaskStatus.QUEUED:
+        return "waiting", float(info.progress)
+    if info.status == TaskStatus.RUNNING:
+        return "running", float(info.progress)
+    return None
+
+
 def download_results(task: Task, destination: Path) -> Path:
     """Download all outputs as one zip (the archive WebODM's Import button accepts)."""
     destination.mkdir(parents=True, exist_ok=True)

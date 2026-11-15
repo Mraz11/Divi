@@ -13,6 +13,7 @@ ALL = frozenset(
         "feature-quality",
         "auto-boundary",
         "rolling-shutter",
+        "skip-3dmodel",
     }
 )
 
@@ -25,6 +26,7 @@ def test_standard_preset_for_electronic_shutter() -> None:
         "pc-quality": "medium",
         "feature-quality": "high",
         "auto-boundary": True,
+        "skip-3dmodel": True,  # the textured 3D model is not used, and takes the most memory
         "rolling-shutter": True,
     }
     assert p.dropped == []

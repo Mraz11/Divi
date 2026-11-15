@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import threading
 from dataclasses import replace
 from pathlib import Path
@@ -13,6 +14,7 @@ from typing import Any
 from nicegui import ui
 
 from avispria.app.process_work import work_file
+from avispria.app.ui import live_job
 from avispria.app.ui.drafts import keep
 from avispria.app.ui.jobs import QueueReporter, run_job
 from avispria.app.ui.layout import frame
@@ -49,7 +51,6 @@ def _problem(box: ui.column, text: str) -> None:
 
 
 async def process_page() -> None:
-    cancel = threading.Event()
     suggested = {"out": ""}
     with frame("Make maps"):
         ui.label(
@@ -250,20 +251,36 @@ async def process_page() -> None:
         await go(out_dir, execute_resume, str(out_dir), token, bool(force.value))
 
     async def go(out_dir: Path, job_function: Any, *args: Any) -> None:
-        cancel.clear()
-        reporter = QueueReporter()
+        busy = live_job.running()
+        if busy is not None:  # a page built anew while a job runs: never send the photos twice
+            _problem(result_box, live_job.busy_text(busy))
+            return
+        reporter, cancel = QueueReporter(), threading.Event()
+        work = run_job(job_function, *args, reporter, cancel)
+        await follow(live_job.start(out_dir, reporter, cancel, work))
+
+    async def follow(job: live_job.LiveJob) -> None:
+        """Show a running job's progress (all of it, also from before this page opened)."""
         panel = ProgressPanel(progress_box)
+        seen = [0]
+
+        def update() -> None:
+            events = job.pull()
+            panel.apply(events[seen[0] :])
+            seen[0] = len(events)
+
         with progress_box:
-            timer = ui.timer(0.3, lambda: panel.apply(reporter.drain()))
+            timer = ui.timer(0.3, update)
         for button in (start_button, check_button, continue_button):
             button.disable()
         cancel_button.set_visibility(True)
-        outcome = await run_job(job_function, *args, reporter, cancel)
+        outcome = await asyncio.shield(job.task)  # a page that goes away must not stop the job
         timer.cancel()
-        panel.apply(reporter.drain())
+        update()
         cancel_button.set_visibility(False)
         for button in (start_button, check_button, continue_button):
             button.enable()
+        out_dir = job.out_dir
         done = outcome.ok and outcome.value is not None and outcome.value.outcome is not None
         completed = done and outcome.value.outcome.completed  # type: ignore[union-attr]
         panel.finish(ok=bool(completed))
@@ -278,7 +295,9 @@ async def process_page() -> None:
             resume_later(result_box, out_dir)
 
     def stop() -> None:
-        cancel.set()
+        job = live_job.running()
+        if job is not None:
+            job.cancel.set()
         ui.notify(
             "Stopping... if photos are still being sent, this happens when sending is done.",
             type="info",
@@ -288,3 +307,6 @@ async def process_page() -> None:
     start_button.on_click(start)
     continue_button.on_click(resume)
     cancel_button.on_click(stop)
+    running = live_job.running()
+    if running is not None:  # the page was opened (again) while maps are being made
+        ui.timer(0.1, lambda: follow(running), once=True)
