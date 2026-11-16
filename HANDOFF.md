@@ -707,3 +707,16 @@ copy of the job was queued behind the first.
   it is the most memory-hungry step (where the job died). "detailed" still makes it.
 Open: the memory estimate (4.3 GB for this job) was too low for texturing on Windows; revisit
 `core/feasibility` with the real run's numbers.
+
+## Patch 0072: continuing a job uses this run's settings; memory failures in words (2026-11-16)
+
+The founder continued the failed job after 0071. It failed again, in texturing, after 3.5 min,
+saying only "Processing failed (4294967295)". Two causes:
+- `engine.reattach` restarted a stopped or failed task without options, so the engine repeated
+  the settings the task started with (here: still making the textured 3D model, although the
+  provenance recorded `skip-3dmodel` as sent). `reattach(node, uuid, options)` now passes this
+  run's options to `/task/restart`; `follow_task` gets them from `run_process`. The fake engine
+  records restart options; a test continues a failed "fast" job as "standard".
+- `engine.explain_failure`: when the engine's log says "ran out of memory", the error names the
+  step (texturing, dense point cloud, ...) and what to do (close programs, bigger page file,
+  smaller photo size), instead of the bare Windows exit code.

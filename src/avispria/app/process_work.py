@@ -132,14 +132,18 @@ def busy_task(node: Any, out_dir: Path, folder: Path) -> str | None:
 
 
 def follow_task(
-    node: Any, record: WorkRecord, info: Callable[[str], None], warn: Callable[[str], None]
+    node: Any,
+    record: WorkRecord,
+    info: Callable[[str], None],
+    warn: Callable[[str], None],
+    options: dict[str, object] | None = None,
 ) -> Any:
-    """The engine task of an earlier run if the engine still has it (restarted if it had
-    stopped), or None: then the photos are sent again."""
+    """The engine task of an earlier run if the engine still has it (restarted with ``options``
+    if it had stopped), or None: then the photos are sent again."""
     if record.task_uuid is None:
         return None
     try:
-        task, status = reattach(node, record.task_uuid)
+        task, status = reattach(node, record.task_uuid, options)
     except EngineError as exc:
         warn(f"the engine no longer has the earlier task ({exc}); the photos are sent again")
         record.task_uuid = None

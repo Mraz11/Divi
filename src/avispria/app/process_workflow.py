@@ -296,7 +296,11 @@ def run_process(
 
     upload_dir = req.out_dir / UPLOAD_DIR
     save_work(req.out_dir, record)
-    task = None if record.reached("downloaded") else follow_task(node, record, rep.info, rep.warn)
+    task = (
+        None
+        if record.reached("downloaded")
+        else follow_task(node, record, rep.info, rep.warn, opts.options)
+    )
     if task is None and not record.reached("downloaded"):
         to_send = files
         if req.resize_mp is not None:

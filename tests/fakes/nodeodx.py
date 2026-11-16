@@ -196,6 +196,9 @@ def _handler(state: FakeState) -> type[BaseHTTPRequestHandler]:
                 state.cancelled = True
                 self._send({"success": True})
             elif path == "/task/restart":  # starts again with the photos it has, and finishes
+                form = parse_qs(body.decode())
+                if "options" in form:  # new settings for the same photos
+                    state.options = json.loads(form["options"][0])
                 state.cancelled, state.polls, state.outcome = False, 0, "complete"
                 state.restarts += 1
                 self._send({"success": True})

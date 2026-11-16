@@ -152,21 +152,51 @@ def wait(
         uuid=task.uuid,
         completed=completed,
         status=info.status.name,
-        error=str(info.last_error or ""),
+        error=explain_failure(str(info.last_error or ""), tail),
         processing_s=max(0.0, float(info.processing_time or 0) / 1000.0),
         log_tail=tail,
     )
 
 
-def reattach(node: Node, uuid: str) -> tuple[Task, str]:
+# the engine's program names in its log, and what they do, in words
+STAGES = (
+    ("mvstex", "colouring the surface with the photos (texturing)"),
+    ("openmvs", "building the dense point cloud"),
+    ("opensfm", "matching the photos"),
+    ("odm_dem", "making the surface and ground models"),
+    ("odm_orthophoto", "making the orthophoto"),
+)
+
+
+def explain_failure(error: str, tail: list[str]) -> str:
+    """The engine's error in words a user can act on; its own text when there is nothing to add.
+
+    A program that runs out of memory on Windows often ends with a bare code (3221226505,
+    4294967295); the engine's log says what it was.
+    """
+    log = "\n".join(tail)
+    if "ran out of memory" not in log.lower():
+        return error
+    stage = next((words for name, words in STAGES if name in log), "")
+    where = f" while {stage}" if stage else ""
+    return (
+        f"The computer ran out of memory{where}. Close other programs, make Windows' virtual "
+        "memory (page file) bigger, or choose a smaller 'Photo size for processing', then press "
+        "Start again: the engine keeps the work it has already done."
+    )
+
+
+def reattach(node: Node, uuid: str, options: dict[str, object] | None = None) -> tuple[Task, str]:
     """A task an earlier run gave the engine, and its state; a stopped or failed one is started
-    again with the photos the engine already has ("restarted"). Raises EngineError if it is gone.
+    again with the photos the engine already has ("restarted"), with ``options`` (the settings of
+    this run: without them the engine would repeat the earlier settings). Raises EngineError if
+    the task is gone.
     """
     try:
         task = node.get_task(uuid)
         status = task.info().status
         if status in (TaskStatus.CANCELED, TaskStatus.FAILED):
-            task.restart()
+            task.restart(options)
             return task, "restarted"
         return task, str(status.name).lower()
     except (odx_errors.GenericError, OSError) as exc:

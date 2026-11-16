@@ -206,3 +206,36 @@ def test_the_same_photos_are_not_sent_again_while_the_engine_still_works_on_them
 
 def photo_folder_of(out: Path) -> Path:
     return Path(load_work(out).folder)
+
+
+def test_a_failed_task_continues_with_the_settings_of_this_version(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Continuing a failed job: the engine keeps the photos, but must use the settings as they
+    are now (a newer Dīvi changed the preset), not repeat the ones the job started with."""
+    folder, out = photo_folder(tmp_path), tmp_path / "out"
+    with fake_engine("t", outcome="fail") as (port, state):
+        _patch(monkeypatch, port, "t")
+        first = ProcessRequest(folder=folder, out_dir=out, preset="fast", resize_mp=None)
+        assert not run_process(first, Reporter()).completed
+        assert "dsm" not in {o["name"] for o in state.options}
+        record = load_work(out)
+        record.settings["preset"] = "standard"  # what the preset is now
+        save_work(out, record)
+        assert run_process(request_from_work(out), Reporter()).completed
+        assert state.restarts == 1 and state.uploads == 6  # the photos were not sent again
+        assert "dsm" in {o["name"] for o in state.options}
+
+
+def test_running_out_of_memory_is_said_in_words() -> None:
+    from avispria.adapters.engine import explain_failure
+
+    tail = [
+        'File "C:\\\\ODX\\\\stages\\\\mvstex.py", line 119, in process',
+        "modules.system.SubprocessException: Child returned 3221226505",
+        "[ERROR] Whoops! You ran out of memory! Add more RAM to your computer",
+    ]
+    text = explain_failure("Processing failed (4294967295)", tail)
+    assert text.startswith("The computer ran out of memory while colouring the surface")
+    assert "page file" in text and "Photo size for processing" in text
+    assert explain_failure("Processing failed (1)", ["[ERROR] other"]) == "Processing failed (1)"
