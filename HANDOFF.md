@@ -720,3 +720,13 @@ saying only "Processing failed (4294967295)". Two causes:
 - `engine.explain_failure`: when the engine's log says "ran out of memory", the error names the
   step (texturing, dense point cloud, ...) and what to do (close programs, bigger page file,
   smaller photo size), instead of the bare Windows exit code.
+
+## Patch 0073: the record of a run lists files, never folders (2026-11-16)
+
+The founder's first complete run (maps and the whole analysis made) ended with "Dīvi is not
+allowed to read or write: ...\results\analysis\heat". The provenance step listed everything
+directly in `canopy/` and `analysis/`, including the `heat` and `indices` sub-folders, and tried
+to checksum them; Windows refuses to open a folder ("access denied", PermissionError), Linux says
+IsADirectoryError, and the tests never had those sub-folders in a full run.
+`process_workflow.analysis_files` lists the files of both folders and their sub-folders.
+Continuing the job writes the provenance; the maps and analysis are already there.

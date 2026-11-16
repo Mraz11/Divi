@@ -162,6 +162,13 @@ def request_from_work(
     )
 
 
+def analysis_files(results_dir: Path) -> list[Path]:
+    """The files the analysis wrote, also those in its sub-folders (heat, indices): only files,
+    since a folder cannot be read for its checksum (Windows refuses with "access denied")."""
+    found = (p for folder in (CANOPY_DIR, ANALYSIS_DIR) for p in (results_dir / folder).rglob("*"))
+    return sorted(p for p in found if p.is_file())
+
+
 def _engine(
     req: ProcessRequest, rep: Reporter, find_node: Callable[[], object]
 ) -> tuple[object, EngineInfo]:
@@ -358,8 +365,7 @@ def run_process(
         )
         if analysis is not None:
             canopy = analysis.canopy.stats
-            for folder in (CANOPY_DIR, ANALYSIS_DIR):
-                outputs = sorted({*outputs, *(results_dir / folder).iterdir()})
+            outputs = sorted({*outputs, *analysis_files(results_dir)})
         save_work(req.out_dir, record, "done")
 
     provenance_path = write_provenance(

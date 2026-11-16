@@ -260,3 +260,26 @@ def test_a_running_job_can_be_cancelled(monkeypatch: pytest.MonkeyPatch, tmp_pat
     assert outcome.results_dir is None and not (out / "results").exists()
     prov = json.loads(outcome.provenance_path.read_text())
     assert prov["status"] == "CANCELED" and prov["outputs"] == []
+
+
+def test_the_record_lists_the_analysis_files_in_sub_folders_and_never_a_folder(
+    tmp_path: Path,
+) -> None:
+    """The heat and index maps sit in sub-folders; reading a folder for its checksum fails on
+    Windows ("Dīvi is not allowed to read or write ...\\\\analysis\\\\heat")."""
+    from avispria.app.process_workflow import analysis_files
+
+    for name in (
+        "canopy/canopy_height.tif",
+        "analysis/landcover.tif",
+        "analysis/heat/sky_view.tif",
+    ):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_bytes(b"x")
+    (tmp_path / "analysis" / "indices").mkdir()
+    found = [p.relative_to(tmp_path).as_posix() for p in analysis_files(tmp_path)]
+    assert found == [
+        "analysis/heat/sky_view.tif",
+        "analysis/landcover.tif",
+        "canopy/canopy_height.tif",
+    ]
