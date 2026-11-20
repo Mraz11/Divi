@@ -10,12 +10,14 @@ bar shows the pipeline as step tabs, each marked with its state (``transect``).
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
 from nicegui import app, ui
 
+from avispria.app.timing import record
 from avispria.app.ui import projects
 from avispria.app.ui.icons import icon_map_js
 from avispria.app.ui.journey import journey_bar, nav_items, next_step_card, step_for
@@ -120,6 +122,7 @@ def transect(title: str, engine: str, maps_only: bool) -> None:
 
 @contextmanager
 def frame(title: str, heading: bool = True) -> Iterator[None]:
+    start = time.perf_counter()
     ui.page_title(f"{title} - {BRAND}")
     ui.add_head_html(f"<script>{THEME_BOOT_JS}</script>")  # the right colours from the first paint
     ui.add_css(themed_css())
@@ -157,3 +160,4 @@ def frame(title: str, heading: bool = True) -> Iterator[None]:
             f"{BRAND} {__version__} - early version, not yet flight-tested. "
             "You are responsible for every flight; check local rules."
         )
+    record(f"page {title}", (time.perf_counter() - start) * 1000)

@@ -27,6 +27,7 @@ import numpy as np
 import rasterio
 from rasterio.transform import Affine
 
+from avispria.adapters import safe_write
 from avispria.app.ground_choice import onto
 from avispria.app.inventory_files import (
     InventoryError,
@@ -212,7 +213,7 @@ def run_inventory(
         "area_ha": round(area_ha, 4),
     }
     summary_path = out / "inventory_summary.json"
-    summary_path.write_text(json.dumps(record, indent=2, default=_plain), encoding="utf-8")
+    safe_write.write_text(summary_path, json.dumps(record, indent=2, default=_plain))
     return InventoryOutcome(
         quality, calibration, stand, symptoms, trees_path, summary_path, area_ha
     )

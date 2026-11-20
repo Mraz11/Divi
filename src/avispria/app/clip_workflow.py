@@ -26,6 +26,7 @@ from shapely.geometry import mapping
 from shapely.geometry import shape as to_shape
 
 from avispria.adapters.area_file import AreaFileError, area_from_file
+from avispria.adapters.safe_write import patiently, saving
 
 PRODUCTS = (
     "odm_orthophoto/odm_orthophoto.tif",
@@ -86,8 +87,8 @@ def clip_results(results_dir: Path, mask_file: Path, buffer_m: float = 0.0) -> C
             if src.crs.is_projected and area_m2 is None:
                 area_m2 = float(to_shape(shape).area)
         if source == path:
-            path.replace(_full(path))  # keep the original
-        with rasterio.open(path, "w", **profile) as dst:
+            patiently(lambda p=path: p.replace(_full(p)), path)  # keep the original
+        with saving(path) as part, rasterio.open(part, "w", **profile) as dst:
             dst.write(data)
         cut.append(path)
     if not cut:
@@ -126,6 +127,6 @@ def restore_uncut(results_dir: Path) -> list[Path]:
     for name in PRODUCTS:
         path = results_dir / name
         if _full(path).is_file():
-            _full(path).replace(path)
+            patiently(lambda p=path: _full(p).replace(p), path)
             restored.append(path)
     return restored

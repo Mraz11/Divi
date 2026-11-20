@@ -264,6 +264,7 @@ def test_an_export_still_open_elsewhere_is_reported_not_crashed(
     def locked(path: object) -> None:
         raise PermissionError("[WinError 32] The process cannot access the file")
 
-    monkeypatch.setattr("avispria.app.export_workflow.shutil.rmtree", locked)
+    monkeypatch.setattr("avispria.adapters.safe_write.shutil.rmtree", locked)
+    monkeypatch.setattr("avispria.adapters.safe_write.WAIT_S", 0.2)
     with pytest.raises(ExportError, match="Close its files in QGIS"):
         run_export(measured)

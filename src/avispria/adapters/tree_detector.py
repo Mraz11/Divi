@@ -27,6 +27,8 @@ import rasterio
 from rasterio.enums import Resampling
 from rasterio.transform import Affine
 
+from avispria.adapters.safe_write import saving
+
 MODEL_CM = 10.0
 MIN_SCORE = 0.3
 MODEL_NAME = "weecology/deepforest-tree"
@@ -67,7 +69,7 @@ def _to_model_scale(ortho: Path, folder: Path) -> tuple[Path, Affine]:
             "dtype": "uint8", "crs": src.crs, "transform": grid,
         }  # fmt: skip
     path = folder / "ortho_10cm.tif"
-    with rasterio.open(path, "w", **profile) as dst:
+    with saving(path) as part, rasterio.open(part, "w", **profile) as dst:
         dst.write(np.clip(data, 0, 255).astype(np.uint8))
     return path, grid
 

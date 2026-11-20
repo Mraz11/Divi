@@ -14,6 +14,7 @@ from avispria.app.ui.files import list_entries, start_folder, windows_drives
 from avispria.app.ui.theme import LIGHT, Palette
 from avispria.app.ui.theme_state import current
 from avispria.app.ui.views import ExplainedIssue, StatusRow, Tile, Verdict
+from avispria.core.typed_path import clean_path
 
 BANNER = {  # level -> (banner class, icon, icon colour class)
     "good": ("av-good", "check_circle", "av-good-text"),
@@ -184,12 +185,17 @@ class PathField:
                 ui.label(hint).classes("text-xs av-muted")
 
     def _changed(self) -> None:
+        raw = self.input.value or ""
+        cleaned = clean_path(raw)
+        if cleaned != raw.strip():  # pasted with quotes or as a file:// link: show the real path
+            self.input.set_value(cleaned)  # comes back here once, already clean
+            return
         if self._on_change is not None:
             self._on_change()
 
     @property
     def value(self) -> str:
-        return (self.input.value or "").strip()
+        return clean_path(self.input.value or "")
 
     def set(self, value: str) -> None:
         self.input.set_value(value)

@@ -26,6 +26,7 @@ from matplotlib.patches import Patch, Rectangle
 from pyproj import Transformer
 from rasterio.enums import Resampling
 
+from avispria.adapters.safe_write import saving
 from avispria.core.figure_spec import (
     PREVIEW_DPI,
     FigureError,
@@ -323,5 +324,6 @@ def save(spec: FigureSpec, results: Path, target: Path) -> Path:
     options: dict[str, Any] = {"dpi": spec.dpi, "format": "tiff" if spec.fmt == "tif" else spec.fmt}
     if spec.fmt == "tif":
         options["pil_kwargs"] = {"compression": "tiff_lzw"}
-    fig.savefig(target, **options)
+    with saving(target) as part:
+        fig.savefig(part, **options)
     return target

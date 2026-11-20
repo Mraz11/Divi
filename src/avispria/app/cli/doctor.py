@@ -141,3 +141,12 @@ def _print_details(d: DoctorDetails) -> None:
             f"    processing node {node.get('label') or node.get('id')}: "
             f"{node.get('hostname')}:{node.get('port')}, {state}, {engine or 'engine unknown'}"
         )
+
+
+@app.command("timing")
+def timing_command() -> None:
+    """Show how long each step took (start Dīvi with DIVI_TIMING=1 to record it)."""
+    from avispria.app.timing import describe
+
+    for line in describe():
+        typer.echo(line)

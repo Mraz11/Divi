@@ -19,6 +19,8 @@ from PIL import Image
 from rasterio.enums import Resampling
 from rasterio.transform import Affine
 
+from avispria.adapters import safe_write
+from avispria.adapters.safe_write import saving
 from avispria.app.crowns_output import write_crowns
 from avispria.app.ground_choice import choose_ground, onto
 from avispria.app.paths import provenance_file
@@ -99,7 +101,8 @@ def _preview(chm: np.ndarray, path: Path, top_m: float) -> None:
     rgb[..., 1] = np.where(h < 2.0, 120, (90 + 160 * t)).astype(np.uint8)
     rgb[..., 2] = np.where(h < 2.0, 80, 40).astype(np.uint8)
     rgb[h < 0] = 0
-    Image.fromarray(rgb).save(path)
+    with saving(path) as part:
+        Image.fromarray(rgb).save(part)
 
 
 def run_canopy(
@@ -150,7 +153,7 @@ def run_canopy(
         "nodata": np.nan,
         "compress": "deflate",
     }
-    with rasterio.open(chm_path, "w", **profile) as dst:
+    with saving(chm_path) as part, rasterio.open(part, "w", **profile) as dst:
         dst.write(chm.astype(np.float32), 1)
     preview_path = out / "chm_preview.png"
     _preview(chm, preview_path, stats.height_p95_m)
@@ -163,7 +166,7 @@ def run_canopy(
         "green_index": f"excess green (2g-r-b)/(r+g+b) > {GREEN_THRESHOLD} (RGB proxy)",
     }
     if not crowns:  # the analysis engine makes them (run_analysis)
-        summary_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        safe_write.write_text(summary_path, json.dumps(record, indent=2))
         grids = {"dsm": dsm, "ground": dtm, "seen": seen}
         return CanopyOutcome(
             stats, chm_path, preview_path, summary_path, ground_choice=choice, grids=grids
@@ -175,7 +178,7 @@ def run_canopy(
         "sun_elevation_deg": sun_deg,
         "crowns": crowns_record(report),
     }
-    summary_path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    safe_write.write_text(summary_path, json.dumps(record, indent=2))
     return CanopyOutcome(
         stats,
         chm_path,

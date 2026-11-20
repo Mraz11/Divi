@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from avispria import __version__
+from avispria.adapters import safe_write
 from avispria.adapters.profiles import DroneProfile
 from avispria.app.workflow import PlanBlockedError, capped, no_missions
 from avispria.core.safety import Issue
@@ -56,8 +57,8 @@ def run_scan(
     out_dir.mkdir(parents=True, exist_ok=True)
     kmz_paths, sheet_paths = [], []
     for name, kmz in blobs:
-        (out_dir / f"{name}.kmz").write_bytes(kmz)
-        (out_dir / f"{name}_spotcheck.csv").write_text(spot_check_csv(kmz), encoding="utf-8")
+        safe_write.write_bytes(out_dir / f"{name}.kmz", kmz)
+        safe_write.write_text(out_dir / f"{name}_spotcheck.csv", spot_check_csv(kmz))
         kmz_paths.append(out_dir / f"{name}.kmz")
         sheet_paths.append(out_dir / f"{name}_spotcheck.csv")
     options = {k: str(v) for k, v in asdict(request).items() if k not in ("camera", "limits")}
@@ -84,7 +85,7 @@ def run_scan(
         "issues": [asdict(i) for i in plan.issues],
     }
     report_path = out_dir / "scan_report.json"
-    report_path.write_text(json.dumps(report, indent=1), encoding="utf-8")
+    safe_write.write_text(report_path, json.dumps(report, indent=1))
     warnings = [i for i in plan.issues if i.level == "warning"]
     warnings += capped_note
     return ScanOutputs(plan, kmz_paths, sheet_paths, report_path, warnings)

@@ -21,6 +21,8 @@ from rasterio._err import CPLE_BaseError
 from rasterio.enums import Resampling
 from rasterio.errors import RasterioError
 
+from avispria.adapters import safe_write
+from avispria.adapters.safe_write import saving
 from avispria.core.qml import RAMPS, pseudocolor
 
 COG_OPTIONS = {
@@ -118,13 +120,13 @@ def export_band(spec: BandSpec) -> Path:
     """Write the band as a Cloud-Optimised GeoTIFF with a QGIS style beside it."""
     spec.target.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with rasterio.open(band_vrt(spec)) as vrt:
-            rasterio.shutil.copy(vrt, spec.target, driver="COG", **COG_OPTIONS)
+        with rasterio.open(band_vrt(spec)) as vrt, saving(spec.target) as part:
+            rasterio.shutil.copy(vrt, part, driver="COG", **COG_OPTIONS)
         low, high = colour_range(spec)
     except (RasterioError, CPLE_BaseError) as exc:
         raise ExportError(f"{spec.target.name} could not be written: {exc}") from None
     style = pseudocolor(low, high, RAMPS[spec.ramp], spec.unit)
-    spec.target.with_suffix(".qml").write_text(style, encoding="utf-8")
+    safe_write.write_text(spec.target.with_suffix(".qml"), style)
     return spec.target
 
 
@@ -132,8 +134,8 @@ def export_whole(source: Path, target: Path) -> Path:
     """Copy a raster as it is (all bands, colour table) to a Cloud-Optimised GeoTIFF."""
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with rasterio.open(source) as src:
-            rasterio.shutil.copy(src, target, driver="COG", **COG_OPTIONS)
+        with rasterio.open(source) as src, saving(target) as part:
+            rasterio.shutil.copy(src, part, driver="COG", **COG_OPTIONS)
     except (RasterioError, CPLE_BaseError) as exc:
         raise ExportError(f"{target.name} could not be written: {exc}") from None
     return target

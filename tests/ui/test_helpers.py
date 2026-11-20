@@ -176,7 +176,9 @@ def test_friendly_errors() -> None:
     )
     assert friendly_error(ProcessBlockedError("found 3 photo(s)")) == "found 3 photo(s)"
     assert "was not found" in friendly_error(FileNotFoundError(2, "No such file", "x.kmz"))
-    assert "not allowed" in friendly_error(PermissionError(13, "denied", "locked"))
+    assert "may be open in another program" in friendly_error(
+        PermissionError(13, "denied", "locked")
+    )
     assert friendly_error(OSError("disk full")).startswith("A file could not be read")
     odd = friendly_error(KeyError("boom"))
     assert odd.startswith("Something unexpected went wrong (KeyError)")

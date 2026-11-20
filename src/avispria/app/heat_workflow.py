@@ -18,6 +18,7 @@ import rasterio
 from affine import Affine
 from rasterio.warp import transform
 
+from avispria.adapters.safe_write import saving
 from avispria.core.heat import HOURS, METHOD, HeatParts, heat_parts, summary
 from avispria.core.indices import vegetation_mask
 from avispria.core.sun import sun_position
@@ -58,7 +59,7 @@ def _write(path: Path, values: np.ndarray, grid: Affine, crs: object, name: str)
         "nodata": np.nan,
         "compress": "deflate",
     }
-    with rasterio.open(path, "w", **profile) as dst:
+    with saving(path) as part, rasterio.open(part, "w", **profile) as dst:
         dst.write(values.astype(np.float32), 1)
         dst.set_band_description(1, name)
 

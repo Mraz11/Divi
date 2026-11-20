@@ -13,8 +13,10 @@ from typing import Any, Literal
 from avispria.adapters.adb import AdbError
 from avispria.adapters.engine import EngineError
 from avispria.adapters.geocode import GeocodeError
+from avispria.adapters.safe_write import FileBusy
 from avispria.app.phone_workflow import SendError
 from avispria.app.process_workflow import ProcessBlockedError
+from avispria.app.timing import timed
 from avispria.app.workflow import PlanBlockedError
 from avispria.core.errors import PlanningError
 from avispria.core.geometry import AoiError
@@ -82,8 +84,13 @@ def friendly_error(exc: BaseException) -> str:
         return str(exc)
     if isinstance(exc, FileNotFoundError):
         return f"A file or folder was not found: {exc.filename or exc}"
+    if isinstance(exc, FileBusy):
+        return str(exc)
     if isinstance(exc, PermissionError):
-        return f"Dīvi is not allowed to read or write: {exc.filename or exc}"
+        return (
+            f"Windows refused to let Dīvi read or write {exc.filename or exc}: it may be open in "
+            "another program (QGIS, a picture viewer), or the folder may be read-only."
+        )
     if isinstance(exc, OSError):
         return f"A file could not be read or written: {exc}"
     return f"Something unexpected went wrong ({type(exc).__name__}): {exc}"
@@ -104,7 +111,8 @@ async def run_job[T](fn: Callable[..., T], *args: Any, **kwargs: Any) -> JobResu
     from nicegui import run
 
     try:
-        return JobResult(value=await run.io_bound(fn, *args, **kwargs))
+        with timed(f"job {getattr(fn, '__name__', 'work')}"):
+            return JobResult(value=await run.io_bound(fn, *args, **kwargs))
     except Exception as exc:
         if not isinstance(exc, (*KNOWN, OSError)):
             LOG.error("unexpected failure in a background job", exc_info=exc)

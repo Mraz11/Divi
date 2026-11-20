@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from avispria.adapters import safe_write
 from avispria.app.engines import RECORD_FILE, Links
 from avispria.app.report_data import gather
 from avispria.app.report_html import render
@@ -30,7 +31,7 @@ def write_record(
     path = Path(links.maps_folder) / RECORD_FILE
     html = render(gather(links, name, stamps))
     try:
-        path.write_text(html, encoding="utf-8")
+        safe_write.write_text(path, html)
     except OSError as exc:
         raise ReportError(f"The report could not be written: {exc}") from None
     return path

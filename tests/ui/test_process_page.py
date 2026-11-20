@@ -228,3 +228,12 @@ async def test_a_page_opened_again_during_a_job_follows_it_and_never_starts_a_se
         user.find(marker="cancel-button").click()
         await user.should_see("Processing was cancelled", retries=LONG)
     assert state.uploads == 6 and state.cancelled
+
+
+async def test_a_path_pasted_with_quotes_is_cleaned_and_used(user: User, tmp_path: Path) -> None:
+    """Explorer's "Copy as path" gives the path in quotation marks."""
+    folder = survey_photos(tmp_path)
+    await user.open("/process")
+    set_text(user, "photos-input", f'"{folder}"')
+    await eventually(lambda: value_of(user, "photos-input") == str(folder))
+    await eventually(lambda: value_of(user, "out-input") == next_to(folder))

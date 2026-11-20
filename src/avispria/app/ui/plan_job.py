@@ -16,6 +16,7 @@ from pathlib import Path
 
 from shapely.geometry import MultiPolygon, Polygon, mapping
 
+from avispria.adapters import safe_write
 from avispria.adapters.area_file import SUFFIXES as AREA_SUFFIXES
 from avispria.adapters.area_file import AreaFileError, area_from_file
 from avispria.adapters.profiles import APP_TEXT, DroneProfile, load_profiles
@@ -223,7 +224,7 @@ def build_inputs(form: PlanForm, profiles: dict[str, DroneProfile] | None = None
     if aoi_file is None:  # everything is valid: now keep the rectangle with the plan
         out_dir.mkdir(parents=True, exist_ok=True)
         aoi_file = out_dir / "survey_area.geojson"
-        aoi_file.write_text(json.dumps(mapping(polygon)), encoding="utf-8")
+        safe_write.write_text(aoi_file, json.dumps(mapping(polygon)))
     wants_resolution = form.target_kind == "resolution"
     options = PlanOptions(
         takeoff_lat=takeoff_lat,

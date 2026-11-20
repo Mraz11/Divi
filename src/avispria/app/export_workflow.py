@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import csv
 import json
-import shutil
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
@@ -31,7 +30,9 @@ import rasterio
 import shapely
 from pyproj import CRS, Transformer
 
+from avispria.adapters import safe_write
 from avispria.adapters.gpkg import GpkgError, Layer, write_gpkg
+from avispria.adapters.safe_write import remove_tree
 from avispria.app.export_rasters import BandSpec, ExportError, export_band, export_whole
 from avispria.core.landcover import CLASSES
 from avispria.core.qml import vector
@@ -300,7 +301,7 @@ def run_export(maps_folder: Path, options: ExportOptions | None = None) -> Expor
     folder = maps_folder / EXPORT_DIR
     if folder.exists():
         try:
-            shutil.rmtree(folder)  # an export is rebuilt each time: nothing stale stays behind
+            remove_tree(folder)  # an export is rebuilt each time: nothing stale stays behind
         except OSError as exc:  # on Windows, a file open in QGIS cannot be deleted
             raise ExportError(
                 f"the earlier export could not be replaced ({exc}). Close its files in QGIS or "
@@ -353,7 +354,7 @@ def write_notes(outcome: ExportOutcome, crs: CRS) -> None:
         "files": outcome.files,
         "skipped": outcome.skipped,
     }
-    (outcome.folder / MANIFEST).write_text(json.dumps(record, indent=2), encoding="utf-8")
+    safe_write.write_text(outcome.folder / MANIFEST, json.dumps(record, indent=2))
     lines = [
         f"Dīvi {__version__} export, {record['made']}",
         f"Coordinate system of every file: {crs.to_string()} ({crs.name})",
@@ -371,7 +372,7 @@ def write_notes(outcome: ExportOutcome, crs: CRS) -> None:
     if outcome.skipped:
         lines += ["", "Not exported:"] + [f"  {s}" for s in outcome.skipped]
     lines += ["", "If you publish results made with these files, please cite Dīvi (CITATION.cff)."]
-    (outcome.folder / "README.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    safe_write.write_text(outcome.folder / "README.txt", "\n".join(lines) + "\n")
 
 
 def describe(outcome: ExportOutcome) -> list[str]:

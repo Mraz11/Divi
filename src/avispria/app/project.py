@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from avispria.adapters import safe_write
 from avispria.app.paths import app_home
 from avispria.core.pipeline import KEYS
 from avispria.core.version import __version__
@@ -109,9 +110,7 @@ def save_project(project: Project) -> None:
         data[name] = _store(getattr(project, name), folder)
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        part = manifest(folder).with_suffix(".part")
-        part.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        part.replace(manifest(folder))
+        safe_write.write_text(manifest(folder), json.dumps(data, indent=2, ensure_ascii=False))
     except OSError as exc:
         raise ProjectError(f"The project record could not be written in {folder}: {exc}") from None
 

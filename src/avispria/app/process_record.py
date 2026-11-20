@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from dataclasses import asdict
 from pathlib import Path
 
+from avispria.adapters import safe_write
 from avispria.adapters.engine import EngineInfo, TaskOutcome
 from avispria.app.paths import PROVENANCE
 from avispria.core.canopy import CanopyStats
@@ -109,5 +110,5 @@ def write_provenance(
         ],
     }
     path = out_dir / PROVENANCE
-    path.write_text(json.dumps(record, indent=2, default=str), encoding="utf-8")
+    safe_write.write_text(path, json.dumps(record, indent=2, default=str))
     return path

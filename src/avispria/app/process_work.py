@@ -25,6 +25,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from avispria.adapters import safe_write
 from avispria.adapters.engine import EngineError, active_task, reattach
 from avispria.adapters.resize import resize_photo
 
@@ -93,9 +94,7 @@ def save_work(out_dir: Path, record: WorkRecord, step: str | None = None) -> Non
         record.step = step
     record.updated = time.time()
     out_dir.mkdir(parents=True, exist_ok=True)
-    part = work_file(out_dir).with_suffix(".part")
-    part.write_text(json.dumps(asdict(record), indent=2), encoding="utf-8")
-    part.replace(work_file(out_dir))
+    safe_write.write_text(work_file(out_dir), json.dumps(asdict(record), indent=2))
 
 
 def record_for(

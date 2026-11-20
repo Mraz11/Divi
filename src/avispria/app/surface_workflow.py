@@ -27,6 +27,8 @@ from rasterio.features import shapes
 from rasterio.transform import Affine
 from rasterio.warp import transform, transform_geom
 
+from avispria.adapters import safe_write
+from avispria.adapters.safe_write import saving
 from avispria.app.canopy_workflow import (
     CANOPY_DIR,
     CanopyError,
@@ -47,6 +49,7 @@ from avispria.app.inventory_workflow import (
     run_inventory,
 )
 from avispria.app.paths import provenance_file
+from avispria.app.timing import timed
 from avispria.core.analyses import on, trim_metrics
 from avispria.core.landcover import CLASSES
 from avispria.core.profiles import profile
@@ -106,7 +109,7 @@ def _write_raster(path: Path, values: np.ndarray, grid: Affine, crs: object, col
         "nodata": 0,
         "compress": "deflate",
     }
-    with rasterio.open(path, "w", **profile_) as dst:
+    with saving(path) as part, rasterio.open(part, "w", **profile_) as dst:
         dst.write(values, 1)
         if colours:
             dst.write_colormap(1, {k: (*rgb, 255) for k, (_, rgb) in CLASSES.items()})
@@ -121,7 +124,7 @@ def _polygons(
         if props is not None:
             outline = transform_geom(crs, "EPSG:4326", geometry, precision=7)
             features.append({"type": "Feature", "geometry": outline, "properties": props})
-    path.write_text(json.dumps({"type": "FeatureCollection", "features": features}), "utf-8")
+    safe_write.write_text(path, json.dumps({"type": "FeatureCollection", "features": features}))
     return path
 
 
@@ -144,14 +147,15 @@ def run_analysis(
         buildings=profile(profile_name).buildings and on("buildings", off),
         roads=profile(profile_name).roads and on("roads", off),
     )
-    canopy = run_canopy(
-        results_dir,
-        cell_m=cell_m,
-        window_m=prof.ground_window_m,
-        crowns=False,
-        ground_file=trees.ground_file,
-        ground_kind=trees.ground_kind,
-    )
+    with timed("analysis: canopy height"):
+        canopy = run_canopy(
+            results_dir,
+            cell_m=cell_m,
+            window_m=prof.ground_window_m,
+            crowns=False,
+            ground_file=trees.ground_file,
+            ground_kind=trees.ground_kind,
+        )
     with rasterio.open(canopy.chm_path) as src:
         height = src.read(1).astype(float)
         grid, crs = src.transform, src.crs
@@ -163,17 +167,18 @@ def run_analysis(
     if not on("street_shade", off):
         shade_at = None
     boxes, detector = boxes_for(results_dir, grid, height.shape) if trees.deepforest else ([], "")
-    result = analyse_surface(
-        height,
-        cell,
-        prof,
-        dsm=dsm,
-        rgb=None if rgb is None else np.nan_to_num(rgb),
-        sun=sun,
-        shade_at=shade_at,
-        ground_estimated=canopy.stats.ground_source == "estimated",
-        tree_boxes=boxes or None,
-    )
+    with timed("analysis: land cover, buildings, roads"):
+        result = analyse_surface(
+            height,
+            cell,
+            prof,
+            dsm=dsm,
+            rgb=None if rgb is None else np.nan_to_num(rgb),
+            sun=sun,
+            shade_at=shade_at,
+            ground_estimated=canopy.stats.ground_source == "estimated",
+            tree_boxes=boxes or None,
+        )
     result = replace(result, metrics=trim_metrics(result.metrics, off))
     out = results_dir / ANALYSIS_DIR
     out.mkdir(parents=True, exist_ok=True)
@@ -183,7 +188,8 @@ def run_analysis(
         _write_raster(landcover, result.cover.classes, grid, crs, colours=True)
         _write_raster(out / "confidence.tif", result.cover.confidence, grid, crs, colours=False)
         palette = np.array([CLASSES[k][1] for k in sorted(CLASSES)], dtype=np.uint8)
-        Image.fromarray(palette[result.cover.classes]).save(preview)
+        with saving(preview) as part:
+            Image.fromarray(palette[result.cover.classes]).save(part)
     buildings = {b.id: asdict(b) for b in result.buildings}
     if prof.buildings:
         _polygons(result.cover.buildings, buildings, grid, crs, out / "buildings.geojson")
@@ -191,11 +197,12 @@ def run_analysis(
         roads = {r.id: asdict(r) for r in result.roads.roads}
         _polygons(result.roads.labels, roads, grid, crs, out / "roads.geojson")
     street = None if result.roads is None else result.roads.street_tree_ids
-    write_crowns(result.crowns, grid, crs, results_dir / CANOPY_DIR, street)
+    with timed("analysis: writing crowns"):
+        write_crowns(result.crowns, grid, crs, results_dir / CANOPY_DIR, street)
     canopy_record = json.loads(canopy.summary_path.read_text("utf-8"))
     canopy_record |= {"sun_elevation_deg": None if sun is None else sun[0]}
     canopy_record["crowns"] = crowns_record(result.crowns)
-    canopy.summary_path.write_text(json.dumps(canopy_record, indent=2), "utf-8")
+    safe_write.write_text(canopy.summary_path, json.dumps(canopy_record, indent=2))
     summary = {
         "profile": prof.name,
         "cell_m": cell,
@@ -212,23 +219,25 @@ def run_analysis(
         "CIE Lab) and shadow predicted from the 3D model and the sun; see docs/field/analysis.md",
     }
     if on("heat", off):
-        summary["heat"] = write_heat(out, dsm, rgb, cell, grid, crs, record)
+        with timed("analysis: heat"):
+            summary["heat"] = write_heat(out, dsm, rgb, cell, grid, crs, record)
     summary_path = out / "surface_summary.json"
-    summary_path.write_text(json.dumps(summary, indent=2, default=_plain), encoding="utf-8")
+    safe_write.write_text(summary_path, json.dumps(summary, indent=2, default=_plain))
     inventory = None
     if canopy.grids is not None and canopy.ground_choice is not None:
         try:
-            inventory = run_inventory(
-                results_dir,
-                canopy.grids,
-                canopy.ground_choice,
-                result.crowns,
-                None if rgb is None else np.nan_to_num(rgb),
-                grid,
-                crs,
-                None if sun is None else sun[0],
-                trees,
-            )
+            with timed("analysis: trees, biomass, symptoms"):
+                inventory = run_inventory(
+                    results_dir,
+                    canopy.grids,
+                    canopy.ground_choice,
+                    result.crowns,
+                    None if rgb is None else np.nan_to_num(rgb),
+                    grid,
+                    crs,
+                    None if sun is None else sun[0],
+                    trees,
+                )
         except InventoryError as exc:
             raise CanopyError(str(exc)) from exc
     return AnalysisOutcome(result, canopy, summary_path, landcover, preview, inventory)

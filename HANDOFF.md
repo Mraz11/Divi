@@ -730,3 +730,19 @@ to checksum them; Windows refuses to open a folder ("access denied", PermissionE
 IsADirectoryError, and the tests never had those sub-folders in a full run.
 `process_workflow.analysis_files` lists the files of both folders and their sub-folders.
 Continuing the job writes the provenance; the maps and analysis are already there.
+
+## Patch 0074: pasted paths, safe saving, timing log (2026-11-20)
+
+First patch of the after-flight plan (`claude/post-processing-plan.md` in the Claude project;
+MD said yes to all recommendations: Cut and Measure become tools in an Analyse hub, Trees and
+Ground editing first, OpenStreetMap and GLO-30 only on request, edits carry over by location).
+- `core/typed_path.clean_path`: quotes (straight and curly), invisible marks (Properties
+  dialog), `file:///` links, `~`. `PathField` shows the cleaned path at once and returns it.
+- `adapters/safe_write`: `saving(path)` (write `name.part.ext`, then swap in), `write_text`,
+  `write_bytes`, `swap_in`, `remove_tree`, all retrying for 6 s while Windows says the file is
+  in use, then `FileBusy` (a PermissionError) naming QGIS, picture viewers, Explorer's preview
+  and the antivirus. Every result writer uses it (rasters, GeoJSON, CSV, JSON, PNG, figures,
+  COGs, QML, GeoPackage, report, project and work records, plan files). Settings wait 0.5 s.
+- `app/timing`: `DIVI_TIMING=1` logs page builds, background jobs and the analysis steps to
+  `~/Divi/timing.log`; `divi timing` prints the table, slowest first. Docs: workflow.md.
+Next: 0075, the analysis split into cached stages.

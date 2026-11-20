@@ -10,6 +10,7 @@ import re
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
+from avispria.adapters import safe_write
 from avispria.adapters.dem_file import load_dem_window
 from avispria.adapters.profiles import APP_TEXT, DroneProfile
 from avispria.core.geometry import load_aoi
@@ -218,9 +219,9 @@ def run_plan(
     kmz_paths, sheet_paths = [], []
     for name, kmz in blobs:
         kmz_path = out_dir / f"{name}.kmz"
-        kmz_path.write_bytes(kmz)
+        safe_write.write_bytes(kmz_path, kmz)
         sheet_path = out_dir / f"{name}_spotcheck.csv"
-        sheet_path.write_text(spot_check_csv(kmz), encoding="utf-8")
+        safe_write.write_text(sheet_path, spot_check_csv(kmz))
         kmz_paths.append(kmz_path)
         sheet_paths.append(sheet_path)
 
@@ -258,7 +259,7 @@ def run_plan(
         "warnings": [asdict(i) for i in warnings],
     }
     report_path = out_dir / "plan_report.json"
-    report_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+    safe_write.write_text(report_path, json.dumps(report, indent=2, default=str))
     return PlanOutputs(result, kmz_paths, sheet_paths, report_path, warnings)
 
 
@@ -273,5 +274,5 @@ def prepare_copy(kmz_path: Path, slot_guid: str, out_dir: Path) -> Path:
         raise PlanBlockedError(errors)
     target = out_dir / slot_guid / f"{slot_guid}.kmz"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(data)
+    safe_write.write_bytes(target, data)
     return target

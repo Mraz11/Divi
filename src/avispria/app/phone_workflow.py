@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from avispria.adapters import safe_write
 from avispria.adapters.adb import GUID_PATTERN, Adb, AdbError, Device
 from avispria.adapters.safe_files import MB, Limits, UnsafeFile, read_member
 from avispria.app.paths import app_home
@@ -231,7 +232,7 @@ def send_mission(
 
     sent = _log(backup_dir)
     sent[guid] = f"{plan.name} at {(now or datetime.now()):%Y-%m-%d %H:%M}"
-    (backup_dir / SENT_LOG).write_text(json.dumps(sent, indent=1), encoding="utf-8")
+    safe_write.write_text(backup_dir / SENT_LOG, json.dumps(sent, indent=1))
     return SendResult(guid, backup, wanted, close_app)
 
 

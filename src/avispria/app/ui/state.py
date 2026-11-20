@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from avispria.adapters import safe_write
 from avispria.app import project
 from avispria.app.paths import app_home
 from avispria.core.analyses import KEYS
@@ -116,9 +117,7 @@ class SharedState:
         path = settings_path()
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-            tmp.replace(path)
+            safe_write.write_text(path, json.dumps(data, indent=2), wait_s=0.5)
         except OSError:
             pass  # remembering is a convenience: never stop the program for it
 

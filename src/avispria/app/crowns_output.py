@@ -14,6 +14,8 @@ from rasterio.features import shapes
 from rasterio.transform import Affine
 from rasterio.warp import transform, transform_geom
 
+from avispria.adapters import safe_write
+from avispria.adapters.safe_write import saving
 from avispria.core.crowns import Crown, CrownReport
 
 FIELDS = (
@@ -65,11 +67,9 @@ def write_crowns(
         outline = transform_geom(crs, "EPSG:4326", geometry, precision=7)
         features.append({"type": "Feature", "geometry": outline, "properties": crown})
     geojson = out_dir / "crowns.geojson"
-    geojson.write_text(
-        json.dumps({"type": "FeatureCollection", "features": features}), encoding="utf-8"
-    )
+    safe_write.write_text(geojson, json.dumps({"type": "FeatureCollection", "features": features}))
     table = out_dir / "crowns.csv"
-    with table.open("w", newline="", encoding="utf-8") as handle:
+    with saving(table) as part, part.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows.values())

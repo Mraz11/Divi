@@ -19,6 +19,8 @@ from typing import Any
 import shapely
 from pyproj import CRS
 
+from avispria.adapters.safe_write import FileBusy, swap_in
+
 APPLICATION_ID = 0x47504B47  # "GPKG"
 USER_VERSION = 10400  # GeoPackage 1.4
 LITTLE_ENDIAN_XY_ENVELOPE = 0b0000_0011  # byte order 1, envelope type 1 (minx, maxx, miny, maxy)
@@ -202,8 +204,9 @@ def write_gpkg(path: Path, layers: Sequence[Layer], crs: CRS) -> Path:
         raise
     db.close()
     try:
-        part.replace(path)
+        swap_in(part, path)
+    except FileBusy:
+        raise
     except OSError as exc:
-        part.unlink(missing_ok=True)
         raise GpkgError(f"the GeoPackage could not be written: {exc}") from None
     return path

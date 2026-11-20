@@ -13,6 +13,7 @@ import rasterio
 from pyproj import Transformer
 from rasterio.transform import Affine
 
+from avispria.adapters.safe_write import saving
 from avispria.core.biomass import StandBiomass
 from avispria.core.symptoms import SymptomReport
 
@@ -109,7 +110,7 @@ def write_trees(
     lons, lats = to_lonlat.transform(xs, ys) if len(trees) else ([], [])
     by_id = {s.crown_id: s for s in symptoms.crowns} if symptoms else {}
     path = out / "trees.csv"
-    with path.open("w", newline="", encoding="utf-8") as f:
+    with saving(path) as part, part.open("w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=TREE_FIELDS)
         writer.writeheader()
         for k, c in enumerate(trees):

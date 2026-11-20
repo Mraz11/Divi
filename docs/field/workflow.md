@@ -77,3 +77,23 @@ Without a name, Dīvi still remembers the steps of the flight in hand, as before
 
 The only trip back is making the placeholder missions: how many are needed is only known once the plan
 exists. The Send screen says it before anything is sent.
+
+## When something is slow, or a file cannot be saved
+
+- **A file is open in another program.** Dīvi writes each file beside its final place and then
+  swaps it in, waiting a few seconds if Windows says the file is in use (the antivirus checks new
+  files for a moment). If it stays in use, Dīvi names the file: close it in QGIS, a picture
+  viewer or Explorer's preview pane, then try again. A half-written file never replaces a good
+  one.
+- **Pasting a path.** Paths copied with Explorer's "Copy as path" (in quotation marks), from a
+  file's Properties, or as a `file:///` link are cleaned when pasted into a folder or file box.
+- **Measuring what is slow.** Start Dīvi with the timing log on, use it as usual, then print the
+  steps, slowest first:
+
+  ```powershell
+  $env:DIVI_TIMING = "1"; uv run divi ui
+  uv run divi timing
+  ```
+
+  The log is `timing.log` in Dīvi's folder (`~/Divi`); it holds step names and times only, and
+  is never sent anywhere. Send the `divi timing` table with a report of a slow screen.

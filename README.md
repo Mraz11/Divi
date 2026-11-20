@@ -206,6 +206,7 @@ The same features are available as commands. `uv run divi --help` lists them, an
 | `analyse` | Land cover, trees, buildings, rooftop greenery, roads, street trees and green numbers from the results of `process`, for a forest, farm or town (done automatically after processing). See [the analysis guide](docs/field/analysis.md). |
 | `canopy` | Canopy height model (surface minus ground), canopy cover, gaps and tree tops from the results of `process` (done automatically after processing). See [the canopy guide](docs/field/canopy.md). |
 | `doctor` | Check this computer, and whether it can process a given photo folder. |
+| `timing` | Show how long each step took, slowest first (start Dīvi with `DIVI_TIMING=1` to record it). |
 | `engine` | Find WebODM's processing engine and show what it supports. |
 | `ui` | Open the window interface. |
 | `maps` | Open Dīvi Maps: only the after-flight part (make maps from photos, continue a stopped job). `Start-Divi-Maps.bat` (Windows) and `start-divi-maps.sh` / `Start-Divi-Maps.command` (Linux, macOS) start it with a double-click. |
