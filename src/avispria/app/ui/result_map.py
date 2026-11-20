@@ -1,0 +1,210 @@
+# SPDX-FileCopyrightText: 2026 Dīvi contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A map of a project's results: the orthophoto underneath, one result layer over it with its
+legend and opacity, and outlines (tree crowns, buildings, roads) on top.
+
+Everything is drawn from the project's own files on this computer (``app/tiles.py``); there is no
+internet map background, so nothing leaves the computer.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import numpy as np
+from nicegui import run, ui
+
+from avispria.app.figure import LayerInfo, layers
+from avispria.app.tiles import STORE
+from avispria.core.landcover import CLASSES
+from avispria.core.qml import RAMPS
+
+VECTORS: dict[str, tuple[str, str, dict[str, Any]]] = {
+    "crowns": (
+        "Tree crowns",
+        "canopy/crowns.geojson",
+        {"color": "#F2D96B", "weight": 1.2, "fill": False},
+    ),
+    "buildings": (
+        "Buildings",
+        "analysis/buildings.geojson",
+        {"color": "#F08A5D", "weight": 1.2, "fillOpacity": 0.08},
+    ),
+    "roads": (
+        "Roads",
+        "analysis/roads.geojson",
+        {"color": "#9FB4C7", "weight": 1, "fillOpacity": 0.15},
+    ),
+}
+MAX_ZOOM = 24
+
+
+def _gradient(ramp: str) -> str:
+    stops = ", ".join(f"{c} {t * 100:.0f}%" for t, c in RAMPS.get(ramp, RAMPS["grey"]))
+    return f"linear-gradient(to right, {stops})"
+
+
+def _wanted(available: dict[str, LayerInfo], wanted: Sequence[str]) -> list[str]:
+    out = []
+    for key in wanted:
+        if key.endswith("*"):
+            out += [k for k in available if k.startswith(key[:-1])]
+        elif key in available:
+            out.append(key)
+    return out
+
+
+class ResultMap:
+    """The map, its layer choice, opacity, outline switches and legend."""
+
+    def __init__(
+        self,
+        folder: Path,
+        *,
+        layer: str = "",
+        offer: Sequence[str] = (),  # layers to offer first (the rest follow)
+        outlines: Sequence[str] = (),  # outlines shown at the start
+        height_px: int = 520,
+    ) -> None:
+        self.folder = folder
+        self.results = folder / "results"
+        self.token = STORE.register(folder)
+        self.available = layers(self.results)
+        first = _wanted(self.available, offer)
+        order = first + [k for k in self.available if k not in first and k != "orthophoto"]
+        self.layer = layer if layer in self.available else (order[0] if order else "")
+        self.overlay: Any = None
+        self.outlines: dict[str, Any] = {}
+        with ui.column().classes("w-full gap-2").mark("result-map"):
+            with ui.row().classes("w-full items-end gap-3 av-map-tools"):
+                self.select = (
+                    ui.select(
+                        {k: self.available[k].title for k in order},
+                        value=self.layer or None,
+                        label="Layer",
+                        on_change=lambda e: self.show(str(e.value or "")),
+                    )
+                    .props("dense outlined options-dense")
+                    .classes("min-w-64")
+                    .mark("map-layer")
+                )
+                with ui.column().classes("gap-0"):
+                    ui.label("Opacity").classes("av-label")
+                    self.opacity = (
+                        ui.slider(min=0, max=100, step=5, value=85, on_change=self._fade)
+                        .classes("w-40")
+                        .mark("map-opacity")
+                    )
+                for key, (title, rel, _) in VECTORS.items():
+                    if (self.results / rel).is_file():
+                        ui.checkbox(
+                            title,
+                            value=key in outlines,
+                            on_change=lambda e, k=key: self.outline(k, bool(e.value)),
+                        ).mark(f"outline-{key}")
+            self.map = (
+                ui.leaflet(center=(0.0, 0.0), zoom=2, options={"maxZoom": MAX_ZOOM})
+                .classes("w-full av-result-map")
+                .style(f"height:{height_px}px")
+            )
+            self.map.layers.clear()  # no internet background: nothing leaves this computer
+            self.legend = ui.row().classes("w-full items-center gap-3 flex-wrap av-legend")
+        if "orthophoto" in self.available:
+            self.map.tile_layer(url_template=self._url("orthophoto"), options=self._options())
+        if self.layer and self.layer != "orthophoto":
+            self.overlay = self.map.tile_layer(
+                url_template=self._url(self.layer), options=self._options(0.85)
+            )
+        for key in outlines:
+            self.outline(key, True)
+        self.map.on("init", self._fit)
+        ui.timer(0.05, self._draw_legend, once=True)
+
+    def _url(self, layer: str) -> str:
+        info = self.available[layer]
+        try:
+            stamp = (self.results / info.source).stat().st_mtime_ns
+        except OSError:
+            stamp = 0
+        return f"/tiles/{self.token}/{quote(layer, safe='')}/{{z}}/{{x}}/{{y}}.png?v={stamp}"
+
+    @staticmethod
+    def _options(opacity: float = 1.0) -> dict[str, Any]:
+        return {"maxZoom": MAX_ZOOM, "maxNativeZoom": MAX_ZOOM, "opacity": opacity}
+
+    async def _fit(self) -> None:
+        key = self.layer or "orthophoto"
+        if key not in self.available:
+            return
+        source = await run.io_bound(STORE.source, self.token, key)
+        if source is not None:
+            w, s, e, n = source.bounds_4326
+            self.map.run_map_method("fitBounds", [[s, w], [n, e]])
+
+    def show(self, layer: str) -> None:
+        """Put ``layer`` over the orthophoto (or show the orthophoto alone)."""
+        if self.overlay is not None:
+            self.map.remove_layer(self.overlay)
+            self.overlay = None
+        self.layer = layer
+        if layer and layer != "orthophoto" and layer in self.available:
+            self.overlay = self.map.tile_layer(
+                url_template=self._url(layer),
+                options=self._options(self.opacity.value / 100),
+            )
+        ui.timer(0.01, self._draw_legend, once=True)
+
+    def _fade(self) -> None:
+        if self.overlay is not None:
+            self.overlay.run_method("setOpacity", self.opacity.value / 100)
+
+    def outline(self, key: str, shown: bool) -> None:
+        old = self.outlines.pop(key, None)
+        if old is not None:
+            self.map.remove_layer(old)
+        if not shown:
+            return
+        _, rel, style = VECTORS[key]
+        try:
+            data = json.loads((self.results / rel).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        self.outlines[key] = self.map.generic_layer(name="geoJSON", args=[data, {"style": style}])
+
+    async def _draw_legend(self) -> None:
+        self.legend.clear()
+        info = self.available.get(self.layer)
+        if info is None:
+            return
+        with self.legend:
+            ui.label(info.title).classes("text-sm font-bold")
+            if info.kind == "classes":
+                present = await run.io_bound(_classes_present, self.results)
+                for code, (name, (r, g, b)) in CLASSES.items():
+                    if present and code not in present:
+                        continue
+                    with ui.row().classes("items-center gap-1 no-wrap"):
+                        ui.element("div").classes("av-swatch").style(f"background:rgb({r},{g},{b})")
+                        ui.label(name).classes("text-sm")
+            elif info.kind == "continuous":
+                source = await run.io_bound(STORE.source, self.token, self.layer)
+                low, high = (source.low, source.high) if source is not None else (0.0, 1.0)
+                unit = f" {info.unit}" if info.unit else ""
+                ui.label(f"{low:.3g}{unit}").classes("text-sm av-data")
+                ui.element("div").classes("av-ramp").style(f"background:{_gradient(info.ramp)}")
+                ui.label(f"{high:.3g}{unit}").classes("text-sm av-data")
+
+
+def _classes_present(results: Path) -> set[int]:
+    """The land-cover classes found in the map (all of them when it cannot be read)."""
+    import rasterio
+
+    try:
+        with rasterio.open(results / "analysis" / "landcover.tif") as src:
+            return {int(c) for c in np.unique(src.read(1)) if c}
+    except (OSError, rasterio.errors.RasterioError):
+        return set()

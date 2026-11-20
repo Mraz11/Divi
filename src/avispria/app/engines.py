@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from avispria.app.clip_workflow import FULL_SUFFIX, PRODUCTS, clip_results
 from avispria.app.paths import provenance_file
 from avispria.app.process_work import WorkError, load_work, work_file
 from avispria.core.pipeline import ENGINES, STATUS_TEXT, EngineSpec, Status, complete, status
@@ -87,14 +86,6 @@ def _reconstruct(links: Links) -> tuple[bool, bool, str]:
     return True, False, f"Maps made: {folder}"
 
 
-def _map(links: Links) -> tuple[bool, bool, str]:
-    results = links.results
-    cut = results is not None and any(
-        (results / (name[: -len(".tif")] + FULL_SUFFIX)).is_file() for name in PRODUCTS
-    )
-    return cut, False, "Maps cut to your area" if cut else "Maps not cut (optional)"
-
-
 def _analyse(links: Links) -> tuple[bool, bool, str]:
     results = links.results
     found = results is not None and any((results / name).is_file() for name in ANALYSIS_FILES)
@@ -116,7 +107,6 @@ INSPECT: dict[str, Callable[[Links], tuple[bool, bool, str]]] = {
     "mission": _mission,
     "photos": _photos,
     "reconstruct": _reconstruct,
-    "map": _map,
     "analyse": _analyse,
     "export": _export,
     "report": _report,
@@ -165,7 +155,6 @@ def _run_table() -> dict[str, Callable[..., Any]]:
         "mission": send_mission,
         "photos": run_qa,
         "reconstruct": run_process,
-        "map": clip_results,
         "analyse": run_analysis,
         "export": run_export,
         "report": write_record,

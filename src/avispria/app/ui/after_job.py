@@ -18,7 +18,7 @@ from typing import Any
 from rasterio.errors import RasterioIOError
 
 from avispria.app.canopy_workflow import CanopyError
-from avispria.app.clip_workflow import ClipError, ClipOutcome, restore_uncut
+from avispria.app.clip_workflow import ClipError, ClipOutcome, clip_results, restore_uncut
 from avispria.app.engines import runner
 from avispria.app.export_rasters import ExportError
 from avispria.app.export_workflow import ExportOptions, ExportOutcome
@@ -70,10 +70,9 @@ def run_cut(folder_text: str, file_text: str, buffer_m: float) -> ClipOutcome:
     if mask is None:
         raise AfterError("Choose the file with the area to cut the maps by.")
     try:
-        outcome: ClipOutcome = runner("map")(folder / "results", mask, max(0.0, buffer_m))
+        outcome: ClipOutcome = clip_results(folder / "results", mask, max(0.0, buffer_m))
     except ClipError as exc:
         raise AfterError(f"The maps were not cut: {exc}") from None
-    projects.stamp("map", f"cut by {mask.name}")
     return outcome
 
 

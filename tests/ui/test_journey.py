@@ -19,7 +19,6 @@ ORDER = [
     "/fly",
     "/check",
     "/process",
-    "/map",
     "/analyse",
     "/export",
     "/figure",
@@ -30,24 +29,22 @@ ENGINE_NAV = [
     "2 Mission",
     "3 Photo check",
     "4 Reconstruct",
-    "5 Map",
-    "6 Analyse",
-    "7 Export",
-    "8 Report",
+    "5 Analyse",
+    "6 Export",
+    "7 Report",
 ]
 
 
 def test_the_journey_is_the_pipeline_in_the_order_a_project_goes() -> None:
     assert [s.path for s in STEPS] == ORDER
-    assert [s.number for s in STEPS] == [1, 2, 2, 3, 4, 5, 6, 7, 7, 8]  # Mission, Export: two
-    assert TOTAL == 8 == len(ENGINES)
+    assert [s.number for s in STEPS] == [1, 2, 2, 3, 4, 5, 6, 6, 7]  # Mission, Export: two
+    assert TOTAL == 7 == len(ENGINES)
     assert [s.engine for s in STEPS] == [
         "plan",
         "mission",
         "mission",
         "photos",
         "reconstruct",
-        "map",
         "analyse",
         "export",
         "export",
@@ -60,7 +57,6 @@ def test_the_journey_is_the_pipeline_in_the_order_a_project_goes() -> None:
         "/phone",
         "/check",
         "/process",
-        "/map",
         "/analyse",
         "/export",
         "/report",
@@ -82,7 +78,7 @@ async def test_every_screen_says_which_step_it_is_and_links_back_and_forward(
     at = ORDER.index(path)
     step = STEPS[at]
     await user.open(path)
-    await user.should_see(f"Step {step.number} of 8")
+    await user.should_see(f"Step {step.number} of 7")
     await user.should_see(step.what)
     user.find(marker="journey-bar")
     user.find(marker="step-status")
@@ -103,7 +99,7 @@ async def test_every_screen_says_which_step_it_is_and_links_back_and_forward(
         await user.should_see("Start a new project")
 
 
-@pytest.mark.parametrize("index", range(9))
+@pytest.mark.parametrize("index", range(8))
 async def test_next_goes_to_the_next_screen_and_back_returns(user: User, index: int) -> None:
     await user.open(ORDER[index])
     user.find(marker="next-step-button").click()
@@ -146,9 +142,9 @@ async def test_the_top_bar_has_every_engine_marks_the_current_one_and_what_is_do
 
 async def test_the_start_page_is_the_journey_with_a_place_to_start(user: User) -> None:
     await user.open("/")
-    await user.should_see("A project has 8 steps. Do them in this order.")
+    await user.should_see("A project has 7 steps. Do them in this order.")
     await user.should_see(
-        "Plan -> Mission -> Photo check -> Reconstruct -> Map -> Analyse -> Export -> Report"
+        "Plan -> Mission -> Photo check -> Reconstruct -> Analyse -> Export -> Report"
     )
     for step in STEPS:
         await user.should_see(step.title)
@@ -157,7 +153,7 @@ async def test_the_start_page_is_the_journey_with_a_place_to_start(user: User) -
     await user.should_see("Start here")
     await user.should_see("Go: 1. Plan a flight")
     user.find(marker="open-plan").click()
-    await user.should_see("Step 1 of 8", retries=100)
+    await user.should_see("Step 1 of 7", retries=100)
 
 
 async def test_the_fly_screen_says_what_to_check_and_what_to_do_afterwards(user: User) -> None:
@@ -223,7 +219,7 @@ async def test_getting_the_sample_on_the_start_page_moves_on_to_planning(
     await user.should_see("Plan your flight", retries=200)
     user.find(marker="next-action-button")
     user.find(marker="next-action-button").click()
-    await user.should_see("Step 1 of 8", retries=100)
+    await user.should_see("Step 1 of 7", retries=100)
 
 
 @pytest.mark.parametrize(
@@ -267,7 +263,7 @@ async def test_the_next_button_goes_to_the_screen_it_names(user: User, tmp_path:
     await user.open("/")
     await user.should_see("Next: 2. Send to DJI Fly")
     user.find(marker="next-action-button").click()
-    await user.should_see("Step 2 of 8", retries=100)
+    await user.should_see("Step 2 of 7", retries=100)
     await user.should_see("Before you send")
 
 
@@ -280,7 +276,7 @@ async def test_every_screen_shows_where_its_engine_stands(user: User, tmp_path: 
     await user.open("/phone")
     assert status().text == "Ready to do"
     await user.should_see("Nothing sent yet")
-    await user.open("/map")
+    await user.open("/analyse")
     assert status().text == "Needs an earlier step"
 
 
@@ -292,7 +288,7 @@ async def test_maps_only_walks_the_four_screens_after_the_flight(user: User) -> 
         await user.open("/process")
         with pytest.raises(AssertionError):
             user.find(marker="back-button")  # nothing before making maps in Dīvi Maps
-        await user.should_see("Next: 5. Cut the maps")
+        await user.should_see("Next: 5. Analyse")
         await user.should_not_see("1 Plan")
         await user.should_see("4 Reconstruct")
         await user.open("/report")

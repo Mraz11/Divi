@@ -47,9 +47,7 @@ async def test_each_task_card_opens_its_screen(
     await user.should_see(heading)
 
 
-@pytest.mark.parametrize(
-    "page", ["/", "/check", "/plan", "/process", "/map", "/analyse", "/report"]
-)
+@pytest.mark.parametrize("page", ["/", "/check", "/plan", "/process", "/analyse", "/report"])
 async def test_every_screen_has_the_same_header_and_footer(
     user: User, fake_computer, page: str
 ) -> None:
@@ -61,8 +59,8 @@ async def test_every_screen_has_the_same_header_and_footer(
         "1 Plan",
         "3 Photo check",
         "4 Reconstruct",
-        "7 Export",
-        "8 Report",
+        "6 Export",
+        "7 Report",
         "not yet flight-tested",
     ):
         await user.should_see(text)

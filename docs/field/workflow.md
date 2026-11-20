@@ -1,8 +1,8 @@
 # The workflow: from an idea to a map, in order
 
-A project is **one set-up (once)** and **eight steps**, one for each engine of Dīvi's pipeline:
-Plan, Mission, Photo check, Reconstruct, Map, Analyse, Export, Report. The top bar shows them in this order and
-marks what is done. Every screen says "Step n of 8" and has Back and Next buttons at the top and at the
+A project is **one set-up (once)** and **seven steps**, one for each engine of Dīvi's pipeline:
+Plan, Mission, Photo check, Reconstruct, Analyse, Export, Report. The top bar shows them in this order and
+marks what is done. Every screen says "Step n of 7" and has Back and Next buttons at the top and at the
 bottom. The Start page says the one thing to do next and lists your projects.
 
 ```
@@ -46,14 +46,24 @@ differ, do not fly it (see the Fly screen: Global Speed, and `avispria phone pul
 
 Copy the photos to one folder, check that they overlap enough, then turn them into a map or a model.
 
-## 5. Cut the maps / 6. Measure / 7. Export / 8. Report (on the computer)
+## 5. Analyse / 6. Export / 7. Report (on the computer)
 
-"Make maps" cuts and measures by itself when you ask it to. These three screens do each part on its own,
-on maps that are already made, without stitching the photos again:
+"Make maps" runs the analyses once by itself. **Analyse** then shows everything in one place:
 
-- **Cut the maps** to your study area (optional), so every number is about that area only. The uncut maps
-  are kept and the cut can be undone.
-- **Measure** again after a cut, or when you have a better ground model or trees measured on the ground.
+- a **map** of the results: the orthophoto underneath, a result layer over it (land cover, canopy
+  height, heat, an index...) with its legend and opacity, and tree crowns, buildings and roads on top.
+  It is drawn from your own files: nothing is fetched from the internet.
+- **Check first**: the problems found (low sun, uncertain land cover, an estimated ground...), each
+  linked to the analysis it concerns. Start there.
+- one **card per analysis**, grouped as foundations, cover, climate, carbon and plant health, with its
+  state (ready, needs a check, out of date, switched off, not made) and its headline number. **Open**
+  shows the analysis on its own page: map, numbers, what to check, its files, and whether it is made
+  when the analyses run.
+- **Study area** (a tool): cut the maps to your study area so every number is about that area only.
+  The uncut maps are kept and the cut can be undone. The analyses are then out of date until you
+  run them again.
+- **Run the analyses again** (a tool): after a cut, or with a better ground model, trees measured on
+  the ground or other analyses switched on. The photos are not stitched again.
 - **Export** saves everything for QGIS and other programs: one GeoTIFF per band with its
   name, unit and style, and a GeoPackage of editable layers (see `export/README.txt`).
 - **Map images** makes figures for papers and posters: choose the layer, the size in millimetres,

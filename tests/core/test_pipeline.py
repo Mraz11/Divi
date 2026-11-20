@@ -17,21 +17,11 @@ from avispria.core.pipeline import (
 )
 
 
-def test_there_are_eight_engines_in_the_order_a_project_goes() -> None:
-    assert KEYS == (
-        "plan",
-        "mission",
-        "photos",
-        "reconstruct",
-        "map",
-        "analyse",
-        "export",
-        "report",
-    )
-    assert [e.number for e in ENGINES] == list(range(1, 9)) and TOTAL == 8
+def test_there_are_seven_engines_in_the_order_a_project_goes() -> None:
+    assert KEYS == ("plan", "mission", "photos", "reconstruct", "analyse", "export", "report")
+    assert [e.number for e in ENGINES] == list(range(1, 8)) and TOTAL == 7
     assert (
-        diagram()
-        == "Plan -> Mission -> Photo check -> Reconstruct -> Map -> Analyse -> Export -> Report"
+        diagram() == "Plan -> Mission -> Photo check -> Reconstruct -> Analyse -> Export -> Report"
     )
     assert all(e.task.endswith(".") and e.makes for e in ENGINES)
     assert set(AFTER_FLIGHT) < set(KEYS)
@@ -56,11 +46,10 @@ def test_the_state_of_an_engine_comes_from_what_is_done() -> None:
     assert set(STATUS_TEXT) == {"done", "partial", "ready", "waiting"}
 
 
-def test_a_project_is_complete_without_the_optional_cut() -> None:
+def test_a_project_is_complete_when_every_engine_is_done() -> None:
     everything = set(KEYS)
-    assert complete(everything) and complete(everything - {"map"})
-    assert not complete(everything - {"report"})
-    assert [e.key for e in ENGINES if e.optional] == ["map"]
+    assert complete(everything) and not complete(everything - {"report"})
+    assert not any(e.optional for e in ENGINES)  # cutting the maps is a tool of Analyse
 
 
 def test_the_citation_names_the_version_and_where_to_find_it() -> None:

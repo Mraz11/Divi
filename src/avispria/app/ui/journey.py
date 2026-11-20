@@ -72,22 +72,14 @@ STEPS = (
     ),
     Step(
         5,
-        "Cut the maps",
-        "/map",
-        "crop_square",
-        "Cut the stitched maps to your study area. Optional: skip it to keep the whole map.",
-        "map",
-    ),
-    Step(
-        6,
-        "Measure",
+        "Analyse",
         "/analyse",
         "fact_check",
-        "Measure canopy height, trees, cover and biomass from the maps, again or with field data.",
+        "See every analysis on a map, check it, and cut the maps to your study area.",
         "analyse",
     ),
     Step(
-        7,
+        6,
         "Export",
         "/export",
         "output",
@@ -95,7 +87,7 @@ STEPS = (
         "export",
     ),
     Step(
-        7,
+        6,
         "Map images",
         "/figure",
         "image",
@@ -103,7 +95,7 @@ STEPS = (
         "export",
     ),
     Step(
-        8,
+        7,
         "Report",
         "/report",
         "description",
@@ -159,7 +151,7 @@ def _go(step: Step, forward: bool, marker: str, solid: bool = False) -> None:
 
 
 def journey_bar(step: Step, maps_only: bool = False, title: str = "") -> None:
-    """The page head: 'Step 2 of 8', the screen title, what you do here, where it stands, back
+    """The page head: 'Step 2 of 7', the screen title, what you do here, where it stands, back
     and next."""
     spec = engine(step.engine)
     state = projects.state_of(step.engine)

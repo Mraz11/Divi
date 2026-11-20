@@ -60,8 +60,8 @@ def test_what_the_screens_remember_is_written_into_the_open_project(tmp_path: Pa
     raw = json.loads((made.folder / MANIFEST).read_text(encoding="utf-8"))
     assert raw["plan_files"] == ["missions/a.kmz"] and raw["photo_folder"] == str(tmp_path)
     assert set(raw["engines"]) == {"plan", "photos"}
-    projects.stamp("map", "cut")
-    assert load_project(made.folder).engines["map"]["note"] == "cut"
+    projects.stamp("analyse", "forest")
+    assert load_project(made.folder).engines["analyse"]["note"] == "forest"
     assert projects.state_of("plan").done and not projects.state_of("mission").done
 
 
@@ -78,7 +78,7 @@ def test_switching_projects_swaps_the_links_and_never_mixes_them(tmp_path: Path)
     rows = projects.known()
     assert {r.name for r in rows} == {"First", "Second"}
     assert [r.name for r in rows if r.open] == ["First"]
-    assert all(r.summary.endswith("of 8 steps done") for r in rows)
+    assert all(r.summary.endswith("of 7 steps done") for r in rows)
 
 
 def test_closing_and_forgetting_delete_nothing(tmp_path: Path) -> None:
@@ -136,7 +136,7 @@ async def test_the_start_page_lists_projects_and_opens_one(user: User, tmp_path:
     await user.open("/")
     await user.should_see("Project Second: nothing done yet.")
     await user.should_see("First")
-    await user.should_see("0 of 8 steps done")
+    await user.should_see("0 of 7 steps done")
     opens = [n for n in (0, 1) if _has(user, f"project-open-{n}")]
     assert len(opens) == 1  # only the one that is not open has an Open button
     user.find(marker=f"project-open-{opens[0]}").click()

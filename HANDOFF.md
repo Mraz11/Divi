@@ -763,3 +763,27 @@ Measured first, on a 4 ha synthetic map at real resolution (DSM 10 cm, orthophot
 - Screens: the server builds every page in under 30 ms (timing log); the rest of the 0.2-0.45 s
   is the browser loading the page. Not worth an SPA rewrite until Windows numbers say so.
 The cached analysis stages of the plan move into the editing patches, where they pay off.
+
+## Patch 0076: the Analyse hub (2026-11-20)
+
+Plan step 3. Cut and Measure are no longer steps of their own: the pipeline has seven engines
+(Plan, Mission, Photo check, Reconstruct, Analyse, Export, Report) and step 5, Analyse, is a hub.
+Old project records with a "map" stamp still load (unknown engines are ignored); `/map` goes to
+`/analyse`.
+- `core/analysis_catalogue`: the analyses in groups (Foundations, Cover, Climate, Carbon, Plant
+  health), each with its question, switch, layers, outlines, issue codes; `headline` and
+  `status` (off / not made / out of date / check / ready).
+- `app/analysis_status.overview(folder)`: cards and "Check first" from the summaries and the
+  provenance (capture QA, doming); out of date when a DSM/DTM/orthophoto is newer than the
+  analysis (a cut, or maps made again).
+- `app/tiles` + `ui/tile_route`: XYZ tiles drawn from the project's GeoTIFFs (an overview of
+  about 2048 px for zoomed-out views, the file itself only when zoomed in; land-cover colours,
+  the QGIS ramps for the rest, 2-98 percentile), cached in memory; a folder is reachable only
+  through a random token, only its known layers. `ui/result_map.ResultMap`: Leaflet with no
+  internet background, layer choice, opacity, crowns/buildings/roads, legend.
+- `pages/analyse_hub` (/analyse): summary line, map beside Check first and the cards, tools
+  (`pages/after.StudyArea`, `RunAgain`), and Export / Map images / Report. `pages/analysis_page`
+  (/analyse/<key>): the same layout for every analysis: map, numbers, issues, the switch, files.
+Measured on a 4 ha test map: the hub opens with tiles in about a second.
+Next: 0077, editing Trees and Ground (with cached stages so a correction reruns only what it
+affects); then land cover.

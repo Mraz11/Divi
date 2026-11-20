@@ -154,7 +154,7 @@ def _results(data: ReportData) -> str:
     rows = key_numbers(data.canopy, data.surface, data.inventory)
     if not rows:
         return _section(
-            "Results", '<p class="muted">Nothing has been measured yet (step 6, Measure).</p>'
+            "Results", '<p class="muted">Nothing has been measured yet (step 5, Analyse).</p>'
         )
     return _section(
         "Results", _rows([list(r) for r in rows], ["What", "Value", "Note"], 1, "numbers")

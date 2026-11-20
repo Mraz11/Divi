@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Dīvi contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one pipeline: eight engines, in the order a project goes, defined once.
+"""The one pipeline: seven engines, in the order a project goes, defined once.
 
 Every part of Dīvi is one of these engines. The screens, the command line and the report
 all read this list, so the order, the names and what each engine needs are never written twice.
 
-    Plan -> Mission -> Photo check -> Reconstruct -> Map -> Analyse -> Export -> Report
+    Plan -> Mission -> Photo check -> Reconstruct -> Analyse -> Export -> Report
+
+Cutting the maps to a study area is a tool of Analyse, not an engine of its own.
 
 An engine takes what earlier engines made (``needs``) and makes its own products. Its state in a
 project is worked out from what is on disk (``app/engines.py``), never from memory alone, so a
@@ -69,25 +71,17 @@ ENGINES: tuple[EngineSpec, ...] = (
         ("photos",),
     ),
     EngineSpec(
-        "map",
-        5,
-        "Map",
-        "Cuts the stitched maps to your study area, so every number is about that area only.",
-        "the maps cut to your area (the uncut ones are kept)",
-        ("reconstruct",),
-        optional=True,
-    ),
-    EngineSpec(
         "analyse",
-        6,
+        5,
         "Analyse",
-        "Measures canopy height, trees, cover and biomass, each with its uncertainty.",
+        "Measures canopy height, trees, cover and biomass, each with its uncertainty, on the "
+        "whole map or cut to your study area; every result can be checked on a map.",
         "canopy height model, tree list, land cover, biomass with ranges, quality grades",
         ("reconstruct",),
     ),
     EngineSpec(
         "export",
-        7,
+        6,
         "Export",
         "Writes the maps and measurements as files for QGIS and other programs, and map images.",
         "one GeoTIFF per band with QGIS styles, a GeoPackage of editable layers, map images",
@@ -95,7 +89,7 @@ ENGINES: tuple[EngineSpec, ...] = (
     ),
     EngineSpec(
         "report",
-        8,
+        7,
         "Report",
         "Writes one report: results with ranges, maps, methods, checks, provenance, citation.",
         "the project report (one HTML file; print it to PDF)",
@@ -104,7 +98,7 @@ ENGINES: tuple[EngineSpec, ...] = (
 )
 TOTAL = len(ENGINES)
 KEYS: tuple[str, ...] = tuple(e.key for e in ENGINES)
-AFTER_FLIGHT: tuple[str, ...] = ("reconstruct", "map", "analyse", "export", "report")  # Dīvi Maps
+AFTER_FLIGHT: tuple[str, ...] = ("reconstruct", "analyse", "export", "report")  # Dīvi Maps
 
 
 def engine(key: str) -> EngineSpec:

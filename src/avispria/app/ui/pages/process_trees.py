@@ -128,7 +128,7 @@ class ClipSection:
 
     def __init__(self, opened: bool = False) -> None:
         with (
-            ui.expansion("Cut the maps to your area (optional)", icon="crop_square", value=opened)
+            ui.expansion("Cut the maps to your area (optional)", icon="crop", value=opened)
             .classes("w-full border")
             .mark("clip-inputs"),
             ui.column().classes("w-full gap-3 p-2"),

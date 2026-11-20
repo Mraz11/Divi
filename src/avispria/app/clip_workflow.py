@@ -130,3 +130,8 @@ def restore_uncut(results_dir: Path) -> list[Path]:
             patiently(lambda p=path: _full(p).replace(p), path)
             restored.append(path)
     return restored
+
+
+def is_cut(results_dir: Path) -> bool:
+    """Were the maps cut to a study area (and the uncut ones kept beside them)?"""
+    return any(_full(results_dir / name).is_file() for name in PRODUCTS)

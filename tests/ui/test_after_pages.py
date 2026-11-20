@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Dīvi contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Steps 5 to 8 on their own: cut, measure, export and report on maps that already exist."""
+"""Steps 5 to 7 on their own: analyse (with its tools), export and report on existing maps."""
 
 from pathlib import Path
 
@@ -10,6 +10,7 @@ from nicegui.testing import User
 from typer.testing import CliRunner
 
 from avispria.app.cli import app
+from avispria.app.clip_workflow import is_cut
 from avispria.app.engines import RECORD_FILE
 from avispria.app.inventory_workflow import TreeInputs
 from avispria.app.project import load_project
@@ -59,9 +60,9 @@ def test_cutting_on_its_own_and_undoing_it(tmp_path: Path, maps: Path) -> None:
     STATE.maps_folder = str(maps)
     cut = run_cut(str(maps), str(area), 0.0)
     assert len(cut.cut) == 3 and _width(maps) < N
-    assert projects.state_of("map").done
-    assert load_project(made.folder).engines["map"]["note"] == "cut by area.kml"
+    assert is_cut(maps / "results") and made.folder.is_dir()
     assert len(undo_cut(str(maps))) == 3 and _width(maps) == N
+    assert not is_cut(maps / "results")
     for call, message in (
         (lambda: undo_cut(str(maps)), "nothing to undo"),
         (lambda: run_cut(str(maps), "", 0.0), "Choose the file with the area"),
@@ -104,18 +105,17 @@ def test_making_the_report_finishes_the_report_engine(tmp_path: Path, maps: Path
     assert "report" in load_project(made.folder).engines and projects.state_of("report").done
 
 
-async def test_the_cut_screen_cuts_and_undoes(user: User, tmp_path: Path, maps: Path) -> None:
+async def test_the_study_area_tool_cuts_and_undoes(user: User, tmp_path: Path, maps: Path) -> None:
     area = area_file(tmp_path, (40, 160), (20, 120), "geojson")
     STATE.maps_folder = str(maps)
-    await user.open("/map")
-    await user.should_see("Step 5 of 8")
-    await user.should_see("Maps folder")
+    await user.open("/map")  # the old address of the cut screen: now a tool of Analyse
+    await user.should_see("Step 5 of 7")
+    await user.should_see("Study area: cut the maps")
     user.find(marker="cut-button").click()
     await user.should_see("Choose the file with the area")
     set_text(user, "clip-input", str(area))
     user.find(marker="cut-button").click()
-    await user.should_see("Cut (", retries=200)
-    await user.should_see("Measure again")
+    await user.should_see("Study area: the maps are cut", retries=200)
     assert _width(maps) < N
     user.find(marker="uncut-button").click()
     await user.should_see("The uncut maps are back", retries=200)
@@ -123,18 +123,21 @@ async def test_the_cut_screen_cuts_and_undoes(user: User, tmp_path: Path, maps: 
     await user.should_see("nothing to undo", retries=200)
 
 
-async def test_the_measure_screen_measures_and_shows_what_is_there(user: User, maps: Path) -> None:
+async def test_the_analyse_screen_runs_and_shows_every_analysis(user: User, maps: Path) -> None:
+    STATE.maps_folder = ""
     await user.open("/analyse")
-    await user.should_see("Step 6 of 8")
-    user.find(marker="measure-button").click()
+    await user.should_see("Step 5 of 7")
     await user.should_see("Choose the folder where your maps were saved.")
-    set_text(user, "measure-folder-input", str(maps))
+    set_text(user, "analyse-folder-input", str(maps))
+    await user.should_see("These maps have not been analysed yet", retries=100)
     user.find(marker="measure-button").click()
-    await user.should_see("Your forest", retries=300)
-    await user.should_see("Trees and canopy")
-    STATE.maps_folder = str(maps)
-    await user.open("/analyse")  # measured earlier: shown without measuring again
-    await user.should_see("Your forest")
+    await user.should_see("The analyses are done.", retries=300)
+    await user.should_not_see("These maps have not been analysed yet", retries=50)
+    for title in ("Foundations", "Ground and canopy height", "Land cover", "Biomass and CO2"):
+        await user.should_see(title)
+    await user.open("/analyse")  # analysed earlier: shown without running again
+    await user.should_see("Ground and canopy height")
+    await user.should_see("Ready")
 
 
 async def test_the_report_screen_shows_every_engine_and_makes_the_report(
@@ -161,13 +164,12 @@ async def test_the_report_screen_shows_every_engine_and_makes_the_report(
 
 def test_the_project_commands(tmp_path: Path, maps: Path) -> None:
     shown = runner.invoke(app, ["pipeline"])
-    assert shown.exit_code == 0 and "5. Map [optional]" in shown.output
+    assert shown.exit_code == 0 and "5. Analyse" in shown.output and "Map [" not in shown.output
     assert "needs: reconstruct" in shown.output
     cited = runner.invoke(app, ["cite"])
     assert cited.exit_code == 0 and "please cite it" in cited.output
     on_maps = runner.invoke(app, ["status", str(maps)])
     assert on_maps.exit_code == 0 and "4. Reconstruct" in on_maps.output
-    assert "Maps not cut (optional)" in on_maps.output
     made = projects.start_project("Cmd", tmp_path / "projects")
     STATE.maps_folder = str(maps)
     on_project = runner.invoke(app, ["status", str(made.folder)])
@@ -181,18 +183,19 @@ def test_the_project_commands(tmp_path: Path, maps: Path) -> None:
     assert runner.invoke(app, ["status", str(empty.folder)]).exit_code == 2
 
 
-async def test_switches_on_the_measure_screen_are_used_and_remembered(
+async def test_switches_on_the_analyse_screen_are_used_and_remembered(
     user: User, maps: Path
 ) -> None:
     STATE.maps_folder = str(maps)
     await user.open("/analyse")
+    await user.should_see("Run the analyses again", retries=100)
     await user.should_see("What to measure")
     await user.should_see("Always done: the canopy height model")
     user.find(marker="switch-landcover").click()
     user.find(marker="switch-biomass").click()
     assert STATE.analyses_off == ["landcover", "biomass"]
     user.find(marker="measure-button").click()
-    await user.should_see("Trees and canopy", retries=300)
+    await user.should_see("Switched off", retries=300)
     assert not (maps / "results" / "analysis" / "landcover.tif").exists()
     await user.open("/process")
     await user.should_see("What to measure")  # the same switches, remembered
@@ -203,7 +206,7 @@ async def test_the_export_screen_exports_and_offers_xylo_forest_later(
     user: User, maps: Path
 ) -> None:
     await user.open("/export")
-    await user.should_see("Step 7 of 8")
+    await user.should_see("Step 6 of 7")
     await user.should_see("Prepare for Xylo Forest")
     assert next(iter(user.find(marker="export-xylo").elements)).props.get("disable") is not None
     user.find(marker="export-button").click()
@@ -220,7 +223,7 @@ async def test_the_export_screen_exports_and_offers_xylo_forest_later(
 
 async def test_the_map_image_screen_previews_and_saves(user: User, maps: Path) -> None:
     await user.open("/figure")
-    await user.should_see("Step 7 of 8")
+    await user.should_see("Step 6 of 7")
     await user.should_see("Press Preview")
     user.find(marker="figure-preview-button").click()
     await user.should_see("Choose the folder where your maps were saved.", retries=100)
@@ -233,3 +236,24 @@ async def test_the_map_image_screen_previews_and_saves(user: User, maps: Path) -
     user.find(marker="figure-save").click()
     await user.should_see("Saved:", retries=300)
     assert list((maps / "export" / "figures").glob("*.png"))
+
+
+async def test_each_analysis_has_its_own_page(user: User, maps: Path) -> None:
+    STATE.maps_folder = str(maps)
+    run_measure(str(maps), "forest", TreeInputs())
+    await user.open("/analyse")
+    await user.should_see("Land cover", retries=100)
+    user.find(marker="open-landcover").click()
+    await user.should_see("How much is tree canopy, shrubs, grass", retries=100)
+    for text in ("Files", "results/analysis/landcover.tif", "Made when the analyses run"):
+        await user.should_see(text)
+    user.find(marker="map-layer")  # the map with its layer choice
+    user.find(marker="analysis-switch").click()
+    assert "landcover" in STATE.analyses_off
+    await user.open("/analyse/ground")
+    await user.should_see("Always made: the other analyses stand on it.", retries=100)
+    await user.should_see("Canopy height")
+    await user.open("/analyse/nonsense")
+    await user.should_see("There is no such analysis.")
+    user.find(marker="all-analyses").click()
+    await user.should_see("Check first", retries=100)

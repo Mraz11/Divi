@@ -192,7 +192,7 @@ def _scale_bar(ax: Any, bounds: Any, size: float) -> None:
 def _crowns(ax: Any, results: Path, crs: Any) -> None:
     path = results / "canopy" / "crowns.geojson"
     if not path.is_file():
-        raise FigureError("There are no tree crowns yet: measure the maps first (step 6).")
+        raise FigureError("There are no tree crowns yet: run the analyses first (step 5, Analyse).")
     found = json.loads(path.read_text(encoding="utf-8"))
     move = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
     for feature in found.get("features", []):

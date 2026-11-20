@@ -88,8 +88,8 @@ def test_changed_links_stamp_their_engine_and_emptied_ones_lose_it(tmp_path: Pat
     assert found.engines["plan"]["version"] and found.engines["plan"]["finished"]
     found = update_links(folder, {"plan_files": [], "maps_folder": str(tmp_path)})
     assert set(found.engines) == {"reconstruct"}
-    stamp(found, "map", "cut by area.kml")
-    assert found.engines["map"]["note"] == "cut by area.kml"
+    stamp(found, "analyse", "forest")
+    assert found.engines["analyse"]["note"] == "forest"
     with pytest.raises(ProjectError, match="no engine"):
         stamp(found, "fly")
 
@@ -133,9 +133,9 @@ def test_every_engine_says_where_it_stands_from_what_is_on_disk(tmp_path: Path) 
         "waiting",
         "waiting",
         "waiting",
-        "waiting",
     ]
-    assert empty["plan"].detail == "No plan yet" and empty["map"].label == "Needs an earlier step"
+    assert empty["plan"].detail == "No plan yet"
+    assert empty["analyse"].label == "Needs an earlier step"
     mission, photos, maps = tmp_path / "a.kmz", tmp_path / "photos", _maps(tmp_path)
     mission.write_bytes(b"x")
     photos.mkdir()

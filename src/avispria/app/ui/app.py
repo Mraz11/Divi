@@ -10,7 +10,8 @@ from nicegui import app, ui
 
 from avispria.app.ui.guard import lock_to_this_computer
 from avispria.app.ui.layout import ASSETS, MAPS_ONLY, install_look
-from avispria.app.ui.pages.after import cut_page, measure_page
+from avispria.app.ui.pages.analyse_hub import analyse_page
+from avispria.app.ui.pages.analysis_page import analysis_page
 from avispria.app.ui.pages.check import check_page
 from avispria.app.ui.pages.export import export_page
 from avispria.app.ui.pages.figure import figure_page
@@ -21,6 +22,7 @@ from avispria.app.ui.pages.plan import plan_page
 from avispria.app.ui.pages.process import process_page
 from avispria.app.ui.pages.report import report_page
 from avispria.app.ui.state import STATE
+from avispria.app.ui.tile_route import install_tiles
 
 HOST = "127.0.0.1"  # this computer only: nothing is reachable from the network
 
@@ -35,8 +37,10 @@ def register_pages(maps_only: bool = False) -> None:
     MAPS_ONLY["on"] = maps_only
     app.add_static_files("/assets", ASSETS)  # the logo, the page icon, the font and the icons
     ui.page("/process")(process_page)
-    ui.page("/map")(cut_page)
-    ui.page("/analyse")(measure_page)
+    install_tiles()
+    ui.page("/map")(lambda: ui.navigate.to("/analyse"))  # Cut is a tool of Analyse now
+    ui.page("/analyse")(analyse_page)
+    ui.page("/analyse/{key}")(analysis_page)
     ui.page("/export")(export_page)
     ui.page("/figure")(figure_page)
     ui.page("/report")(report_page)

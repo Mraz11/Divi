@@ -35,7 +35,7 @@ def test_a_step_is_done_when_what_it_makes_exists() -> None:
     p = Progress(has_sample=True, planned=2, sent=2, checked=False)
     assert [step_done(n, p) for n in range(1, 8)] == [True, True] + [False] * 5
     q = Progress(has_sample=True, planned=2, sent=2, checked=True, maps=True, measured=True)
-    assert [step_done(n, q) for n in range(1, 8)] == [True, True, True, True, False, True, False]
+    assert [step_done(n, q) for n in range(1, 8)] == [True, True, True, True, True, False, False]
     assert step_done(99, q) is False
 
 
@@ -86,14 +86,14 @@ def test_a_finished_project_and_a_new_one(tmp_path: Path) -> None:
     done = Progress(has_sample=True, planned=1, sent=1, checked=True, maps=True)
     assert step_done(4, done) and next_action(done).path == "/analyse"  # maps made: measure
     measured = Progress(has_sample=True, planned=1, sent=1, checked=True, maps=True, measured=True)
-    assert next_action(measured).path == "/export" and next_action(measured).step == 7
+    assert next_action(measured).path == "/export" and next_action(measured).step == 6
     exported = Progress(
         has_sample=True, planned=1, sent=1, checked=True, maps=True, measured=True, exported=True
     )
-    assert next_action(exported).path == "/report" and next_action(exported).step == 8
-    whole = Progress(True, 1, 1, True, True, True, True, True, True)
+    assert next_action(exported).path == "/report" and next_action(exported).step == 7
+    whole = Progress(True, 1, 1, True, True, True, True, True)
     assert next_action(whole).title == "This flight project is finished"
-    assert "8 of 8 steps done" in project_label(whole)
+    assert "7 of 7 steps done" in project_label(whole)
     assert project_label(Progress(name="Sal block A")) == "Project Sal block A: nothing done yet."
     mission = tmp_path / "m.kmz"
     mission.write_bytes(b"x")

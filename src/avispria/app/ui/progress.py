@@ -24,7 +24,6 @@ class Progress:
     sent: int = 0  # missions last sent to the phone
     checked: bool = False  # photos have been checked
     maps: bool = False  # maps were made for this project
-    cut: bool = False  # the maps were cut to the study area (optional)
     measured: bool = False  # canopy, trees and cover were measured
     exported: bool = False  # files were exported for QGIS
     reported: bool = False  # the report was made
@@ -58,7 +57,6 @@ def current_progress() -> Progress:
         sent=len(STATE.last_sent_files),
         checked="photos" in done,
         maps="reconstruct" in done,
-        cut="map" in done,
         measured="analyse" in done,
         exported="export" in done,
         reported="report" in done,
@@ -98,10 +96,9 @@ def step_done(number: int, p: Progress) -> bool:
         2: p.sent > 0,
         3: p.checked,
         4: p.maps,
-        5: p.cut,
-        6: p.measured,
-        7: p.exported,
-        8: p.reported,
+        5: p.measured,
+        6: p.exported,
+        7: p.reported,
     }.get(number, False)
 
 
@@ -154,33 +151,33 @@ def next_action(p: Progress) -> NextAction:
         )
     if not p.measured:
         return NextAction(
-            6,
-            "Measure your maps",
-            "Your maps are made. Measure canopy height, trees and cover from them. Cutting the "
-            "maps to your study area first (step 5) is optional.",
+            5,
+            "Analyse your maps",
+            "Your maps are made. See each analysis on the map, check what needs a check, and "
+            "cut the maps to your study area if you need to.",
             "/analyse",
-            "Next: 6. Measure",
+            "Next: 5. Analyse",
         )
     if not p.exported:
         return NextAction(
-            7,
+            6,
             "Export for QGIS",
             "Everything is measured. Save the maps and measurements as files for QGIS and "
             "other programs, one file per band, and make map images.",
             "/export",
-            "Next: 7. Export",
+            "Next: 6. Export",
         )
     if not p.reported:
         return NextAction(
-            8,
+            7,
             "Make the report",
             "Everything is exported. Make one report of what was done, with which settings and "
             "versions, and how to cite it.",
             "/report",
-            "Next: 8. Report",
+            "Next: 7. Report",
         )
     return NextAction(
-        9,
+        8,
         "This flight project is finished",
         "Maps, measurements and the report are made. To fly somewhere else, start a new "
         "project: the plan, photos and maps of this one stay on disk.",

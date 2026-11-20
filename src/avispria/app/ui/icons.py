@@ -17,6 +17,10 @@ import json
 ICONS: dict[str, str] = {
     # used by the screens
     "add": "plus",
+    "block": "ban",
+    "crop": "crop",
+    "error_outline": "circle-alert",
+    "update": "history",
     "arrow_forward": "arrow-right",
     "arrow_upward": "arrow-up",
     "check": "check",
