@@ -22,7 +22,7 @@ from rasterio.transform import Affine
 from avispria.adapters import safe_write
 from avispria.adapters.safe_write import saving
 from avispria.app.crowns_output import write_crowns
-from avispria.app.ground_choice import choose_ground, onto
+from avispria.app.ground_choice import choose_ground, onto, onto_bands
 from avispria.app.paths import provenance_file
 from avispria.core.canopy import (
     GREEN_THRESHOLD,
@@ -79,8 +79,15 @@ def _colour(
     ortho = results_dir / "odm_orthophoto" / "odm_orthophoto.tif"
     if not ortho.is_file():
         return None
-    bands = [_onto(ortho, shape, transform, crs, k, Resampling.average) for k in (1, 2, 3)]
-    return np.stack(bands, axis=-1)
+    stamp = ortho.stat()
+    key = (str(ortho), stamp.st_mtime_ns, stamp.st_size, shape, tuple(transform), str(crs))
+    if key not in _COLOURS:  # the canopy step and the analysis both ask, on the same grid
+        _COLOURS.clear()
+        _COLOURS[key] = onto_bands(ortho, shape, transform, crs, (1, 2, 3), Resampling.average)
+    return _COLOURS[key].copy()
+
+
+_COLOURS: dict[tuple[object, ...], np.ndarray] = {}  # the last orthophoto read onto a grid
 
 
 def _trim_edge(values: np.ndarray, cell_m: float, edge_m: float) -> np.ndarray:

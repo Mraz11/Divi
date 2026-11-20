@@ -89,6 +89,11 @@ async def export_page() -> None:
                 return
             done = outcome.value
             ui.label(f"{len(done.files)} files in {done.folder}").classes("font-medium break-all")
+            if done.reused:
+                ui.label(
+                    f"{done.reused} of them had not changed since the last export and were kept "
+                    "as they were."
+                ).classes("text-sm av-muted").mark("export-reused")
             for item in done.files:
                 ui.label(f"{item['file']}: {item['what']}").classes("text-sm")
             for text in done.skipped:

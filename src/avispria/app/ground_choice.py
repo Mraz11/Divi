@@ -38,17 +38,58 @@ def onto(
     resampling: Resampling = Resampling.bilinear,
 ) -> np.ndarray:
     """One band of the raster at ``path`` resampled onto the given grid (NaN = no data)."""
-    out = np.full(shape, np.nan)
+    return onto_bands(path, shape, transform, crs, (band,), resampling)[..., 0]
+
+
+def onto_bands(
+    path: Path,
+    shape: tuple[int, int],
+    transform: Affine,
+    crs: object,
+    bands: tuple[int, ...],
+    resampling: Resampling = Resampling.bilinear,
+) -> np.ndarray:
+    """Several bands of ``path`` on the given grid (rows x cols x bands; NaN = no data).
+
+    A source much finer than the grid (a 2 cm orthophoto onto 50 cm cells) is first read at
+    about the grid's cell size, averaging in GDAL as it reads, all bands in one pass: warping
+    every source pixel took most of the analysis time.
+    """
+    cell = abs(transform.a)
+    out = np.full((len(bands), *shape), np.nan)
     with rasterio.open(path) as src:
-        reproject(
-            source=rasterio.band(src, band),
-            destination=out,
-            dst_transform=transform,
-            dst_crs=crs,
-            dst_nodata=np.nan,
-            resampling=resampling,
-        )
-    return out
+        factor = cell / abs(src.res[0]) if src.crs == crs else 1.0
+        if factor >= 2:
+            small = (max(1, round(src.height / factor * 2)), max(1, round(src.width / factor * 2)))
+            data = src.read(list(bands), out_shape=(len(bands), *small), resampling=resampling)
+            data = data.astype(np.float64)
+            if src.nodata is not None:
+                data[data == src.nodata] = np.nan
+            src_transform = src.transform * Affine.scale(
+                src.width / small[1], src.height / small[0]
+            )
+            reproject(
+                source=data,
+                destination=out,
+                src_transform=src_transform,
+                src_crs=src.crs,
+                src_nodata=np.nan,
+                dst_transform=transform,
+                dst_crs=crs,
+                dst_nodata=np.nan,
+                resampling=resampling,
+            )
+        else:
+            for i, b in enumerate(bands):
+                reproject(
+                    source=rasterio.band(src, b),
+                    destination=out[i],
+                    dst_transform=transform,
+                    dst_crs=crs,
+                    dst_nodata=np.nan,
+                    resampling=resampling,
+                )
+    return np.moveaxis(out, 0, -1)
 
 
 def choose_ground(

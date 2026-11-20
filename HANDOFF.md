@@ -746,3 +746,20 @@ Ground editing first, OpenStreetMap and GLO-30 only on request, edits carry over
 - `app/timing`: `DIVI_TIMING=1` logs page builds, background jobs and the analysis steps to
   `~/Divi/timing.log`; `divi timing` prints the table, slowest first. Docs: workflow.md.
 Next: 0075, the analysis split into cached stages.
+
+## Patch 0075: measured speed-ups (2026-11-20)
+
+Measured first, on a 4 ha synthetic map at real resolution (DSM 10 cm, orthophoto 2.5 cm,
+8000 x 8000 px; `mkbench.py` in the session scratchpad, not in the repo):
+- Analysis 4.0 s, of which 2.8 s was warping every orthophoto pixel onto the 50 cm grid, twice
+  (canopy step and analysis). `ground_choice.onto_bands` reads all bands in one pass at about
+  the grid's cell size (GDAL averages while reading) and warps that; `canopy_workflow._colour`
+  keeps the last result for the same grid. Now 1.5 s.
+- Export 8.4 s, rebuilt from scratch every time. `export_reuse`: each file is stamped with its
+  source's size and time, how it is made and the Dīvi version; unchanged files are kept, files
+  no longer exported are removed one by one (a locked one gives FileBusy -> "Close the export's
+  files in QGIS"). COGs compress on all cores. First export 6.5 s, the next one ~0 s. The
+  export screen says how many files were kept.
+- Screens: the server builds every page in under 30 ms (timing log); the rest of the 0.2-0.45 s
+  is the browser loading the page. Not worth an SPA rewrite until Windows numbers say so.
+The cached analysis stages of the plan move into the editing patches, where they pay off.

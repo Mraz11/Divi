@@ -31,6 +31,7 @@ COG_OPTIONS = {
     "BLOCKSIZE": "512",
     "OVERVIEWS": "AUTO",
     "BIGTIFF": "IF_SAFER",
+    "NUM_THREADS": "ALL_CPUS",  # compress the tiles on every processor core
 }
 SAMPLE_PX = 1024  # the longest side read to choose a colour stretch
 

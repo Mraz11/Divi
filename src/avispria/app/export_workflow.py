@@ -32,8 +32,14 @@ from pyproj import CRS, Transformer
 
 from avispria.adapters import safe_write
 from avispria.adapters.gpkg import GpkgError, Layer, write_gpkg
-from avispria.adapters.safe_write import remove_tree
-from avispria.app.export_rasters import BandSpec, ExportError, export_band, export_whole
+from avispria.adapters.safe_write import FileBusy
+from avispria.app.export_rasters import (
+    BandSpec,
+    ExportError,
+    export_band,
+    export_whole,
+)
+from avispria.app.export_reuse import drop_stale, earlier_stamps, stamp_of
 from avispria.core.landcover import CLASSES
 from avispria.core.qml import vector
 from avispria.core.version import __version__
@@ -69,6 +75,7 @@ class ExportOutcome:
     folder: Path
     files: list[dict[str, str]] = field(default_factory=list)  # file, what, unit, source
     skipped: list[str] = field(default_factory=list)  # what the project does not have
+    reused: int = 0  # files kept from the last export: their sources had not changed
 
 
 def _spec(results: Path, rel: str, out: Path, name: str, **kw: Any) -> BandSpec:
@@ -299,23 +306,29 @@ def run_export(maps_folder: Path, options: ExportOptions | None = None) -> Expor
     results = maps_folder / "results"
     crs = map_crs(results)
     folder = maps_folder / EXPORT_DIR
-    if folder.exists():
-        try:
-            remove_tree(folder)  # an export is rebuilt each time: nothing stale stays behind
-        except OSError as exc:  # on Windows, a file open in QGIS cannot be deleted
-            raise ExportError(
-                f"the earlier export could not be replaced ({exc}). Close its files in QGIS or "
-                "any other program, then export again."
-            ) from None
+    earlier = earlier_stamps(folder, MANIFEST)
     outcome = ExportOutcome(folder)
     for what, job in raster_jobs(results, folder, options):
         source = job.source if isinstance(job, BandSpec) else job[0]
         if not source.is_file():
             outcome.skipped.append(f"{what}: not in this project")
             continue
-        target = export_band(job) if isinstance(job, BandSpec) else export_whole(*job)
-        unit = job.unit if isinstance(job, BandSpec) else ""
-        outcome.files.append(_entry(target, folder, what, unit, source, results))
+        target = job.target if isinstance(job, BandSpec) else job[1]
+        stamp = stamp_of(source, job)
+        entry = _entry(
+            target, folder, what, job.unit if isinstance(job, BandSpec) else "", source, results
+        )
+        entry["stamp"] = stamp
+        if earlier.get(entry["file"]) == stamp and target.is_file():
+            outcome.reused += 1  # the same source with the same settings: the file is current
+        else:
+            try:
+                export_band(job) if isinstance(job, BandSpec) else export_whole(*job)
+            except FileBusy as exc:
+                raise ExportError(
+                    f"{exc} Close the export's files in QGIS, then export again."
+                ) from None
+        outcome.files.append(entry)
     if options.vectors:
         layers = vector_layers(results, crs)
         if layers:
@@ -331,6 +344,7 @@ def run_export(maps_folder: Path, options: ExportOptions | None = None) -> Expor
             outcome.skipped.append("vector layers: no trees, crowns, buildings or roads yet")
     if not outcome.files:
         raise ExportError("nothing to export: make maps first (step 4)")
+    drop_stale(folder, {f["file"] for f in outcome.files} | {MANIFEST, "README.txt"})
     write_notes(outcome, crs)
     return outcome
 

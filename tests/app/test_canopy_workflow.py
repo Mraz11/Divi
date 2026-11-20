@@ -111,3 +111,28 @@ def test_canopy_command(tmp_path: Path) -> None:
     empty = tmp_path / "empty"
     empty.mkdir()
     assert runner.invoke(app, ["canopy", str(empty)]).exit_code == 1
+
+
+def test_a_fine_orthophoto_is_averaged_onto_the_grid_in_one_pass(tmp_path: Path) -> None:
+    """A 5 cm orthophoto onto 50 cm cells: each cell is the mean of the pixels inside it."""
+    from rasterio.transform import from_origin
+
+    from avispria.app.ground_choice import onto_bands
+
+    ortho = tmp_path / "ortho.tif"
+    rgb = np.zeros((3, 200, 200), dtype=np.uint8)
+    rgb[0, :, :100] = 200  # left half red
+    rgb[1, :, 100:] = 100  # right half green
+    rgb[2] = 50
+    fine = from_origin(500000.0, 2600000.0, 0.05, 0.05)
+    with rasterio.open(
+        ortho, "w", driver="GTiff", height=200, width=200, count=3, dtype="uint8",
+        crs="EPSG:32646", transform=fine,
+    ) as dst:  # fmt: skip
+        dst.write(rgb)
+    grid = from_origin(500000.0, 2600000.0, 0.5, 0.5)
+    out = onto_bands(ortho, (20, 20), grid, rasterio.crs.CRS.from_epsg(32646), (1, 2, 3))
+    assert out.shape == (20, 20, 3)
+    assert out[5, 2, 0] == pytest.approx(200) and out[5, 2, 1] == pytest.approx(0)
+    assert out[5, 17, 1] == pytest.approx(100) and out[5, 17, 0] == pytest.approx(0)
+    assert np.allclose(out[..., 2], 50)

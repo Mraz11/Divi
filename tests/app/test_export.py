@@ -3,6 +3,7 @@
 """The Export engine: one GeoTIFF per band with a name, unit and style; layers in a GeoPackage."""
 
 import json
+import os
 import sqlite3
 import struct
 from contextlib import closing
@@ -260,11 +261,39 @@ def test_an_export_still_open_elsewhere_is_reported_not_crashed(
     measured: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     run_export(measured, ExportOptions(vectors=False, analysis=False))
+    chm = measured / "results" / "canopy" / "chm.tif"
+    os.utime(chm, ns=(chm.stat().st_atime_ns, chm.stat().st_mtime_ns + 10**9))  # measured again
 
-    def locked(path: object) -> None:
-        raise PermissionError("[WinError 32] The process cannot access the file")
+    def locked(src: object, dst: object) -> None:
+        raise PermissionError(32, "The process cannot access the file", str(dst))
 
-    monkeypatch.setattr("avispria.adapters.safe_write.shutil.rmtree", locked)
+    monkeypatch.setattr("avispria.adapters.safe_write.os.replace", locked)
     monkeypatch.setattr("avispria.adapters.safe_write.WAIT_S", 0.2)
-    with pytest.raises(ExportError, match="Close its files in QGIS"):
-        run_export(measured)
+    with pytest.raises(ExportError, match="Close the export's files in QGIS"):
+        run_export(measured, ExportOptions(vectors=False, analysis=False))
+
+
+def test_exporting_again_keeps_the_files_that_did_not_change(measured: Path) -> None:
+    """Seconds instead of minutes, and QGIS can keep an unchanged file open."""
+    first = run_export(measured)
+    folder = measured / "export"
+    times = {p: p.stat().st_mtime_ns for p in folder.rglob("*.tif")}
+    again = run_export(measured)
+    assert first.reused == 0 and again.reused == len([f for f in first.files if f.get("stamp")])
+    assert {p: p.stat().st_mtime_ns for p in folder.rglob("*.tif")} == times
+    chm = measured / "results" / "canopy" / "chm.tif"
+    os.utime(chm, ns=(chm.stat().st_atime_ns, chm.stat().st_mtime_ns + 10**9))
+    third = run_export(measured)
+    assert third.reused == again.reused - 1  # only the canopy height is made again
+    made = folder / "surfaces" / "chm.tif"
+    assert made.stat().st_mtime_ns != times[made]
+
+
+def test_what_is_no_longer_exported_is_removed(measured: Path) -> None:
+    run_export(measured)
+    folder = measured / "export"
+    assert (folder / "bands" / "red.tif").is_file()
+    run_export(measured, ExportOptions(bands=False))
+    assert not (folder / "bands" / "red.tif").exists()
+    assert not (folder / "bands" / "red.qml").exists()
+    assert (folder / "surfaces" / "chm.tif").is_file()
