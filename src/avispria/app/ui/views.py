@@ -119,7 +119,17 @@ def system_rows(report: DoctorReport) -> list[StatusRow]:
     ]
     running = next((e for e in report.engines if e.name == "WebODM" and e.reachable), None)
     node = next((e for e in report.engines if e.name == "Processing node" and e.reachable), None)
-    if node is not None:
+    odm = next((e for e in report.engines if e.name == "ODM"), None)
+    if odm is not None:
+        rows.append(
+            StatusRow(
+                "Map-making engine",
+                odm.url,
+                "good",
+                "Dīvi runs it directly: WebODM does not need to be installed or running.",
+            )
+        )
+    elif node is not None:
         rows.append(StatusRow("Map-making engine", "WebODM is running", "good", node.detail))
     elif running is not None:
         rows.append(StatusRow("Map-making engine", "WebODM is running", "good"))
@@ -141,10 +151,11 @@ def system_rows(report: DoctorReport) -> list[StatusRow]:
                 "Map-making engine",
                 "Not found",
                 "caution",
-                "WebODM must be running, not only installed: open the WebODM app and wait until "
-                "its dashboard shows (in its own window; in the browser for the Docker version), "
-                "then press Check again. To install it (free): webodm.org/download. Checking "
-                "photos and planning flights work without it.",
+                "Install Dīvi's engine on the Make maps screen (Install the engine; about 245 MB, "
+                "once), and WebODM is not needed. If you use WebODM instead, it must be running, "
+                "not only installed: open it and wait until its dashboard shows, then press Check "
+                "again. Checking "
+                "photos and planning flights work without an engine.",
             )
         )
     return rows

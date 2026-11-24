@@ -17,6 +17,7 @@ from pyproj import CRS
 from rasterio.transform import from_origin
 from typer.testing import CliRunner
 
+from avispria.adapters import gpkg, safe_write
 from avispria.adapters.gpkg import GpkgError, Layer, geometry_blob, write_gpkg
 from avispria.app.cli import app
 from avispria.app.export_rasters import BandSpec, ExportError, band_vrt, colour_range, export_band
@@ -242,7 +243,7 @@ def test_the_geopackage_file_is_closed_whatever_happens(
         opened.append(found)
         return found
 
-    monkeypatch.setattr("avispria.adapters.gpkg.sqlite3.connect", tracked)
+    monkeypatch.setattr(gpkg.sqlite3, "connect", tracked)
     point = shapely.Point(500_000, 2_600_000)
     write_gpkg(tmp_path / "ok.gpkg", [Layer("a", "POINT", [point])], UTM)
     with pytest.raises(GpkgError):
@@ -250,7 +251,8 @@ def test_the_geopackage_file_is_closed_whatever_happens(
     assert len(opened) == 2 and opened == closed
     assert sorted(p.name for p in tmp_path.iterdir()) == ["ok.gpkg"]
     monkeypatch.setattr(
-        "avispria.adapters.gpkg.sqlite3.connect",
+        gpkg.sqlite3,
+        "connect",
         lambda path: (_ for _ in ()).throw(sqlite3.OperationalError("unable to open")),
     )
     with pytest.raises(GpkgError, match="unable to open"):
@@ -267,8 +269,8 @@ def test_an_export_still_open_elsewhere_is_reported_not_crashed(
     def locked(src: object, dst: object) -> None:
         raise PermissionError(32, "The process cannot access the file", str(dst))
 
-    monkeypatch.setattr("avispria.adapters.safe_write.os.replace", locked)
-    monkeypatch.setattr("avispria.adapters.safe_write.WAIT_S", 0.2)
+    monkeypatch.setattr(safe_write.os, "replace", locked)
+    monkeypatch.setattr(safe_write, "WAIT_S", 0.2)
     with pytest.raises(ExportError, match="Close the export's files in QGIS"):
         run_export(measured, ExportOptions(vectors=False, analysis=False))
 

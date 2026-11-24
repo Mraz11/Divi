@@ -33,6 +33,8 @@ dependencies = [
   "psutil>=5.9",
   # official NodeODX client from the WebODM project (BSD-3-Clause)
   "pyodx>=1.5.14",
+  # download the map-making engine (OpenDroneMap) for Dīvi to install (Apache-2.0)
+  "requests>=2.31",
   # resize photos before processing, keeping EXIF and XMP (HPND licence)
   "pillow>=11.0",
   "scipy>=1.13",

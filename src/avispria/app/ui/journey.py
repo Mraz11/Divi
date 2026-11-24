@@ -67,7 +67,7 @@ STEPS = (
         "Make maps",
         "/process",
         "map",
-        "Turn the photos into a map or a 3D model with WebODM, on this computer.",
+        "Turn the photos into a map or a 3D model on this computer (OpenDroneMap).",
         "reconstruct",
     ),
     Step(

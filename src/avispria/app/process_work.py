@@ -32,7 +32,7 @@ from avispria.adapters.resize import resize_photo
 WORK_FILE = "divi_work.json"
 SETTINGS = (
     "preset", "recursive", "resize_mp", "keep_repeats", "profile", "url", "name", "trees",
-    "clip_file", "clip_buffer_m",
+    "clip_file", "clip_buffer_m", "engine",
 )  # fmt: skip
 STEPS = ("started", "uploaded", "processed", "downloaded", "extracted", "done")
 STEP_TEXT = {
@@ -56,6 +56,7 @@ class WorkRecord:
     step: str = "started"
     task_uuid: str | None = None
     name: str = ""
+    engine: str = ""  # "odm" (on this computer) or "webodm"
     started: float = field(default_factory=time.time)
     updated: float = field(default_factory=time.time)
 

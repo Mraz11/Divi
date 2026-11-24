@@ -66,7 +66,8 @@ ENGINES: tuple[EngineSpec, ...] = (
         "reconstruct",
         4,
         "Reconstruct",
-        "Stitches the photos into an orthophoto, a surface model and a point cloud (WebODM).",
+        "Stitches the photos into an orthophoto, a surface model and a point cloud "
+        "(OpenDroneMap, run by Dīvi or by WebODM).",
         "orthophoto, surface and ground models, point cloud, a record of how they were made",
         ("photos",),
     ),

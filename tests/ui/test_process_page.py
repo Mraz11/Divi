@@ -40,7 +40,7 @@ async def test_the_screen_explains_itself_and_offers_the_choices(user: User) -> 
         "Standard: the map, a surface model",
         "Check this computer for this job",
         "Start making maps",
-        "WebODM must be running",
+        "Dīvi's own engine",
     ):
         await user.should_see(text)
     await user.should_not_see("Cancel")  # only while a job runs
@@ -201,7 +201,7 @@ async def test_an_engine_at_another_address_can_be_given(
         await user.open("/process")  # ... but nothing to find
         set_text(user, "photos-input", str(folder))
         user.find(marker="start-button").click()
-        await user.should_see("no processing engine was found", retries=LONG)
+        await user.should_see("no map-making engine was found", retries=LONG)
         await user.should_see("give the engine address")
         set_text(user, "engine-url-input", f"http://127.0.0.1:{port}")
         set_text(user, "engine-token-input", "tok")

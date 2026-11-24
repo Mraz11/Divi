@@ -367,7 +367,11 @@ def test_engine_reports_when_nothing_runs(monkeypatch: pytest.MonkeyPatch) -> No
 
     monkeypatch.setattr(system_probe, "find_local_node", lambda: None)
     result = runner.invoke(app, ["engine"])
-    assert result.exit_code == 1 and "No processing engine is running" in result.output
+    assert (
+        result.exit_code == 1
+        and "No map-making engine was found" in result.output
+        and "divi install-engine" in result.output
+    )
 
 
 def test_engine_with_wrong_token(monkeypatch: pytest.MonkeyPatch) -> None:

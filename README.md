@@ -17,8 +17,9 @@ four parts:
   the resolution and overlap you will really get over your terrain, hills and trees included.
 - **Check your photos**: find out from their metadata whether they overlap enough to make a good map,
   and where the weak spots are, before you spend hours processing them.
-- **Make maps**: turn the photos into an orthophoto, a surface model and a point cloud with
-  [WebODM](https://webodm.org), on your computer, with a record of exactly what was done.
+- **Make maps**: turn the photos into an orthophoto, a surface model and a point cloud on your
+  computer, with [OpenDroneMap](https://opendronemap.org) (Dīvi installs it for you; WebODM also
+  works), with a record of exactly what was done.
 - **A field page for your phone**: checklists, calculators and a flight log that work with no signal.
 
 > **Status: early version, not yet flight-tested.** Planning and checking are tested against real DJI
@@ -108,7 +109,7 @@ Pick your system:
     uv run divi version
     uv run divi doctor
 
-`doctor` reports your computer's memory, disk space and whether WebODM is running.
+`doctor` reports your computer's memory, disk space and which map-making engine it found.
 
 ### Update to a newer version later
 
@@ -124,15 +125,20 @@ Pick your system:
 | First start is slow | Normal: the packages are downloaded once. |
 | Nothing happens when double-clicking | Run `uv run divi ui` from a terminal in the Dīvi folder to see the message. |
 
-### WebODM, needed only for "Make maps"
+### The map-making engine, needed only for "Make maps"
 
-Planning flights and checking photos work without it. To make maps, install **WebODM** from
-[webodm.org/download](https://webodm.org/download) and start it before using "Make maps".
+Planning flights and checking photos work without it. To make maps, Dīvi needs OpenDroneMap (ODM),
+the engine inside WebODM. **WebODM itself is not needed.**
 
-- **Windows:** use the WebODM for Windows installer. Dīvi finds its processing engine by itself.
-  This is the setup Dīvi has been tested with.
-- **macOS and Linux:** the processing engine usually runs in Docker. The simplest way is to run just
-  the engine, which is all Dīvi needs:
+- **Windows:** press **Install the engine** at the top of *Make maps* (or run
+  `uv run divi install-engine`). Dīvi downloads ODM 3.6.2's signed setup from OpenDroneMap's GitHub
+  release (about 245 MB, once), checks its SHA-256 before running it, and installs it for your user
+  only (no administrator rights) into `Divi\engine` in your home folder. Dīvi then runs ODM
+  directly: no server, no browser tab, no token. `divi install-engine --remove` takes it away.
+  Already downloaded the setup? `divi install-engine --setup ODM_Setup_3.6.2.exe`.
+- **Linux:** the same button (or command) runs `docker pull opendronemap/odm:3.6.2` (about 3 GB);
+  Docker must be installed.
+- **macOS:** ODM has no Mac version. Use WebODM, or run just its engine in Docker:
 
       docker run -d -p 127.0.0.1:3000:3000 opendronemap/nodeodm
 
@@ -140,6 +146,10 @@ Planning flights and checking photos work without it. To make maps, install **We
   under *Make maps, Advanced*, or add `--url http://host:port` on the command line. This route has not
   been tested by the project yet; please report what you find (Apple Silicon Macs may need an engine
   image built for ARM: see the OpenDroneMap documentation).
+
+WebODM still works on every system: when Dīvi's engine is not installed, *Make maps* uses a running
+WebODM as before. *Make maps, Advanced, Engine* chooses one explicitly (`process --engine odm` or
+`--engine webodm`).
 
 ---
 
@@ -165,7 +175,7 @@ light/dark switch in the top corner:
 
 | Screen | What it does |
 |---|---|
-| **Start** | Shows what your computer can do and whether WebODM is running. |
+| **Start** | Shows what your computer can do and which map-making engine it found. |
 | **1. Plan a flight** | First choose what to capture: a flat map, a 3D model of an area, or a 3D model of one object. Then describe the area (by numbers, a map file, or by **drawing it on a map**: polygon, rectangle, circle or line, with parts left out and bands around shapes; find the place by name or use your location, see [the map guide](docs/map.md)), your drone and what you need; get DJI Fly mission files, the route on a map, and the prediction of what you will really get. |
 | **2. Send to DJI Fly** | Sends a plan straight into DJI Fly on your Android phone (USB cable or Wi-Fi), with the original kept, and copies a mission from the phone to use as your sample. See [the phone guide](docs/field/phone-bridge.md). |
 | **2. Fly** | A checklist for before you go, at the site and after landing. Nothing to do on the computer. |
@@ -201,12 +211,13 @@ The same features are available as commands. `uv run divi --help` lists them, an
 |---|---|
 | `plan` | Plan a survey and write DJI Fly mission files, an RC spot-check sheet and a report. |
 | `qa` | Check overlap, coverage, blur, gimbal angle, altitude and timing of survey photos. |
-| `process` | Check, upload and process a photo folder with WebODM; download the results with a provenance record. |
+| `process` | Check and process a photo folder into maps (with Dīvi's engine, or WebODM), with a provenance record. |
 | `analyse` | Land cover, trees, buildings, rooftop greenery, roads, street trees and green numbers from the results of `process`, for a forest, farm or town (done automatically after processing). See [the analysis guide](docs/field/analysis.md). |
 | `canopy` | Canopy height model (surface minus ground), canopy cover, gaps and tree tops from the results of `process` (done automatically after processing). See [the canopy guide](docs/field/canopy.md). |
 | `doctor` | Check this computer, and whether it can process a given photo folder. |
 | `timing` | Show how long each step took, slowest first (start Dīvi with `DIVI_TIMING=1` to record it). |
-| `engine` | Find WebODM's processing engine and show what it supports. |
+| `engine` | Find the map-making engine (Dīvi's own, or WebODM's) and show what it supports. |
+| `install-engine` | Install Dīvi's own map-making engine (OpenDroneMap), so WebODM is not needed; `--remove` takes it away. |
 | `ui` | Open the window interface. |
 | `maps` | Open Dīvi Maps: only the after-flight part (make maps from photos, continue a stopped job). `Start-Divi-Maps.bat` (Windows) and `start-divi-maps.sh` / `Start-Divi-Maps.command` (Linux, macOS) start it with a double-click. |
 | `resume` | Continue a processing job that stopped half way (Stop pressed, window closed, computer off), from its results folder: what is done is not done again. |

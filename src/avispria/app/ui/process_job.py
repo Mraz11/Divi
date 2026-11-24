@@ -56,7 +56,8 @@ class ProcessForm:
     force: bool = False  # start even if this computer looks too small
     keep_repeats: bool = False  # also send photos taken while hovering or in a repeated pass
     profile: str = "forest"  # what was mapped (core/profiles.py)
-    engine_url: str = ""  # empty: find WebODM's engine by itself
+    engine: str = "auto"  # auto, odm (Dīvi's own engine) or webodm
+    engine_url: str = ""  # empty: find Dīvi's engine or WebODM's by itself
     engine_token: str = ""  # empty: read from the running engine, or none needed
     trees: TreeInputs = field(default_factory=TreeInputs)  # optional inputs of the inventory
     clip_file: str = ""  # cut the stitched maps to this area; empty: not cut
@@ -118,6 +119,7 @@ def build_request(form: ProcessForm, cancel: threading.Event | None = None) -> P
         force=form.force,
         keep_repeats=form.keep_repeats,
         profile=form.profile,
+        engine=form.engine if form.engine in ("odm", "webodm") else "auto",  # type: ignore[arg-type]
         url=engine_url or None,
         token=form.engine_token.strip() or None,
         cancel=cancel,

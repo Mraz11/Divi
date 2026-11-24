@@ -26,7 +26,7 @@ async def test_start_screen_explains_a_missing_engine(user: User, fake_computer)
     fake_computer(ram=6.0, webodm=False)
     await user.open("/")
     await user.should_see("Map-making engine: Not found")
-    await user.should_see("webodm.org/download")
+    await user.should_see("Install the engine")
 
 
 @pytest.mark.parametrize(

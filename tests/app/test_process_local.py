@@ -1,0 +1,162 @@
+# SPDX-FileCopyrightText: 2026 Dīvi contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Making maps with OpenDroneMap on this computer, without WebODM (tests/fakes/fake_odm.py)."""
+
+from __future__ import annotations
+
+import json
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+
+from avispria.adapters.odm_local import DOCKER_OPTIONS, OdmInstall
+from avispria.app import process_engines, process_workflow
+from avispria.app.process_engines import NoEngine, choose
+from avispria.app.process_work import load_work
+from avispria.app.process_workflow import (
+    ProcessBlockedError,
+    ProcessRequest,
+    request_from_work,
+    run_process,
+)
+from avispria.core.feasibility import SystemSpec
+from photobuild import make_dji_jpeg
+
+FAKE = Path(__file__).resolve().parents[1] / "fakes" / "fake_odm.py"
+BIG_PC = SystemSpec("Windows 11", 12, 16.0, 8.0, 15.0, 200.0)
+
+
+def photo_folder(tmp_path: Path, n: int = 6) -> Path:
+    folder = tmp_path / "flight"
+    folder.mkdir()
+    for i in range(n):
+        make_dji_jpeg(
+            folder / f"DJI_{i:04d}.JPG",
+            size=(800, 600),
+            lat=22.2820 + (i % 3) * 0.0001,
+            lon=91.7790 + (i // 3) * 0.0002,
+        )
+    return folder
+
+
+class Reporter:
+    def __init__(self) -> None:
+        self.lines: list[str] = []
+        self.done: list[tuple[float, str]] = []
+
+    def step(self, title: str) -> None:
+        self.lines.append(f"## {title}")
+
+    def info(self, text: str) -> None:
+        self.lines.append(text)
+
+    def warn(self, text: str) -> None:
+        self.lines.append(f"! {text}")
+
+    def upload(self, percent: float) -> None:
+        pass
+
+    def progress(self, percent: float, status: str) -> None:
+        self.done.append((percent, status))
+
+
+def fake_install(tmp_path: Path) -> OdmInstall:
+    root = tmp_path / "ODM-3.6.2"
+    (root / "opendm").mkdir(parents=True)
+    (root / "opendm" / "config.py").write_text(
+        "\n".join(f"parser.add_argument('--{name}', default=None)" for name in DOCKER_OPTIONS),
+        encoding="utf-8",
+    )
+    return OdmInstall("native", "3.6.2", root, (sys.executable, str(FAKE)))
+
+
+def no_webodm() -> object:
+    raise AssertionError("WebODM must not be asked: ODM is on this computer")
+
+
+@pytest.fixture
+def local(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(process_workflow.system_probe, "probe_system", lambda path: BIG_PC)
+
+
+def _run(req: ProcessRequest, odm: OdmInstall) -> tuple[object, Reporter]:
+    rep = Reporter()
+    outcome = run_process(req, rep, find_node=no_webodm, find_local=lambda: odm)
+    return outcome, rep
+
+
+def test_maps_are_made_without_webodm(tmp_path: Path, local: None) -> None:
+    odm = fake_install(tmp_path)
+    out = tmp_path / "maps"
+    req = ProcessRequest(folder=photo_folder(tmp_path), out_dir=out, resize_mp=None)
+    outcome, rep = _run(req, odm)
+    assert outcome.completed and outcome.zip_path is None  # nothing downloaded or unpacked
+    results = out / "results"
+    assert (results / "odm_orthophoto" / "odm_orthophoto.tif").is_file()
+    assert (results / "task_output.txt").read_text(encoding="utf-8").count("Running") == 13
+    for gone in ("images", "opensfm"):  # what Dīvi does not use is not kept
+        assert not (results / gone).exists()
+    args = (results / "fake_odm_runs.txt").read_text(encoding="utf-8")
+    assert "--dsm" in args and "--dtm" in args and "--skip-3dmodel" in args
+    assert any("using ODM 3.6.2 in" in line and "no WebODM needed" in line for line in rep.lines)
+    assert rep.done[-1] == (100.0, "finished")
+    assert (25, "building the dense point cloud") in rep.done
+    record = load_work(out)
+    assert record.engine == "odm" and record.step == "done"
+    provenance = json.loads(outcome.provenance_path.read_text(encoding="utf-8"))
+    assert "ODM (on this computer)" in json.dumps(provenance)
+
+
+def test_a_failed_run_says_why_and_continues_where_it_stopped(
+    tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odm = fake_install(tmp_path)
+    out = tmp_path / "maps"
+    req = ProcessRequest(folder=photo_folder(tmp_path), out_dir=out, resize_mp=None)
+    monkeypatch.setenv("FAKE_ODM_MODE", "fail")
+    failed, _ = _run(req, odm)
+    assert not failed.completed
+    assert failed.task.error.startswith("The computer ran out of memory while colouring")
+    assert (out / "results" / "images").is_dir()  # kept to continue
+    monkeypatch.setenv("FAKE_ODM_MODE", "complete")
+    again, _ = _run(request_from_work(out), odm)
+    assert again.completed
+    log = (out / "results" / "task_output.txt").read_text(encoding="utf-8")
+    assert "opensfm stage already done, skipping" in log  # the finished steps were not redone
+    assert "Running mvs_texturing stage" in log
+
+
+def test_a_run_can_be_stopped(tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    odm = fake_install(tmp_path)
+    monkeypatch.setenv("FAKE_ODM_MODE", "hang")
+    stop = threading.Event()
+    req = ProcessRequest(
+        folder=photo_folder(tmp_path), out_dir=tmp_path / "maps", resize_mp=None, cancel=stop
+    )
+    threading.Timer(1.5, stop.set).start()
+    outcome, _ = _run(req, odm)
+    assert not outcome.completed and outcome.task.status == "CANCELED"
+
+
+def test_the_engine_is_chosen_as_asked(tmp_path: Path) -> None:
+    odm = fake_install(tmp_path)
+    said: list[str] = []
+    found = choose("auto", None, None, said.append, no_webodm, lambda: odm)
+    assert found.local and found.info.engine_version == "3.6.2"
+    assert "skip-3dmodel" in found.info.options
+    with pytest.raises(NoEngine, match="Install the engine"):
+        choose("odm", None, None, said.append, no_webodm, lambda: None)
+    with pytest.raises(NoEngine, match="divi install-engine"):
+        choose("auto", None, None, said.append, lambda: None, lambda: None)
+
+
+def test_no_engine_at_all_blocks_with_a_way_out(tmp_path: Path, local: None) -> None:
+    req = ProcessRequest(folder=photo_folder(tmp_path), out_dir=tmp_path / "maps")
+    with pytest.raises(ProcessBlockedError, match="Install the engine"):
+        run_process(req, Reporter(), find_node=lambda: None, find_local=lambda: None)
+
+
+def test_the_default_finder_is_replaced_in_tests() -> None:
+    assert process_engines.find_odm() is None  # see tests/conftest.py

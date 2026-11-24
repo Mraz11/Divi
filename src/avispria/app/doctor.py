@@ -21,6 +21,7 @@ from avispria.adapters.system_probe import (
     probe_webodm_api,
     running_engine_programs,
 )
+from avispria.app import process_engines
 from avispria.core.feasibility import Assessment, JobSpec, SystemSpec, assess
 
 GB = 1024**3
@@ -86,6 +87,10 @@ def run_doctor(
         programs = (program_probe or running_engine_programs)()
     except Exception:  # a diagnostic must report problems, never crash on them
         programs = []
+    if engine_probe is None and not webodm_url:
+        odm = process_engines.find_odm()
+        if odm is not None:  # Dīvi runs it itself: WebODM is not needed
+            engines = [EngineStatus("ODM", odm.label, True, "Dīvi runs it directly"), *engines]
     return DoctorReport(system, engines, docker_available(), job, assessment, unreadable, programs)
 
 

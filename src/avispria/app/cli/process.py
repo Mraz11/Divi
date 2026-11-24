@@ -77,8 +77,13 @@ def process(
         ),
     ] = None,
     clip_buffer: Annotated[float, typer.Option(help="Widen the cut by this many metres")] = 0.0,
+    engine: Annotated[
+        str, typer.Option(help="auto (Dīvi's engine if installed, else WebODM), odm or webodm")
+    ] = "auto",
 ) -> None:
-    """Check, upload and process a photo folder; download results with a provenance record."""
+    """Check and process a photo folder into maps, with a provenance record."""
+    if engine not in ("auto", "odm", "webodm"):
+        raise typer.BadParameter(f"unknown engine {engine!r}; choose auto, odm or webodm")
     if preset not in PRESETS:
         raise typer.BadParameter(f"unknown preset {preset!r}; choose {', '.join(PRESETS)}")
     if profile not in PROFILES:
@@ -97,6 +102,7 @@ def process(
         keep_repeats=keep_repeats,
         clip_file=clip,
         clip_buffer_m=clip_buffer,
+        engine=engine,  # type: ignore[arg-type]
     )
     _run(request)
 

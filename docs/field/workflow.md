@@ -7,7 +7,7 @@ bottom. The Start page says the one thing to do next and lists your projects.
 
 ```
  ONCE            1 Plan         2 Mission: send   2 Mission: fly   3 Photo check   4 Reconstruct
- sample mission  on the PC      PC + phone        phone, outside   PC              PC (WebODM)
+ sample mission  on the PC      PC + phone        phone, outside   PC              PC (ODM)
  from the phone  (what, where,  (placeholder      (compare, fly)   (copy photos,   (map or 3D
                  drone, set-    missions, then                    check overlap)  model)
                  tings, save)   send)
@@ -45,6 +45,15 @@ differ, do not fly it (see the Fly screen: Global Speed, and `avispria phone pul
 ## 3. Check my photos / 4. Make maps (on the computer)
 
 Copy the photos to one folder, check that they overlap enough, then turn them into a map or a model.
+
+The maps are made by **OpenDroneMap (ODM)**, on this computer. The first time, *Make maps* shows
+**Install the engine**: Dīvi downloads ODM's signed setup (about 245 MB, once, checked before it runs)
+and installs it for you, without administrator rights. After that Dīvi runs ODM directly: WebODM does
+not need to be installed or running. The photos go to `results/images` in the maps folder, ODM writes
+the maps next to them, and its log is `results/task_output.txt`. A job that stopped continues where it
+stopped (ODM skips the stages it finished). If you already use WebODM, it still works: without Dīvi's
+engine, *Make maps* uses a running WebODM, and *Advanced, Engine* chooses one explicitly. ODM has no
+Mac version: on a Mac use WebODM.
 
 ## 5. Analyse / 6. Export / 7. Report (on the computer)
 

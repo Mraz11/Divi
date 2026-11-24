@@ -29,9 +29,12 @@ def _print_doctor(r: DoctorReport, workdir: Path) -> None:
         f"{s.swap_total_gb:.1f} GB virtual memory"
     )
     typer.echo(f"  Disk       {s.disk_free_gb:.0f} GB free at {workdir}")
+    odm = next((e for e in r.engines if e.name == "ODM" and e.reachable), None)
     webodm = next((e for e in r.engines if e.name == "WebODM" and e.reachable), None)
     node = next((e for e in r.engines if e.name == "Processing node" and e.reachable), None)
-    if webodm is not None and webodm.reachable:
+    if odm is not None:
+        typer.secho(f"  Engine     {odm.url}: Dīvi runs it directly", fg=typer.colors.GREEN)
+    elif webodm is not None and webodm.reachable:
         typer.secho(f"  WebODM     running at {webodm.url}", fg=typer.colors.GREEN)
     elif node is not None and node.reachable:
         typer.secho(
@@ -49,12 +52,15 @@ def _print_doctor(r: DoctorReport, workdir: Path) -> None:
             typer.echo(f"{pad}If it was started as administrator, close it and start it")
             typer.echo(f"{pad}normally: Windows hides administrator programs from others.")
         else:
+            typer.secho("  Engine     not found on this computer", fg=typer.colors.YELLOW)
+            typer.echo(f"{pad}Install Dīvi's engine (about 245 MB, once; no WebODM needed):")
+            typer.echo(f"{pad}divi install-engine")
             typer.secho("  WebODM     not found running on this computer", fg=typer.colors.YELLOW)
-            typer.echo(f"{pad}It must be running, not only installed: open the WebODM")
-            typer.echo(f"{pad}app, start it, wait until its dashboard opens, then run")
-            typer.echo(f"{pad}`avispria doctor` again. To install it (free):")
+            typer.echo(f"{pad}If you use WebODM, it must be running, not only installed:")
+            typer.echo(f"{pad}open the WebODM app, wait until its dashboard opens, then run")
+            typer.echo(f"{pad}`divi doctor` again. To install it (free):")
             typer.echo(f"{pad}https://webodm.org/download")
-        typer.echo(f"{pad}Or give its address: avispria doctor --webodm-url http://...")
+        typer.echo(f"{pad}Or give its address: divi doctor --webodm-url http://...")
     if r.assessment is None or r.job is None:
         if r.unreadable:
             typer.secho(

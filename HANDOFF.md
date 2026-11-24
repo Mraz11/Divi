@@ -787,3 +787,27 @@ Old project records with a "map" stamp still load (unknown engines are ignored);
 Measured on a 4 ha test map: the hub opens with tiles in about a second.
 Next: 0077, editing Trees and Ground (with cached stages so a correction reruns only what it
 affects); then land cover.
+
+## Patch 0077: Dīvi runs OpenDroneMap itself; WebODM is not needed (2026-11-24)
+
+The user asked to drop the WebODM install step. ODM (the engine inside WebODM, AGPL like Dīvi)
+has a signed Windows setup that installs per user, so Dīvi installs and runs it directly.
+- `adapters/odm_install`: one pinned version (3.6.2: URL, SHA-256, size), never "latest";
+  download with progress, checksum check, reuse of a complete earlier download; quiet per-user
+  install (`/VERYSILENT /CURRENTUSER /DIR=`) into `~/Divi/engine/ODM-3.6.2`; Linux `docker pull
+  opendronemap/odm:3.6.2`; uninstall only inside Dīvi's folder.
+- `adapters/odm_local`: finds ODM (Dīvi's folder, `DIVI_ODM`, `C:\ODM`, the usual per-user
+  place, then the Docker image); its options from `opendm/config.py`; runs `run.bat
+  --project-path <maps folder> results`, reading "Running <stage> stage" for the progress bar
+  (a reader thread, so Cancel works during quiet stages), stops the whole process tree, explains
+  memory failures; photos hard-linked (else copied) into `results/images`; work folders removed
+  after success. ODM skips finished stages on a rerun, so Continue works the same way.
+- `app/process_engines`: `auto` (Dīvi's engine, else WebODM), `odm`, `webodm`; an address given
+  by hand always means WebODM; a job WebODM still holds is followed there. `app/engine_setup`:
+  the install, shared by `divi install-engine [--setup FILE] [--remove]` and the **Install the
+  engine** button (a task of its own, so a reloaded page shows its progress).
+- Make maps: engine panel at the top, Advanced, Engine choice; Start, doctor and `divi engine`
+  name the local engine first. Tests run a fake ODM (`tests/fakes/fake_odm.py`); a conftest
+  fixture hides any real ODM on the test computer.
+Not tested here: the real Windows setup (needs Windows); ODM's own run on real photos.
+Next: 0078, editing Trees and Ground; then land cover.

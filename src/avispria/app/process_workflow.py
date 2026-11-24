@@ -16,20 +16,14 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from avispria.adapters import system_probe
-from avispria.adapters.engine import (
-    EngineInfo,
-    TaskOutcome,
-    connect,
-    describe,
-    download_results,
-    submit,
-    wait,
-)
+from avispria.adapters.engine import TaskOutcome, download_results, submit, wait
+from avispria.adapters.odm_local import OdmError, OdmInstall
 from avispria.adapters.photos import photo_files, scan_photos
-from avispria.app.canopy_workflow import CANOPY_DIR
+from avispria.app import process_engines
 from avispria.app.capture_workflow import camera_chooser
 from avispria.app.clip_workflow import cut_step
 from avispria.app.inventory_workflow import TreeInputs
+from avispria.app.process_engines import EngineChoice, NoEngine, analysis_files
 from avispria.app.process_record import sun_record, write_provenance
 from avispria.app.process_work import (
     SETTINGS,
@@ -44,7 +38,7 @@ from avispria.app.process_work import (
     unpacked,
 )
 from avispria.app.result_quality import read_stats, report_quality, summarize_result
-from avispria.app.surface_workflow import ANALYSIS_DIR, analysis_step
+from avispria.app.surface_workflow import analysis_step
 from avispria.core.canopy import CanopyStats
 from avispria.core.capture import analyse_capture
 from avispria.core.feasibility import Assessment, JobSpec, SystemSpec, assess, gb
@@ -111,6 +105,7 @@ class ProcessRequest:
     trees: TreeInputs = field(default_factory=TreeInputs)  # inputs of the tree inventory
     clip_file: Path | None = None  # cut the stitched maps to this area (KML, SHP, ...)
     clip_buffer_m: float = 0.0
+    engine: EngineChoice = "auto"  # ODM on this computer, WebODM, or the first one found
 
 
 @dataclass(frozen=True)
@@ -162,47 +157,17 @@ def request_from_work(
     )
 
 
-def analysis_files(results_dir: Path) -> list[Path]:
-    """The files the analysis wrote, also those in its sub-folders (heat, indices): only files,
-    since a folder cannot be read for its checksum (Windows refuses with "access denied")."""
-    found = (p for folder in (CANOPY_DIR, ANALYSIS_DIR) for p in (results_dir / folder).rglob("*"))
-    return sorted(p for p in found if p.is_file())
-
-
-def _engine(
-    req: ProcessRequest, rep: Reporter, find_node: Callable[[], object]
-) -> tuple[object, EngineInfo]:
-    url, token = req.url, req.token
-    if url is None:
-        local = find_node()
-        if local is None:
-            raise ProcessBlockedError(
-                "no processing engine was found. Start WebODM (its Windows app, or its Docker "
-                "version, which listens at http://localhost:3000), or give the engine address "
-                "in the advanced settings"
-            )
-        url, token = local.url, token or local.token  # type: ignore[attr-defined]
-        if local.pid:  # type: ignore[attr-defined]
-            rep.info(f"using WebODM's local engine at {url} (token read from the running engine)")
-        else:
-            rep.info(f"using the processing node at {url}")
-    node = connect(url, token)
-    info = describe(node)
-    rep.info(f"{info.engine} {info.engine_version}, {info.cpu_cores or '?'} cores")
-    if info.queue:
-        rep.warn(f"the engine already has {info.queue} task(s); this one will wait its turn")
-    return node, info
-
-
 def run_process(
     req: ProcessRequest,
     rep: Reporter,
     *,
     probe: Callable[[Path], SystemSpec] | None = None,
     find_node: Callable[[], object] | None = None,
+    find_local: Callable[[], OdmInstall | None] | None = None,
 ) -> ProcessOutcome:
     probe = probe or system_probe.probe_system
     find_node = find_node or system_probe.find_engine
+    find_local = find_local or process_engines.find_odm
     started = time.time()
     name = req.name or task_name(req.folder)
     settings = {k: getattr(req, k) for k in SETTINGS} | {
@@ -251,8 +216,19 @@ def run_process(
         rep.warn(f"{issue.code}: {issue.message}")
 
     rep.step("Processing engine")
-    node, info = _engine(req, rep, find_node)
-    busy = None if req.resume else busy_task(node, req.out_dir, req.folder)
+    choice = req.engine
+    if choice == "auto" and record.engine == "webodm" and record.task_uuid:
+        choice = "webodm"  # WebODM still has this job's photos: follow it there
+    try:
+        engine = process_engines.choose(choice, req.url, req.token, rep.info, find_node, find_local)
+    except NoEngine as exc:
+        raise ProcessBlockedError(str(exc)) from None
+    info, node = engine.info, engine.node
+    if not engine.local:
+        rep.info(f"{info.engine} {info.engine_version}, {info.cpu_cores or '?'} cores")
+        if info.queue:
+            rep.warn(f"the engine already has {info.queue} task(s); this one will wait its turn")
+    busy = None if req.resume or node is None else busy_task(node, req.out_dir, req.folder)
     if busy is not None:
         raise ProcessBlockedError(busy)
 
@@ -302,13 +278,36 @@ def run_process(
         rep.warn(f"not supported by this engine, left out: {', '.join(opts.dropped)}")
 
     upload_dir = req.out_dir / UPLOAD_DIR
+    record.engine = "odm" if engine.local else "webodm"
     save_work(req.out_dir, record)
     task = (
         None
-        if record.reached("downloaded")
+        if record.reached("downloaded") or node is None
         else follow_task(node, record, rep.info, rep.warn, opts.options)
     )
-    if task is None and not record.reached("downloaded"):
+    outcome = TaskOutcome(record.task_uuid or "", True, "COMPLETED", "", 0.0, [])
+    if engine.odm is not None and not record.reached("downloaded"):
+        to_send = files
+        if req.resize_mp is not None:
+            rep.step("Preparing photos")
+            to_send = prepare_photos(files, req.folder, upload_dir, req.resize_mp, rep.info)
+        rep.step("Processing")
+        try:
+            outcome = process_engines.run_local(
+                engine.odm,
+                req.out_dir,
+                to_send,
+                opts.options,
+                rep.progress,
+                rep.info,
+                None if req.cancel is None else req.cancel.is_set,
+            )
+        except (NoEngine, OdmError) as exc:
+            raise ProcessBlockedError(str(exc)) from None
+        if outcome.completed:
+            save_work(req.out_dir, record, "downloaded")  # the maps are where Dīvi reads them
+            shutil.rmtree(upload_dir, ignore_errors=True)
+    elif task is None and not record.reached("downloaded"):
         to_send = files
         if req.resize_mp is not None:
             rep.step("Preparing photos")
@@ -324,7 +323,9 @@ def run_process(
     outputs: list[Path] = []
     reconstruction: ReconstructionSummary | None = None
     canopy: CanopyStats | None = None
-    if task is not None:
+    if engine.local:  # the maps are made where Dīvi reads them (or the run did not finish)
+        zip_or_none = None
+    elif task is not None:
         rep.step("Processing")
         outcome = wait(
             task,
@@ -332,20 +333,18 @@ def run_process(
             interval=req.poll_s or DEFAULT_POLL_S,
             should_cancel=None if req.cancel is None else req.cancel.is_set,
         )
-    else:  # an earlier run downloaded the results
-        outcome = TaskOutcome(record.task_uuid or "", True, "COMPLETED", "", 0.0, [])
     if not outcome.completed:
         zip_or_none = results_dir = None
     else:
         if not record.reached("processed"):
             save_work(req.out_dir, record, "processed")
-        if not (record.reached("downloaded") and zip_path.is_file()):
+        if not engine.local and not (record.reached("downloaded") and zip_path.is_file()):
             rep.step("Downloading results")
             downloaded = download_results(task, req.out_dir)
             downloaded.replace(zip_path)
             save_work(req.out_dir, record, "downloaded")
         assert results_dir is not None
-        if record.reached("extracted") and results_dir.is_dir():
+        if engine.local or (record.reached("extracted") and results_dir.is_dir()):
             outputs = unpacked(results_dir)
         else:
             outputs = _extract(zip_path, results_dir)

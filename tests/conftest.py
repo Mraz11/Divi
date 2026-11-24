@@ -30,3 +30,12 @@ def plain_cli_output(monkeypatch: pytest.MonkeyPatch) -> None:
 def anyio_backend() -> str:
     """Async tests (the simulated user of the window interface) run on asyncio."""
     return "asyncio"
+
+
+@pytest.fixture(autouse=True)
+def no_engine_on_this_computer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An OpenDroneMap installed on the test computer must not change what the tests do:
+    tests that need one give their own (tests/fakes/fake_odm.py)."""
+    from avispria.app import process_engines
+
+    monkeypatch.setattr(process_engines, "find_odm", lambda: None)

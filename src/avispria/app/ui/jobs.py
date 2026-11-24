@@ -13,6 +13,8 @@ from typing import Any, Literal
 from avispria.adapters.adb import AdbError
 from avispria.adapters.engine import EngineError
 from avispria.adapters.geocode import GeocodeError
+from avispria.adapters.odm_install import InstallError
+from avispria.adapters.odm_local import OdmError
 from avispria.adapters.safe_write import FileBusy
 from avispria.app.phone_workflow import SendError
 from avispria.app.process_workflow import ProcessBlockedError
@@ -33,6 +35,8 @@ KNOWN = (
     AdbError,
     SendError,
     GeocodeError,
+    InstallError,
+    OdmError,
     ValueError,
 )
 

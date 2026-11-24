@@ -125,7 +125,7 @@ def test_system_rows_warn_about_small_computers_and_a_missing_engine() -> None:
     rows = {r.label: r for r in system_rows(doctor(ram=6.0, disk=12.0, engine=False))}
     assert rows["Memory"].level == "caution" and rows["Free disk space"].level == "problem"
     engine = rows["Map-making engine"]
-    assert engine.level == "caution" and "webodm.org/download" in engine.hint
+    assert engine.level == "caution" and "Install the engine" in engine.hint
     assert system_rows(doctor(ram=3.0))[1].level == "problem"
 
 

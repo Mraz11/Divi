@@ -20,6 +20,7 @@ from avispria.app.ui.jobs import QueueReporter, run_job
 from avispria.app.ui.layout import frame
 from avispria.app.ui.pages.analysis_switches import SwitchSection
 from avispria.app.ui.pages.plan_form_parts import select_fit
+from avispria.app.ui.pages.process_engine import ENGINES, EngineSection
 from avispria.app.ui.pages.process_progress import ProgressPanel
 from avispria.app.ui.pages.process_results import show_feasibility, show_result
 from avispria.app.ui.pages.process_resume import ResumeSection, resume_later
@@ -55,9 +56,10 @@ async def process_page() -> None:
     with frame("Make maps"):
         ui.label(
             "Turn your photos into an orthophoto (a map made of your photos), a surface model "
-            "and a point cloud. This uses WebODM on this computer, so WebODM must be running. "
-            "Nothing is uploaded to the internet."
+            "and a point cloud. The maps are made on this computer, with Dīvi's own engine "
+            "(OpenDroneMap) or with WebODM if you use it. Nothing is uploaded to the internet."
         ).classes("text-base")
+        EngineSection()
 
         def folder_changed() -> None:
             wanted = default_output(folder.value)
@@ -122,11 +124,18 @@ async def process_page() -> None:
                     "Use every photo (also those taken while hovering, or in a second pass over "
                     "the same ground)"
                 ).mark("repeats-switch")
+                engine = (
+                    ui.select(ENGINES, value="auto", label="Engine")
+                    .props("outlined dense")
+                    .classes("w-80")
+                    .mark("engine-select")
+                )
+                select_fit(engine, "Engine")
                 ui.label(
-                    "Engine: leave these empty and Dīvi finds WebODM's engine by itself (the "
-                    "Windows app, or the Docker version at http://localhost:3000). Fill them in "
-                    "only for an engine somewhere else. An engine on another computer receives "
-                    "all your photos: use an https address, or a network you trust."
+                    "Engine address: leave these empty and Dīvi finds its own engine or WebODM's "
+                    "by itself (the Windows app, or the Docker version at http://localhost:3000). "
+                    "Fill them in only for an engine somewhere else. An engine on another computer "
+                    "receives all your photos: use an https address, or a network you trust."
                 ).classes("text-xs av-muted")
                 engine_url = (
                     ui.input("Engine address (optional)", placeholder="http://localhost:3000")
@@ -158,6 +167,7 @@ async def process_page() -> None:
                 repeats=repeats,
                 mapped=mapped,
                 engine_url=engine_url,
+                engine=engine,
             ),
         )
         with ui.row().classes("gap-2 items-center"):
@@ -199,6 +209,7 @@ async def process_page() -> None:
             force=bool(force.value),
             keep_repeats=bool(repeats.value),
             profile=str(mapped.value or "forest"),
+            engine=str(engine.value or "auto"),
             engine_url=engine_url.value or "",
             engine_token=engine_token.value or "",
             trees=replace(trees_part.inputs(), off=switch_part.off()),
