@@ -179,8 +179,8 @@ def headline(
         ),
         "trees": (
             "trees" in metrics,
-            _num(metrics.get("trees")),
-            f"trees outlined; canopy {_num(metrics.get('tree_canopy_pct'))}% of the area",
+            _num((inventory.get("trees") or {}).get("count", metrics.get("trees"))),
+            f"trees; canopy {_num(metrics.get('tree_canopy_pct'))}% of the area",
         ),
         "landcover": (
             "green_pct" in metrics,
@@ -247,9 +247,12 @@ STATES = {
     "off": "Switched off",
     "not made": "Not made yet",
     "out of date": "Out of date",
+    "waiting": "Edits not applied yet",
     "check": "Needs a check",
+    "edited": "Edited by hand",
     "ready": "Ready",
 }
+TREE_EDITS = frozenset({"trees", "biomass", "symptoms"})  # what tree corrections change
 
 
 def status(
@@ -258,6 +261,10 @@ def status(
     switched_off: frozenset[str],
     out_of_date: bool,
     codes: frozenset[str],
+    *,
+    waiting: bool = False,  # corrections saved after it was made
+    edited: bool = False,  # made with corrections
+    checked: bool = False,  # a person marked it as checked
 ) -> str:
     """One of STATES: what the card shows and what its button does."""
     if analysis.switch is not None and analysis.switch in switched_off:
@@ -266,6 +273,8 @@ def status(
         return "not made"
     if out_of_date:
         return "out of date"
-    if any(concerns(analysis, c) for c in codes):
+    if waiting:
+        return "waiting"
+    if not checked and any(concerns(analysis, c) for c in codes):
         return "check"
-    return "ready"
+    return "edited" if edited else "ready"

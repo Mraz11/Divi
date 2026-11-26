@@ -15,8 +15,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from avispria.app import edits
 from avispria.app.paths import provenance_file
-from avispria.core.analysis_catalogue import CATALOGUE, Analysis, concerns, headline, status
+from avispria.core.analysis_catalogue import (
+    CATALOGUE,
+    TREE_EDITS,
+    Analysis,
+    concerns,
+    headline,
+    status,
+)
 from avispria.core.safety import Issue
 
 SURFACE = "analysis/surface_summary.json"
@@ -100,12 +108,25 @@ def overview(folder: Path) -> Overview:
     if doming.get("domed"):
         issues.append(Issue("warning", "DOMING", str(doming.get("note", "the map is domed"))))
     codes = frozenset(i.code for i in issues)
+    waiting, edited = _edits(results, made_at, inventory, canopy)
+    marked = edits.checked(results)
     cards = []
     for analysis in CATALOGUE:
-        number, label = headline(analysis.key, surface, canopy, inventory)
+        key = analysis.key
+        number, label = headline(key, surface, canopy, inventory)
         made = bool(number) or (analysis.switch is None and bool(surface))
         mine = tuple(i for i in issues if concerns(analysis, i.code))
-        cards.append(Card(analysis, status(analysis, made, off, stale, codes), number, label, mine))
+        state = status(
+            analysis,
+            made,
+            off,
+            stale,
+            codes,
+            waiting=key in waiting,
+            edited=key in edited,
+            checked=key in marked,
+        )
+        cards.append(Card(analysis, state, number, label, mine))
     first: list[tuple[Issue, str]] = []
     for issue in sorted(issues, key=lambda i: LEVELS.get(i.level, 1)):
         owner = next((c.analysis.key for c in cards if issue in c.issues), "")
@@ -127,6 +148,31 @@ def overview(folder: Path) -> Overview:
         made=bool(surface),
         switched_off=off,
     )
+
+
+def _edits(
+    results: Path,
+    made_at: float | None,
+    inventory: Mapping[str, Any],
+    canopy: Mapping[str, Any],
+) -> tuple[frozenset[str], frozenset[str]]:
+    """The analyses with corrections saved since they were made, and those made with some."""
+    if made_at is None:
+        return frozenset(), frozenset()
+    every = frozenset(a.key for a in CATALOGUE)
+    waiting: set[str] = set()
+    trees_at, ground_at = edits.mtime(results, edits.TREES), edits.mtime(results, edits.GROUND)
+    if ground_at is not None and ground_at > made_at:
+        waiting |= every - {"indices"}  # the ground changes every height
+    if trees_at is not None and trees_at > made_at:
+        waiting |= TREE_EDITS
+    edited: set[str] = set()
+    if canopy.get("ground_edits"):
+        edited |= every - {"indices"}
+    counts = (inventory.get("trees") or {}).get("edits") or {}
+    if any(v for k, v in counts.items() if k != "not_found"):
+        edited |= TREE_EDITS
+    return frozenset(waiting), frozenset(edited)
 
 
 def _number(value: Any) -> float | None:

@@ -39,7 +39,13 @@ def test_the_state_says_what_the_card_offers() -> None:
     assert status(lc, True, none, False, frozenset({"LC001"})) == "check"
     assert status(lc, True, none, False, frozenset({"QA021"})) == "ready"
     assert status(BY_KEY["ground"], True, frozenset({"ground"}), False, none) == "ready"
-    assert set(STATES) == {"off", "not made", "out of date", "check", "ready"}
+    assert set(STATES) == {"off", "not made", "out of date", "waiting", "check", "edited", "ready"}
+    trees, cover = BY_KEY["trees"], BY_KEY["landcover"]
+    assert status(trees, True, none, False, none, waiting=True) == "waiting"
+    assert status(trees, True, none, False, none, edited=True) == "edited"
+    codes = frozenset({cover.codes[0]})
+    assert status(cover, True, none, False, codes) == "check"
+    assert status(cover, True, none, False, codes, checked=True) == "ready"
 
 
 def test_each_card_has_its_headline_number() -> None:
@@ -73,7 +79,7 @@ def test_each_card_has_its_headline_number() -> None:
         return headline(key, surface, canopy, inventory)
 
     assert h("ground")[0] == "14.2 m" and "seen in 40%" in h("ground")[1]
-    assert h("trees") == ("186", "trees outlined; canopy 12% of the area")
+    assert h("trees") == ("186", "trees; canopy 12% of the area")
     assert h("landcover")[0] == "19% green" and "confidence 45 of 100" in h("landcover")[1]
     assert h("buildings")[0] == "81" and "8,197 m2 of roof" in h("buildings")[1]
     assert h("biomass")[0] == "54.7 t" and "(42.4 to 73.6 t)" in h("biomass")[1]

@@ -22,6 +22,7 @@ from rasterio.transform import Affine
 from avispria.adapters import safe_write
 from avispria.adapters.safe_write import saving
 from avispria.app.crowns_output import write_crowns
+from avispria.app.edits import GROUND, EditError, EditFile, ground_marks
 from avispria.app.ground_choice import choose_ground, onto, onto_bands
 from avispria.app.paths import provenance_file
 from avispria.core.canopy import (
@@ -32,6 +33,7 @@ from avispria.core.canopy import (
     summarize,
 )
 from avispria.core.crowns import CrownReport, analyse_crowns
+from avispria.core.ground_edits import GroundMarks, apply_marks
 from avispria.core.ground_sources import KIND_TEXT, GroundChoice, describe_choice
 
 CANOPY_DIR = "canopy"
@@ -99,6 +101,25 @@ def _trim_edge(values: np.ndarray, cell_m: float, edge_m: float) -> np.ndarray:
     return np.where(inside, values, np.nan)
 
 
+def _ground_edits(
+    results_dir: Path,
+    dsm: np.ndarray,
+    ground: np.ndarray,
+    seen: np.ndarray,
+    grid: Affine,
+    crs: object,
+) -> tuple[np.ndarray, np.ndarray, GroundMarks | None]:
+    """The ground after the marks placed by hand (results/edits/ground.json), if any."""
+    try:
+        raw = EditFile(results_dir, GROUND).steps
+    except EditError as exc:
+        raise CanopyError(str(exc)) from exc
+    if not raw:
+        return ground, seen, None
+    points, mask, areas = ground_marks(raw, grid, crs, dsm.shape)
+    return apply_marks(dsm, ground, seen, abs(grid.a), points, mask, areas)
+
+
 def _preview(chm: np.ndarray, path: Path, top_m: float) -> None:
     """Brown = open ground, greens = low to tall canopy, black = no data."""
     h = np.nan_to_num(chm, nan=-1.0)
@@ -139,6 +160,7 @@ def run_canopy(
         )
     except (ValueError, OSError) as exc:
         raise CanopyError(str(exc)) from exc
+    dtm, seen, marks = _ground_edits(results_dir, dsm, dtm, seen, transform, crs)
     source = choice.kind
     try:
         rgb = _colour(results_dir, dsm.shape, transform, crs)
@@ -169,6 +191,7 @@ def run_canopy(
         "ground_model": describe_choice(choice),
         "ground_choice": asdict(choice),
         "edge_trimmed_m": edge_m,
+        "ground_edits": None if marks is None else marks.record(),
         "tree_height_threshold_m": 2.0,
         "green_index": f"excess green (2g-r-b)/(r+g+b) > {GREEN_THRESHOLD} (RGB proxy)",
     }

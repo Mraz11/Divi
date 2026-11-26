@@ -540,6 +540,9 @@ body .q-btn.bg-negative:not(.disabled):not([disabled]):hover { background: var(-
 .av-group-title { font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 6px; }
 .av-acard { padding: 10px 14px; border-bottom: 1px solid var(--line); }
 .av-acard:last-child { border-bottom: 0; }
-.av-acard-check, .av-acard-out-of-date { box-shadow: inset 3px 0 0 var(--highlight) !important; }
+.av-acard-check, .av-acard-out-of-date, .av-acard-waiting { box-shadow: inset 3px 0 0 var(--highlight) !important; }
 .av-acard-off, .av-acard-not-made { color: var(--muted); }
 .av-acard-number { font-family: var(--mono) !important; font-size: 17px; font-weight: 600; white-space: nowrap; }
+
+/* the editors beside the analysis map (trees, ground) */
+.av-editor { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px 12px; background: var(--surface); }

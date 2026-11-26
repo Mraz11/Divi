@@ -15,29 +15,34 @@ from typing import Any
 
 from nicegui import run, ui
 
+from avispria.app import edits
 from avispria.app.analysis_status import CANOPY, INVENTORY, SURFACE, Card, overview
 from avispria.app.paths import provenance_file
-from avispria.app.ui.after_job import AfterError, maps_folder
+from avispria.app.ui.after_job import AfterError, apply_edits, maps_folder
 from avispria.app.ui.files import open_in_file_manager
+from avispria.app.ui.jobs import run_job
 from avispria.app.ui.layout import frame
 from avispria.app.ui.pages.after import RunAgain
 from avispria.app.ui.pages.analyse_hub import state_chip
 from avispria.app.ui.pages.analysis_section import analysis_tiles
 from avispria.app.ui.pages.canopy_section import canopy_tiles, crown_tiles, inventory_tiles
+from avispria.app.ui.pages.ground_editor import DRAW, GroundEditor
+from avispria.app.ui.pages.tree_editor import TreeEditor
 from avispria.app.ui.result_map import VECTORS, ResultMap
 from avispria.app.ui.state import STATE
 from avispria.app.ui.views import Tile, explain_issues
 from avispria.app.ui.widgets import issue_cards, tile_row
 from avispria.core.analysis_catalogue import BY_KEY
 
+TREE_PAGES = ("trees", "biomass")  # pages where the trees can be corrected
 TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each page shows
     "ground": ("Canopy height", "Ground seen", "Height model", "Doming", "Height correction"),
-    "trees": ("Tree tops", "Canopy cover", "Trees outlined", "Sun during the flight"),
+    "trees": ("Trees", "Canopy cover", "Trees outlined", "Sun during the flight"),
     "landcover": ("All green", "Sealed", "Tree canopy", "Confidence"),
     "buildings": ("Buildings",),
     "roads": ("Street trees",),
     "street_shade": ("Street shade",),
-    "biomass": ("Biomass above ground", "CO2 equivalent"),
+    "biomass": ("Biomass above ground", "CO2 equivalent", "Trees"),
     "symptoms": ("Visible symptoms", "Dieback candidates", "Sun during the flight"),
 }
 FILES: dict[str, tuple[str, ...]] = {
@@ -155,6 +160,24 @@ def _switch(card: Card) -> None:
     ).mark("analysis-switch")
 
 
+def _checked(card: Card, folder: Path) -> None:
+    """Mark as checked: the issues were looked at; the card no longer asks for a check."""
+    results = folder / "results"
+    done = card.analysis.key in edits.checked(results)
+    if not card.issues and not done:
+        return
+
+    def toggle(value: bool) -> None:
+        edits.mark_checked(results, card.analysis.key, value)
+        ui.navigate.reload()
+
+    ui.checkbox(
+        "I checked this (the issues above were looked at)",
+        value=done,
+        on_change=lambda e: toggle(bool(e.value)),
+    ).mark("mark-checked")
+
+
 async def analysis_page(key: str) -> None:
     analysis = BY_KEY.get(key)
     with frame("Analyse"):
@@ -171,16 +194,38 @@ async def analysis_page(key: str) -> None:
             ui.label(str(exc)).classes("av-problem-text").mark("analyse-problem")
             return
         found = await run.io_bound(overview, folder)
+
+        async def apply() -> None:
+            note = ui.notification("Applying the corrections...", spinner=True, timeout=None)
+            outcome = await run_job(apply_edits, str(folder))
+            note.dismiss()
+            if not outcome.ok:
+                ui.notify(outcome.error or "Not applied.", type="negative", multi_line=True)
+                return
+            ui.notify("The corrections are in the numbers now.", type="positive")
+            ui.navigate.reload()
+
         card = next(c for c in found.cards if c.analysis.key == key)
         with ui.row().classes("items-center gap-3").mark("analysis-head"):
             ui.label(analysis.title).classes("text-xl").mark("analysis-title")
             state_chip(card.state)
         ui.label(analysis.what).classes("text-base av-muted")
+        editing = card.state not in ("not made", "off")
+        trees, ground = editing and key in TREE_PAGES, editing and key == "ground"
         with ui.element("div").classes("w-full av-hub"):
             with ui.column().classes("av-hub-map gap-2"):
-                outlines = [v for v in analysis.vectors if v in VECTORS]
-                ResultMap(folder, offer=analysis.layers or ("orthophoto",), outlines=outlines)
+                outlines = [v for v in analysis.vectors if v in VECTORS and not trees]
+                rmap = ResultMap(
+                    folder,
+                    offer=analysis.layers or ("orthophoto",),
+                    outlines=outlines,
+                    draw=DRAW if ground else None,
+                )
             with ui.column().classes("av-hub-side gap-3"):
+                waiting = card.state == "waiting"
+                editor = TreeEditor(folder, rmap, apply, waiting) if trees else None
+                if ground:
+                    GroundEditor(folder, rmap, apply, waiting)
                 tiles = tiles_for(key, folder)
                 if tiles:
                     tile_row(tiles)
@@ -192,6 +237,9 @@ async def analysis_page(key: str) -> None:
                     ).classes("font-medium")
                 if card.issues:
                     issue_cards(explain_issues(list(card.issues)))
+                _checked(card, folder)
                 _switch(card)
                 _files(key, folder)
+        if editor is not None:
+            editor.table()
         RunAgain(lambda: str(folder), lambda: ui.navigate.reload(), found.profile, opened=False)

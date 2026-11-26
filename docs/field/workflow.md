@@ -68,6 +68,27 @@ Mac version: on a Mac use WebODM.
   state (ready, needs a check, out of date, switched off, not made) and its headline number. **Open**
   shows the analysis on its own page: map, numbers, what to check, its files, and whether it is made
   when the analyses run.
+- **Correct by hand** (on the *Trees and crowns*, *Biomass and CO2* and *Ground and canopy height*
+  pages), when the automatic result is wrong:
+  - **Trees**: *Add* a missed tree (click its top; its height and crown are read from the canopy),
+    *Remove* what is not a tree (a roof, a pole, a tree found twice), *Move* a top, or *Select* a tree
+    and enter what you measured: height, crown, stem diameter (DBH), species, notes. A table of the
+    trees sits under the map; a row click finds the tree. **Import a field table** (CSV with `lat`,
+    `lon` and any of `height_m`, `dbh_cm`, `crown_diameter_m`, `species`, `notes`) corrects the tree
+    at each row's place, or adds one where none was found.
+  - **Ground**: *Ground here* (click where the surface is the ground: a courtyard, a path) lifts or
+    lowers the ground there, fading out over 25 m; *Not ground* (draw an area with the polygon or
+    square tool) rebuilds the ground under a flat roof, a hedge or a truck from the ground around it.
+  - Each correction is saved at once (`results/edits/`) and drawn at once; **Undo**, **Redo** and
+    **Reset to automatic** work on that list, and the automatic result is always kept. The numbers
+    follow after **Apply the corrections** (the analyses run again, a few seconds; the card says
+    "Edits not applied yet" until then, "Edited by hand" after). Corrections are stored by place
+    (longitude and latitude), so they still apply when the maps are cut or made again.
+  - A measured height is used as it is (not corrected again); a measured DBH gives that tree's
+    biomass from Chave et al. 2014 with the real stem instead of one predicted from the crown.
+    `trees.csv` says for each tree how it was made (`source`) and which equation was used
+    (`agb_route`).
+  - **I checked this** (on any page with issues) records that you looked; the card stops asking.
 - **Study area** (a tool): cut the maps to your study area so every number is about that area only.
   The uncut maps are kept and the cut can be undone. The analyses are then out of date until you
   run them again.

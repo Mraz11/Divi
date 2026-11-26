@@ -35,6 +35,7 @@ from avispria.app.inventory_files import (
     write_raster,
     write_trees,
 )
+from avispria.app.tree_list import corrected, write_layer
 from avispria.core.analyses import checked, on
 from avispria.core.biomass import BiomassInputs, StandBiomass, stand_biomass
 from avispria.core.chm_quality import ChmQuality, check_chm
@@ -54,6 +55,7 @@ from avispria.core.indices import CAVEAT, INDICES, flight_summary, rank_change, 
 from avispria.core.symptoms import SymptomReport, crown_symptoms
 
 APEX_SD_M = 0.7  # crown tops smoothed away: -0.5 to -0.8 m (Young et al. 2021), as uncertainty
+MEASURED_SD_M = 0.5  # a height measured in the field (clinometer or laser): its own error
 
 
 @dataclass(frozen=True)
@@ -143,11 +145,19 @@ def run_inventory(
     dsm, ground, seen = grids["dsm"], grids["ground"], grids["seen"]
     sigma = ground_sigma(choice.kind, distance_to_seen(seen, cell))
     write_raster(out / "ground_sigma.tif", np.where(np.isfinite(dsm), sigma, np.nan), grid, crs)
-    trees = [c for c in crowns.crowns if not c.structure]
-    rows = np.array([int(c.row) for c in trees], dtype=int)
-    cols = np.array([int(c.col) for c in trees], dtype=int)
-    xs, ys = grid * (cols + 0.5, rows + 0.5) if trees else (np.array([]), np.array([]))
-    heights = np.array([c.height_m for c in trees], dtype=float)
+    canopy = np.where(np.isfinite(dsm) & np.isfinite(ground), np.maximum(dsm - ground, 0), np.nan)
+    try:
+        applied = corrected(results_dir, crowns, canopy, grid, crs)
+    except ValueError as exc:
+        raise InventoryError(str(exc)) from exc
+    trees = applied.trees
+    xs = np.array([t.x for t in trees], dtype=float)
+    ys = np.array([t.y for t in trees], dtype=float)
+    cols_f, rows_f = ~grid * (xs, ys) if trees else (np.array([]), np.array([]))
+    rows = np.clip(np.floor(rows_f).astype(int), 0, dsm.shape[0] - 1)
+    cols = np.clip(np.floor(cols_f).astype(int), 0, dsm.shape[1] - 1)
+    heights = np.array([t.height_m for t in trees], dtype=float)
+    measured = np.array([t.height_measured for t in trees], dtype=bool)
     field_trees = (
         read_field_heights(inputs.field_heights, crs) if inputs.field_heights is not None else []
     )
@@ -156,7 +166,7 @@ def run_inventory(
         if field_trees
         else NONE
     )
-    corrected = calibration.apply(heights)
+    final = np.where(measured, heights, calibration.apply(heights))
     at_tops = sigma[rows, cols] if trees else np.array([])
     doming = _doming(inputs, dsm, seen, grid, crs)
     quality = check_chm(
@@ -173,23 +183,33 @@ def run_inventory(
         shared = calibration.residual_sd_m / np.sqrt(max(1, calibration.matched))
     else:
         own, shared = at_tops, APEX_SD_M
-    diameters = np.array([c.diameter_m for c in trees], dtype=float)
+    own = np.where(measured, MEASURED_SD_M, own)
+    diameters = np.array([t.diameter_m for t in trees], dtype=float)
+    dbh = np.array([np.nan if t.dbh_cm is None else t.dbh_cm for t in trees], dtype=float)
     stand = (
         stand_biomass(
-            corrected, diameters, own, replace(inputs.biomass, shared_height_sd_m=float(shared))
+            final,
+            diameters,
+            own,
+            replace(inputs.biomass, shared_height_sd_m=float(shared)),
+            dbh,
+            measured,
         )
         if on("biomass", inputs.off)
         else None
     )
     symptoms = None
-    if rgb is not None and trees and on("symptoms", inputs.off):
+    outlined = [t.crown_id for t in trees if t.crown_id]
+    if rgb is not None and outlined and on("symptoms", inputs.off):
         low = sun_deg is not None and sun_deg < LOW_SUN_DEG
-        symptoms = crown_symptoms(
-            crowns.labels, rgb, [c.id for c in trees], {c.id for c in trees if c.dieback}, cell, low
-        )
+        dieback = {c.id for c in crowns.crowns if c.dieback}
+        symptoms = crown_symptoms(crowns.labels, rgb, outlined, dieback, cell, low)
     area_ha = float(np.isfinite(dsm).sum()) * cell * cell / 10_000
-    trees_path = write_trees(out, trees, xs, ys, crs, heights, corrected, stand, symptoms)
+    trees_path = write_trees(out, trees, xs, ys, crs, heights, final, stand, symptoms)
+    agb = [None] * len(trees) if stand is None else [b.jucker_kg for b in stand.trees]
+    write_layer(results_dir, trees, crs, agb)
     record = {
+        "trees": {"count": len(trees), "edits": applied.record()},
         "quality": asdict(quality),
         "ground_choice": asdict(choice),
         "height_calibration": asdict(calibration),

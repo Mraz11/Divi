@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +28,7 @@ from avispria.app.paths import provenance_file
 from avispria.app.report_workflow import ReportError
 from avispria.app.ui import projects
 from avispria.app.ui.process_job import ProcessFormError, _check_trees, _clip_file
+from avispria.core.analyses import checked as checked_off
 from avispria.core.profiles import PROFILES
 
 DSM = "odm_dem/dsm.tif"
@@ -104,6 +105,31 @@ def run_measure(folder_text: str, profile: str, trees: TreeInputs) -> dict[str, 
         raise AfterError(f"The maps could not be measured: {exc}") from None
     projects.stamp("analyse", profile)
     return {"canopy": asdict(outcome.canopy.stats)}
+
+
+def apply_edits(folder_text: str) -> dict[str, Any]:
+    """Run the analyses again with the corrections, keeping every setting of the last run."""
+    folder = maps_folder(folder_text)
+    results = folder / "results"
+    surface = _read_json(results / "analysis" / "surface_summary.json")
+    inventory = _read_json(results / "analysis" / "inventory_summary.json")
+    used = ((inventory.get("assumptions") or {}).get("inputs")) or {}
+    inputs = TreeInputs.from_record(used)
+    off = tuple(str(k) for k in surface.get("switched_off") or inputs.off)
+    profile = str(surface.get("profile") or "forest")
+    return run_measure(
+        folder_text,
+        profile if profile in PROFILES else "forest",
+        replace(inputs, off=checked_off(off)),
+    )
+
+
+def _read_json(path: Path) -> Mapping[str, Any]:
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, Mapping) else {}
 
 
 def save_record() -> Path:

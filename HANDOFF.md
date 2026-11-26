@@ -811,3 +811,30 @@ has a signed Windows setup that installs per user, so Dīvi installs and runs it
   fixture hides any real ODM on the test computer.
 Not tested here: the real Windows setup (needs Windows); ODM's own run on real photos.
 Next: 0078, editing Trees and Ground; then land cover.
+
+## Patch 0078: trees and ground corrected by hand (2026-11-26)
+
+Plan step 4 (post-processing plan, 2026-11-20). The automatic results stay as they are; hand
+corrections are a list of steps in `results/edits/` replayed each time the analysis runs.
+- `core/tree_edits`: `Step` (add, remove, move, set, field) found by place (nearest top within
+  2 m or its crown), never by id; `apply_steps` counts what it did and the steps that found no
+  tree; `measure_at` reads height and crown (8 rays to half height) for added or moved trees.
+- `core/ground_edits.apply_marks`: "ground here" points (the ground meets the surface, fading over
+  25 m), "not ground" areas (rebuilt from the ground around, smoothed); never above the surface.
+- `core/biomass.stand_biomass`: a measured DBH makes that tree's main value Chave 2014 with the
+  real stem (`route` = chave-dbh); a measured height carries no shared bias.
+- `app/edits`: `EditFile` (steps, history, future: undo, redo, reset as a change), lon/lat
+  storage, field tables (CSV) as `field` steps, ground marks onto the grid, `checked.json`.
+- `canopy_workflow` applies the ground marks after the ground is chosen (summary
+  `ground_edits`); `inventory_workflow` takes its trees from `app/tree_list.corrected` (summary
+  `trees.count/edits`; `trees.csv` gains source, dbh_cm, species, notes, agb_route) and writes
+  `analysis/trees.geojson`. `tree_list.preview` replays the edits on `canopy/crowns.csv` +
+  `chm.tif` for the editor, without running the analysis.
+- Card states `waiting` (edits saved after the analysis) and `edited`; **I checked this** turns a
+  "needs a check" card ready. `after_job.apply_edits` reruns with the last run's settings.
+- UI: `pages/tree_editor` (Select, Add, Move, Remove, values form, field table, tree table) and
+  `pages/ground_editor` (Ground here, Not ground via Leaflet.draw, Remove a mark) beside the map
+  on the analysis pages; `ResultMap.shapes` draws editor layers.
+Measured on the 4 ha test map: an edit draws at once; Apply (the analysis again) 1.6 s.
+Not done yet: drawing, splitting or merging crown outlines; copying edits to a new flight's maps.
+Next: 0079, land cover editing (painting classes, thresholds with a preview).

@@ -16,6 +16,10 @@ Two routes from what a drone sees (tree height H in m, crown diameter CD in m):
   Jucker et al. found this route about 30 % biased against field biomass, so it is a second
   opinion, not the main number.
 
+A tree whose stem diameter was measured (DBH, entered by hand or from a field table) uses it:
+its main value is Chave et al. 2014 with the measured D (no prediction from the crown), since a
+measured stem is the field standard. A height measured in the field carries no shared bias.
+
 Carbon = carbon fraction x AGB (IPCC 2006 default 0.47); CO2 equivalent = carbon x 44/12.
 
 The uncertainty is a Monte Carlo of ``draws`` runs. In each run:
@@ -67,11 +71,12 @@ class Spread:
 
 @dataclass(frozen=True)
 class TreeBiomass:
-    jucker_kg: float  # the published equation's value (point estimate)
-    jucker: Spread
+    jucker_kg: float  # the main value (point estimate): Jucker, or Chave with a measured stem
+    jucker: Spread  # the main value's spread
     chave_kg: float
     chave: Spread
-    co2e: Spread  # kg CO2 equivalent, by the Jucker route
+    co2e: Spread  # kg CO2 equivalent, by the main route
+    route: str = "jucker"  # jucker (from the crown) or chave-dbh (a measured stem)
 
 
 @dataclass(frozen=True)
@@ -115,7 +120,12 @@ def _column_spreads(values: FloatArray) -> list[Spread]:
 
 
 def stand_biomass(
-    height_m: FloatArray, crown_m: FloatArray, height_sd_m: FloatArray, inputs: BiomassInputs
+    height_m: FloatArray,
+    crown_m: FloatArray,
+    height_sd_m: FloatArray,
+    inputs: BiomassInputs,
+    dbh_cm: FloatArray | None = None,  # measured stem diameters (NaN: not measured)
+    measured_height: NDArray[np.bool_] | None = None,  # heights measured in the field
 ) -> StandBiomass:
     """Every tree's biomass with its spread, and the stand's totals.
 
@@ -126,6 +136,8 @@ def stand_biomass(
     cd0 = np.asarray(crown_m, dtype=float)
     sd0 = np.broadcast_to(np.asarray(height_sd_m, dtype=float), h0.shape)
     n, k = len(h0), inputs.draws
+    dbh0 = np.full(n, np.nan) if dbh_cm is None else np.asarray(dbh_cm, dtype=float)
+    own_h = np.zeros(n, bool) if measured_height is None else np.asarray(measured_height, bool)
     rng = np.random.default_rng(inputs.seed)
     shared_h = rng.normal(0.0, inputs.shared_height_sd_m, (k, 1))
     rho = np.clip(rng.normal(inputs.wood_density, inputs.wood_density_sd, (k, 1)), 0.1, 1.5)
@@ -135,21 +147,30 @@ def stand_biomass(
     for start in range(0, n, CHUNK):
         part = slice(start, min(n, start + CHUNK))
         m = part.stop - part.start
-        h = np.maximum(h0[part] + shared_h + rng.normal(0.0, 1.0, (k, m)) * sd0[part], 0.5)
+        bias = np.where(own_h[part], 0.0, shared_h)
+        h = np.maximum(h0[part] + bias + rng.normal(0.0, 1.0, (k, m)) * sd0[part], 0.5)
         cd = cd0[part] * _scatter(rng, inputs.crown_rel_sd, (k, m))
         jucker = jucker_agb(h, cd, inputs.conifer) * _scatter(rng, JUCKER_SIGMA, (k, m))
+        stem = dbh0[part]
+        has = np.isfinite(stem)
         d = jucker_diameter(h, cd) * _scatter(rng, JUCKER_D_SIGMA, (k, m))
+        d = np.where(has, np.nan_to_num(stem), d)
         chave = chave_agb(rho, d, h) * _scatter(rng, CHAVE_SIGMA, (k, m))
-        co2 = jucker * cf * CO2_PER_C
-        sums += np.stack([jucker.sum(axis=1), chave.sum(axis=1), co2.sum(axis=1)])
-        j_point = jucker_agb(h0[part], cd0[part], inputs.conifer)
-        c_point = chave_agb(
-            np.full(m, inputs.wood_density), jucker_diameter(h0[part], cd0[part]), h0[part]
-        )
-        js, cs, co = (_column_spreads(x) for x in (jucker, chave, co2))
+        main = np.where(has, chave, jucker)
+        co2 = main * cf * CO2_PER_C
+        sums += np.stack([main.sum(axis=1), chave.sum(axis=1), co2.sum(axis=1)])
+        d_point = np.where(has, np.nan_to_num(stem), jucker_diameter(h0[part], cd0[part]))
+        c_point = chave_agb(np.full(m, inputs.wood_density), d_point, h0[part])
+        j_point = np.where(has, c_point, jucker_agb(h0[part], cd0[part], inputs.conifer))
+        js, cs, co = (_column_spreads(x) for x in (main, chave, co2))
         trees += [
             TreeBiomass(
-                round(float(j_point[i]), 2), js[i], round(float(c_point[i]), 2), cs[i], co[i]
+                round(float(j_point[i]), 2),
+                js[i],
+                round(float(c_point[i]), 2),
+                cs[i],
+                co[i],
+                "chave-dbh" if has[i] else "jucker",
             )
             for i in range(m)
         ]

@@ -30,6 +30,8 @@ CHIP = {  # state -> (icon, colour)
     "ready": ("check_circle", "positive"),
     "check": ("error_outline", "warning"),
     "out of date": ("update", "warning"),
+    "waiting": ("update", "warning"),
+    "edited": ("edit", "positive"),
     "not made": ("radio_button_unchecked", "grey-5"),
     "off": ("block", "grey-5"),
 }

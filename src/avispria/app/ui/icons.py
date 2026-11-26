@@ -17,6 +17,15 @@ import json
 ICONS: dict[str, str] = {
     # used by the screens
     "add": "plus",
+    "add_location": "map-pin-plus",
+    "hide_source": "square-dashed-x",
+    "near_me": "mouse-pointer-2",
+    "open_with": "move",
+    "pin_drop": "map-pin-check",
+    "redo": "redo-2",
+    "task_alt": "circle-check-big",
+    "upload_file": "file-up",
+    "wrong_location": "map-pin-x",
     "block": "ban",
     "crop": "crop",
     "error_outline": "circle-alert",

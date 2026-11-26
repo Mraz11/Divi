@@ -10,7 +10,7 @@ internet map background, so nothing leaves the computer.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -69,6 +69,7 @@ class ResultMap:
         offer: Sequence[str] = (),  # layers to offer first (the rest follow)
         outlines: Sequence[str] = (),  # outlines shown at the start
         height_px: int = 520,
+        draw: Mapping[str, Any] | None = None,  # Leaflet.draw tools (editing areas)
     ) -> None:
         self.folder = folder
         self.results = folder / "results"
@@ -79,6 +80,7 @@ class ResultMap:
         self.layer = layer if layer in self.available else (order[0] if order else "")
         self.overlay: Any = None
         self.outlines: dict[str, Any] = {}
+        self.drawn: dict[str, Any] = {}  # layers drawn by an editor, by name
         with ui.column().classes("w-full gap-2").mark("result-map"):
             with ui.row().classes("w-full items-end gap-3 av-map-tools"):
                 self.select = (
@@ -107,7 +109,13 @@ class ResultMap:
                             on_change=lambda e, k=key: self.outline(k, bool(e.value)),
                         ).mark(f"outline-{key}")
             self.map = (
-                ui.leaflet(center=(0.0, 0.0), zoom=2, options={"maxZoom": MAX_ZOOM})
+                ui.leaflet(
+                    center=(0.0, 0.0),
+                    zoom=2,
+                    options={"maxZoom": MAX_ZOOM},
+                    draw_control=dict(draw) if draw else False,
+                    hide_drawn_items=True,
+                )
                 .classes("w-full av-result-map")
                 .style(f"height:{height_px}px")
             )
@@ -174,6 +182,18 @@ class ResultMap:
         except (OSError, ValueError):
             return
         self.outlines[key] = self.map.generic_layer(name="geoJSON", args=[data, {"style": style}])
+
+    def shapes(self, name: str, data: Mapping[str, Any] | None, style: Mapping[str, Any]) -> None:
+        """Draw (or replace, or with None remove) a GeoJSON layer of an editor's shapes."""
+        old = self.drawn.pop(name, None)
+        if old is not None:
+            self.map.remove_layer(old)
+        if data is not None and data.get("features"):
+            options = {"style": dict(style), "interactive": False}
+            self.drawn[name] = self.map.generic_layer(name="geoJSON", args=[dict(data), options])
+
+    def fly_to(self, lat: float, lon: float, zoom: int = 21) -> None:
+        self.map.run_map_method("setView", [lat, lon], zoom)
 
     async def _draw_legend(self) -> None:
         self.legend.clear()

@@ -107,6 +107,16 @@ def inventory_tiles(inv: Mapping[str, Any]) -> list[Tile]:
             str((inv.get("height_calibration") or {}).get("note", "")),
         ),
     ]
+    counted = inv.get("trees") or {}
+    if "count" in counted:
+        fixes = sum(v for k, v in (counted.get("edits") or {}).items() if k != "not_found")
+        tiles.append(
+            Tile(
+                "Trees",
+                str(counted["count"]),
+                f"after {fixes} correction(s) by hand" if fixes else "as found automatically",
+            )
+        )
     b = inv.get("biomass") or {}
     if b.get("trees"):
         agb, co2 = b.get("agb_kg_jucker") or {}, b.get("co2e_kg") or {}

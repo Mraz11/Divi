@@ -5,8 +5,8 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import rasterio
@@ -16,6 +16,7 @@ from rasterio.transform import Affine
 from avispria.adapters.safe_write import saving
 from avispria.core.biomass import StandBiomass
 from avispria.core.symptoms import SymptomReport
+from avispria.core.tree_edits import Tree
 
 HEIGHT_NAMES = ("height_m", "height", "h", "tree_height_m")
 
@@ -81,6 +82,11 @@ TREE_FIELDS = (
     "height_model_m",
     "height_corrected_m",
     "crown_diameter_m",
+    "source",
+    "dbh_cm",
+    "species",
+    "notes",
+    "agb_route",
     "agb_kg",
     "agb_low_kg",
     "agb_high_kg",
@@ -97,7 +103,7 @@ TREE_FIELDS = (
 
 def write_trees(
     out: Path,
-    trees: list[Any],
+    trees: Sequence[Tree],
     xs: np.ndarray,
     ys: np.ndarray,
     crs: object,
@@ -114,7 +120,7 @@ def write_trees(
         writer = csv.DictWriter(f, fieldnames=TREE_FIELDS)
         writer.writeheader()
         for k, c in enumerate(trees):
-            b, s = (None if stand is None else stand.trees[k]), by_id.get(c.id)
+            b, s = (None if stand is None else stand.trees[k]), by_id.get(c.crown_id)
             writer.writerow(
                 {
                     "id": c.id,
@@ -123,6 +129,11 @@ def write_trees(
                     "height_model_m": round(float(heights[k]), 2),
                     "height_corrected_m": round(float(corrected[k]), 2),
                     "crown_diameter_m": c.diameter_m,
+                    "source": c.source,
+                    "dbh_cm": c.dbh_cm,
+                    "species": c.species,
+                    "notes": c.notes,
+                    "agb_route": None if b is None else b.route,
                     "agb_kg": None if b is None else b.jucker.median,
                     "agb_low_kg": None if b is None else b.jucker.low,
                     "agb_high_kg": None if b is None else b.jucker.high,
