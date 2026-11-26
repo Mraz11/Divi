@@ -35,7 +35,7 @@ from avispria.app.inventory_files import (
     write_raster,
     write_trees,
 )
-from avispria.app.tree_list import corrected, write_layer
+from avispria.app.tree_list import corrected, verdicts, write_layer
 from avispria.core.analyses import checked, on
 from avispria.core.biomass import BiomassInputs, StandBiomass, stand_biomass
 from avispria.core.chm_quality import ChmQuality, check_chm
@@ -52,7 +52,8 @@ from avispria.core.ground_sources import (
 )
 from avispria.core.height_calibration import NONE, HeightCalibration, calibrate
 from avispria.core.indices import CAVEAT, INDICES, flight_summary, rank_change, vegetation_mask
-from avispria.core.symptoms import SymptomReport, crown_symptoms
+from avispria.core.symptoms import SymptomReport, agreement, crown_symptoms
+from avispria.core.tree_edits import Tree
 
 APEX_SD_M = 0.7  # crown tops smoothed away: -0.5 to -0.8 m (Young et al. 2021), as uncertainty
 MEASURED_SD_M = 0.5  # a height measured in the field (clinometer or laser): its own error
@@ -205,7 +206,11 @@ def run_inventory(
         dieback = {c.id for c in crowns.crowns if c.dieback}
         symptoms = crown_symptoms(crowns.labels, rgb, outlined, dieback, cell, low)
     area_ha = float(np.isfinite(dsm).sum()) * cell * cell / 10_000
-    trees_path = write_trees(out, trees, xs, ys, crs, heights, final, stand, symptoms)
+    try:
+        checks = verdicts(results_dir, trees, crs)
+    except ValueError as exc:
+        raise InventoryError(str(exc)) from exc
+    trees_path = write_trees(out, trees, xs, ys, crs, heights, final, stand, symptoms, checks)
     agb = [None] * len(trees) if stand is None else [b.jucker_kg for b in stand.trees]
     write_layer(results_dir, trees, crs, agb)
     record = {
@@ -220,6 +225,7 @@ def run_inventory(
             "candidates": symptoms.candidates,
             "candidate_crown_area_pct": symptoms.candidate_area_pct,
             "notes": symptoms.notes,
+            "checked_by_hand": _agreement(trees, symptoms, checks),
         },
         "indices": None
         if rgb is None or not on("indices", inputs.off)
@@ -296,6 +302,16 @@ def _plain(value: object) -> object:
     if isinstance(value, Path):
         return str(value)
     raise TypeError(f"not JSON: {type(value).__name__}")
+
+
+def _agreement(
+    trees: list[Tree], symptoms: SymptomReport, checks: dict[int, str]
+) -> dict[str, Any] | None:
+    if not checks:
+        return None
+    flagged_crowns = {c.crown_id: c.candidate for c in symptoms.crowns}
+    flagged = {t.id: flagged_crowns[t.crown_id] for t in trees if t.crown_id in flagged_crowns}
+    return agreement(flagged, checks)
 
 
 def _biomass_record(stand: StandBiomass, area_ha: float, inputs: TreeInputs) -> dict[str, Any]:

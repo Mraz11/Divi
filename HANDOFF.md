@@ -857,3 +857,25 @@ Plan step 5. Same pattern as 0078: steps in `results/edits/landcover.json`, undo
   with throttled preview and a table of changed shares, Find what to check). Tiles: "no data" is
   now see-through (was black around the map).
 Next: 0080, buildings, roads, 3-30-300 and symptoms editing.
+
+## Patch 0080: buildings, roads, 3-30-300 and symptom checks corrected by hand (2026-11-27)
+
+Plan step 6. Same pattern: steps in `results/edits/{buildings,roads,rule,symptoms}.json`.
+- `core/surface_edits`: `BuildingStep` (draw, remove -> "tall, not a tree", height, green,
+  not-green; by place, renumbered), `RoadStep` (draw = its own piece, always a road, width as
+  drawn; remove = a yard), `RuleInputs` (reach, smallest green space, canopy target, not-homes,
+  added homes, drawn green spaces any size, not-green areas). `analyse_surface(edits=...)`;
+  `describe_buildings(heights=...)` (`height_set`); `find_roads(steps=...)`; `_near_green` now
+  counts homes. Metrics gain `building_edits`, `canopy_target_pct`, `green_space_reach_m`,
+  `green_space_min_m2`; the summary `hand_edits` (step counts).
+- `core/symptoms.agreement`: checked crowns vs the rules (agreement, confirmed, missed);
+  `tree_list.verdicts` matches checks to trees by place; `trees.csv` gains `symptom_check`;
+  inventory summary `symptoms.checked_by_hand`.
+- `app/map_edits`: the step builders with ranges, `Grid` (points, rings, roads as a line widened by
+  distance), `load` -> `SurfaceEdits`. Card states for each file (`AFFECTS`).
+- UI: `pages/map_editor.MapEditor` (shared frame: tools, hint, undo/redo/reset, status + Apply,
+  clicks and Leaflet.draw shapes), `surface_editors` (Buildings, Roads), `rule_editors`
+  (3-30-300 with Settings, Symptoms with Next candidate); tiles show the rule's settings and the
+  agreement.
+Next: 0081, export, map images and the report use and name the corrections; provenance records
+them; edits carried over to a new flight of the same site.

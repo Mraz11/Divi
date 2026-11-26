@@ -42,11 +42,15 @@ from avispria.core.profiles import Profile
 from avispria.core.roads import RoadReport, find_roads
 from avispria.core.safety import Issue
 from avispria.core.shade import shaded_share, shadow_mask
+from avispria.core.surface_edits import (
+    RuleInputs,
+    SurfaceEdits,
+    apply_buildings,
+    green_spaces,
+    homes,
+)
 
 FloatArray = NDArray[np.float64]
-GREEN_SPACE_M2 = 5000.0  # 0.5 ha: the smallest green space counted for the 300 m rule
-GREEN_SPACE_REACH_M = 300.0
-CANOPY_TARGET_PCT = 30.0
 LOW_CONFIDENCE = 60
 LOW_SUN_DEG = 25.0  # as in sun.py: below this colours and shadows mislead
 
@@ -74,6 +78,7 @@ def analyse_surface(
     ground_estimated: bool = False,
     tree_boxes: list[tuple[int, int, int, int]] | None = None,
     painted: Sequence[tuple[NDArray[np.bool_], int]] = (),  # areas painted by hand: mask, class
+    edits: SurfaceEdits | None = None,  # buildings, roads and 3-30-300 corrected by hand
 ) -> SurfaceResult:
     """``height`` above ground and optional ``dsm``/``rgb`` on one north-up grid of ``cell_m``.
     ``sun`` is (elevation, azimuth) at photo time; ``shade_at`` the sun to compute street shade
@@ -85,18 +90,25 @@ def analyse_surface(
     cover = classify(height, cell_m, prof, rgb, shadow, ground_estimated, 0.7 if low_sun else 1.0)
     if painted:
         cover = paint(cover, painted)
+    edits = edits or SurfaceEdits()
+    by_hand = apply_buildings(cover, edits.buildings) if edits.buildings else None
+    if by_hand is not None:
+        cover = by_hand.cover
     h = np.nan_to_num(height)
     trees_only = np.where(cover.buildings > 0, 0.0, np.where(np.isnan(height), np.nan, h))
     crowns = analyse_crowns(trees_only, cell_m, rgb, None if sun is None else sun[0], tree_boxes)
     smooth = local_spread(h, cell_m) < prof.flat_spread_m
-    buildings = describe_buildings(cover, height, cell_m, smooth) if prof.buildings else []
-    roads = find_roads(cover, cell_m, crowns.crowns) if prof.roads else None
+    heights = None if by_hand is None else by_hand.heights
+    buildings = describe_buildings(cover, height, cell_m, smooth, heights) if prof.buildings else []
+    roads = find_roads(cover, cell_m, crowns.crowns, edits.roads) if prof.roads else None
     street_shade = None
     if shade_at is not None and roads is not None and roads.roads:
         tree_surface = np.where(cover.classes == TREE, h, 0.0)
         mask = shadow_mask(tree_surface, cell_m, *shade_at)
         street_shade = round(shaded_share(mask, roads.labels > 0) * 100, 1)
-    metrics = _metrics(cover, crowns, buildings, roads, cell_m, street_shade)
+    metrics = _metrics(cover, crowns, buildings, roads, cell_m, street_shade, edits.rule)
+    if by_hand is not None:
+        metrics["building_edits"] = by_hand.counts
     issues: list[Issue] = []
     if metrics["confidence_mean"] < LOW_CONFIDENCE:
         issues.append(
@@ -119,6 +131,7 @@ def _metrics(
     roads: RoadReport | None,
     cell_m: float,
     street_shade: float | None,
+    rule: RuleInputs,
 ) -> dict[str, Any]:
     cls = cover.classes
     valid = cls != 0
@@ -145,8 +158,11 @@ def _metrics(
         ),
         "rooftop_green_m2": round(roof_green, 1),
         "rooftop_green_pct_of_roofs": round(roof_green / roof_area * 100, 1) if roof_area else 0.0,
-        "canopy_30_rule_met": canopy >= CANOPY_TARGET_PCT,
-        "buildings_near_green_space_pct": _near_green(cover, buildings, cell_m),
+        "canopy_30_rule_met": canopy >= rule.canopy_target_pct,
+        "canopy_target_pct": rule.canopy_target_pct,
+        "green_space_reach_m": rule.reach_m,
+        "green_space_min_m2": rule.min_green_m2,
+        "buildings_near_green_space_pct": _near_green(cover, buildings, cell_m, rule),
         "street_shade_pct": street_shade,
         "confidence_mean": round(float(cover.confidence[valid].mean()), 1) if valid.any() else 0.0,
     }
@@ -164,20 +180,21 @@ def _metrics(
     return out
 
 
-def _near_green(cover: LandCover, buildings: list[Building], cell_m: float) -> float | None:
-    """Share of buildings within 300 m of a green space of at least 0.5 ha (the '300' of the
-    3-30-300 rule), or None when the map holds no such green space or no building. A map smaller
-    than 300 m can only show what lies inside it."""
-    if not buildings:
+def _near_green(
+    cover: LandCover, buildings: list[Building], cell_m: float, rule: RuleInputs
+) -> float | None:
+    """Share of homes within ``rule.reach_m`` (300 m) of a green space (the '300' of the
+    3-30-300 rule): every building is a home unless marked otherwise, homes can be added; green
+    spaces are those of at least ``rule.min_green_m2`` (0.5 ha) plus those drawn by hand. None
+    when there is no home or no green space. A map smaller than 300 m can only show what lies
+    inside it."""
+    centres = {b.id: (round(b.row), round(b.col)) for b in buildings}
+    places = homes(cover.buildings, centres, rule)
+    if not places:
         return None
-    green = np.isin(cover.classes, (GRASS, SHRUB, TREE))
-    labels, n = ndi.label(green)
-    if n == 0:
-        return None
-    sizes = ndi.sum(np.ones_like(labels), labels, np.arange(1, n + 1)) * cell_m * cell_m
-    big = np.isin(labels, np.flatnonzero(sizes >= GREEN_SPACE_M2) + 1)
+    big = green_spaces(np.isin(cover.classes, (GRASS, SHRUB, TREE)), cell_m, rule)
     if not big.any():
         return None
     reach = ndi.distance_transform_edt(~big) * cell_m
-    near = [reach[round(b.row), round(b.col)] <= GREEN_SPACE_REACH_M for b in buildings]
+    near = [reach[r, c] <= rule.reach_m for r, c in places]
     return round(float(sum(near)) / len(near) * 100, 1)

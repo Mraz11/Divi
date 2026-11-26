@@ -146,6 +146,19 @@ def inventory_tiles(inv: Mapping[str, Any]) -> list[Tile]:
                 "ground (not latent infection)",
             )
         )
+        hand = s.get("checked_by_hand")
+        if isinstance(hand, Mapping) and hand.get("checked"):
+            agree = hand.get("agreement_pct")
+            tiles.append(
+                Tile(
+                    "Checked by hand",
+                    f"{hand['checked']} crowns",
+                    ("rules and checks agree on " + f"{agree:.0f}%" if agree is not None else "")
+                    + f"; {hand.get('candidates_confirmed', 0)} of "
+                    f"{hand.get('candidates_checked', 0)} candidates confirmed, "
+                    f"{hand.get('missed', 0)} missed by the rules",
+                )
+            )
     return tiles
 
 

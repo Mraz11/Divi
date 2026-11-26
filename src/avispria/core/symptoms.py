@@ -112,3 +112,22 @@ def crown_symptoms(
     flagged = np.array([c.candidate for c in crowns])
     area = float(sizes[flagged].sum() / sizes.sum() * 100) if sizes.sum() else 0.0
     return SymptomReport(crowns, int(flagged.sum()), round(area, 1), notes)
+
+
+def agreement(flagged: dict[int, bool], said: dict[int, str]) -> dict[str, float | int | None]:
+    """How the colour rules compare with crowns checked by a person (``said``: crown id ->
+    symptoms, healthy or unsure; ``flagged``: crown id -> candidate). Agreement is the share of
+    the checked crowns (unsure left out) where rule and person say the same."""
+    checked = {k: v for k, v in said.items() if k in flagged}
+    sure = {k: v for k, v in checked.items() if v != "unsure"}
+    agree = sum((v == "symptoms") == flagged[k] for k, v in sure.items())
+    return {
+        "checked": len(checked),
+        "symptoms": sum(v == "symptoms" for v in checked.values()),
+        "healthy": sum(v == "healthy" for v in checked.values()),
+        "unsure": sum(v == "unsure" for v in checked.values()),
+        "candidates_checked": sum(flagged[k] for k in sure),
+        "candidates_confirmed": sum(flagged[k] and v == "symptoms" for k, v in sure.items()),
+        "missed": sum(not flagged[k] and v == "symptoms" for k, v in sure.items()),
+        "agreement_pct": round(agree / len(sure) * 100, 1) if sure else None,
+    }

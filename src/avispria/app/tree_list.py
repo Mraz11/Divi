@@ -20,7 +20,7 @@ from avispria.adapters import safe_write
 from avispria.app.canopy_workflow import CANOPY_DIR
 from avispria.app.edits import TREES, EditError, EditFile, lonlat_of, tree_steps
 from avispria.core.crowns import CrownReport
-from avispria.core.tree_edits import Applied, Tree, apply_steps, measure_at
+from avispria.core.tree_edits import Applied, Tree, apply_steps, measure_at, nearest
 
 LAYER = "analysis/trees.geojson"
 
@@ -150,3 +150,22 @@ def preview(results_dir: Path) -> Preview:
             }
         )
     return Preview(shown, applied, len(raw))
+
+
+def verdicts(results_dir: Path, trees: Sequence[Tree], crs: object) -> dict[int, str]:
+    """The symptom checks entered by hand (``results/edits/symptoms.json``), by tree id: each
+    goes to the tree at its place (the last check of a tree counts)."""
+    try:
+        raw = EditFile(results_dir, "symptoms").steps
+    except EditError as exc:
+        raise ValueError(str(exc)) from exc
+    to_map = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+    found: dict[int, str] = {}
+    for step in raw:
+        if step.get("kind") != "verdict":
+            continue
+        x, y = to_map.transform(float(step["lon"]), float(step["lat"]))
+        k = nearest(trees, x, y)
+        if k is not None:
+            found[trees[k].id] = str(step["verdict"])
+    return found

@@ -99,6 +99,19 @@ Mac version: on a Mac use WebODM.
     where the rules were unsure (shade, heights near a limit, flat green roofs). Painted areas and
     limits change the land cover and everything built on it (buildings, roads, street shade, heat,
     3-30-300, trees on what were roofs).
+  - **Buildings**: *Draw* a missed building (polygon or square), *Remove* what is not one (a tank,
+    a wall), *Height* (click, then enter the measured height: floors follow), *Green roof* /
+    *Not green* (a roof garden the colours missed, or green paint).
+  - **Roads**: *Draw* a road with the line tool and a width (it always counts as a road, and its
+    street trees are found along it), *Remove* a road that is a yard or a car park.
+  - **3-30-300**: every building is a home unless marked *Not a home*; *Add a home* where there is
+    no roof on the map; *Green space* (drawn) counts whatever its size, *Not green space* takes out
+    a private lawn; **Settings** change the distance (300 m), the smallest green space (0.5 ha) and
+    the canopy target (30 %).
+  - **Visible symptoms**: **Next candidate** goes to the next flagged crown not checked yet; click a
+    crown with *Symptoms*, *Healthy* or *Unsure* as found on the ground. After applying, the page
+    says how often the colour rules and your checks agree, how many candidates were confirmed and
+    how many crowns with symptoms the rules missed (`trees.csv`: `symptom_check`).
   - **I checked this** (on any page with issues) records that you looked; the card stops asking.
 - **Study area** (a tool): cut the maps to your study area so every number is about that area only.
   The uncut maps are kept and the cut can be undone. The analyses are then out of date until you

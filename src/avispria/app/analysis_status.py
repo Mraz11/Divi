@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 from avispria.app import edits
 from avispria.app.landcover_edits import LANDCOVER
+from avispria.app.map_edits import BUILDINGS, ROADS, RULE, SYMPTOMS
 from avispria.app.paths import provenance_file
 from avispria.core.analysis_catalogue import (
     CATALOGUE,
@@ -151,6 +152,14 @@ def overview(folder: Path) -> Overview:
     )
 
 
+AFFECTS: dict[str, frozenset[str] | None] = {  # corrections -> analyses (None: all after cover)
+    BUILDINGS: None,
+    ROADS: frozenset({"roads", "street_shade"}),
+    RULE: frozenset({"rule_3_30_300"}),
+    SYMPTOMS: frozenset({"symptoms"}),
+}
+
+
 def _edits(
     results: Path,
     made_at: float | None,
@@ -172,11 +181,20 @@ def _edits(
     after_cover = every - {"ground", "indices"}  # the cover feeds everything after it
     if cover_at is not None and cover_at > made_at:
         waiting |= after_cover
+    for name, keys in AFFECTS.items():
+        at = edits.mtime(results, name)
+        if at is not None and at > made_at:
+            waiting |= after_cover if keys is None else keys
     edited: set[str] = set()
     if canopy.get("ground_edits"):
         edited |= every - {"indices"}
     if surface.get("landcover_edits"):
         edited |= after_cover
+    for name, count in (surface.get("hand_edits") or {}).items():
+        if count and name in AFFECTS:
+            edited |= AFFECTS[name] or after_cover
+    if ((inventory.get("symptoms") or {}).get("checked_by_hand") or {}).get("checked"):
+        edited |= {"symptoms"}
     counts = (inventory.get("trees") or {}).get("edits") or {}
     if any(v for k, v in counts.items() if k != "not_found"):
         edited |= TREE_EDITS

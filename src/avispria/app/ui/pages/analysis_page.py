@@ -28,6 +28,14 @@ from avispria.app.ui.pages.analysis_section import analysis_tiles
 from avispria.app.ui.pages.canopy_section import canopy_tiles, crown_tiles, inventory_tiles
 from avispria.app.ui.pages.ground_editor import DRAW, GroundEditor
 from avispria.app.ui.pages.landcover_editor import LandCoverEditor
+from avispria.app.ui.pages.map_editor import MapEditor
+from avispria.app.ui.pages.rule_editors import RULE_DRAW, RuleEditor, SymptomEditor
+from avispria.app.ui.pages.surface_editors import (
+    BUILDING_DRAW,
+    ROAD_DRAW,
+    BuildingEditor,
+    RoadEditor,
+)
 from avispria.app.ui.pages.tree_editor import TreeEditor
 from avispria.app.ui.result_map import VECTORS, ResultMap
 from avispria.app.ui.state import STATE
@@ -36,6 +44,12 @@ from avispria.app.ui.widgets import issue_cards, tile_row
 from avispria.core.analysis_catalogue import BY_KEY
 
 TREE_PAGES = ("trees", "biomass")  # pages where the trees can be corrected
+EDITORS: dict[str, tuple[type[MapEditor], dict[str, Any] | None]] = {
+    "buildings": (BuildingEditor, BUILDING_DRAW),
+    "roads": (RoadEditor, ROAD_DRAW),
+    "rule_3_30_300": (RuleEditor, RULE_DRAW),
+    "symptoms": (SymptomEditor, None),
+}
 TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each page shows
     "ground": ("Canopy height", "Ground seen", "Height model", "Doming", "Height correction"),
     "trees": ("Trees", "Canopy cover", "Trees outlined", "Sun during the flight"),
@@ -44,7 +58,12 @@ TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each
     "roads": ("Street trees",),
     "street_shade": ("Street shade",),
     "biomass": ("Biomass above ground", "CO2 equivalent", "Trees"),
-    "symptoms": ("Visible symptoms", "Dieback candidates", "Sun during the flight"),
+    "symptoms": (
+        "Visible symptoms",
+        "Checked by hand",
+        "Dieback candidates",
+        "Sun during the flight",
+    ),
 }
 FILES: dict[str, tuple[str, ...]] = {
     "ground": ("canopy/chm.tif", "odm_dem/dtm.tif", "analysis/ground_sigma.tif"),
@@ -106,18 +125,23 @@ def tiles_for(key: str, folder: Path) -> list[Tile]:
     metrics = surface.get("metrics") or {}
     if "canopy_30_rule_met" in metrics:
         near = metrics.get("buildings_near_green_space_pct")
+        target = metrics.get("canopy_target_pct", 30)
+        reach = metrics.get("green_space_reach_m", 300)
+        smallest = metrics.get("green_space_min_m2", 5000) / 10_000
         every.append(
             Tile(
                 "30% canopy",
                 "met" if metrics["canopy_30_rule_met"] else "not met",
-                f"tree canopy {metrics.get('tree_canopy_pct', 0):.0f}% of the area",
+                f"tree canopy {metrics.get('tree_canopy_pct', 0):.0f}% of the area "
+                f"(target {target:g}%)",
             )
         )
         every.append(
             Tile(
                 "300 m to green space",
                 "-" if near is None else f"{near:.0f}%",
-                "of buildings within 300 m of 0.5 ha of green (only what the map shows)",
+                f"of homes within {reach:g} m of {smallest:g} ha of green (only what the map "
+                "shows)",
             )
         )
     wanted = {
@@ -214,6 +238,7 @@ async def analysis_page(key: str) -> None:
         editing = card.state not in ("not made", "off")
         trees, ground = editing and key in TREE_PAGES, editing and key == "ground"
         cover = editing and key == "landcover"
+        other = EDITORS.get(key) if editing else None
         with ui.element("div").classes("w-full av-hub"):
             with ui.column().classes("av-hub-map gap-2"):
                 outlines = [v for v in analysis.vectors if v in VECTORS and not trees]
@@ -221,7 +246,7 @@ async def analysis_page(key: str) -> None:
                     folder,
                     offer=analysis.layers or ("orthophoto",),
                     outlines=outlines,
-                    draw=DRAW if ground or cover else None,
+                    draw=DRAW if ground or cover else (other[1] if other else None),
                 )
             with ui.column().classes("av-hub-side gap-3"):
                 waiting = card.state == "waiting"
@@ -230,6 +255,8 @@ async def analysis_page(key: str) -> None:
                     GroundEditor(folder, rmap, apply, waiting)
                 if cover:
                     LandCoverEditor(folder, rmap, apply, waiting)
+                if other is not None:
+                    other[0](folder, rmap, apply, waiting)
                 tiles = tiles_for(key, folder)
                 if tiles:
                     tile_row(tiles)

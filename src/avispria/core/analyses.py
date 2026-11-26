@@ -68,7 +68,13 @@ SWITCHES: tuple[Switch, ...] = (
         "3-30-300 checks",
         "Whether canopy cover reaches 30 %, and the share of buildings within 300 m of a green "
         "space.",
-        ("canopy_30_rule_met", "buildings_near_green_space_pct"),
+        (
+            "canopy_30_rule_met",
+            "buildings_near_green_space_pct",
+            "canopy_target_pct",
+            "green_space_reach_m",
+            "green_space_min_m2",
+        ),
     ),
     Switch(
         "heat",

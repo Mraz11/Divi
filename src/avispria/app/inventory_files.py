@@ -98,6 +98,7 @@ TREE_FIELDS = (
     "gcc_z",
     "symptom_candidate",
     "symptom_reason",
+    "symptom_check",
 )
 
 
@@ -111,6 +112,7 @@ def write_trees(
     corrected: np.ndarray,
     stand: StandBiomass | None,
     symptoms: SymptomReport | None,
+    checks: dict[int, str] | None = None,  # tree id -> symptoms, healthy or unsure (by hand)
 ) -> Path:
     to_lonlat = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
     lons, lats = to_lonlat.transform(xs, ys) if len(trees) else ([], [])
@@ -145,6 +147,7 @@ def write_trees(
                     "gcc_z": None if s is None else s.gcc_z,
                     "symptom_candidate": None if s is None else s.candidate,
                     "symptom_reason": None if s is None else s.reason,
+                    "symptom_check": (checks or {}).get(c.id),
                 }
             )
     return path

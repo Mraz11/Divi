@@ -29,6 +29,7 @@ from rasterio.warp import transform, transform_geom
 
 from avispria.adapters import safe_write
 from avispria.adapters.safe_write import saving
+from avispria.app import map_edits
 from avispria.app.canopy_workflow import (
     CANOPY_DIR,
     CanopyError,
@@ -176,6 +177,10 @@ def run_analysis(
         shade_at = None
     boxes, detector = boxes_for(results_dir, grid, height.shape) if trees.deepforest else ([], "")
     areas = painted(cover_steps, grid, crs, height.shape)
+    try:
+        by_hand = map_edits.load(results_dir, grid, crs, height.shape)
+    except (EditError, KeyError, TypeError, ValueError) as exc:
+        raise CanopyError(f"the corrections could not be read: {exc}") from exc
     with timed("analysis: land cover, buildings, roads"):
         result = analyse_surface(
             height,
@@ -188,6 +193,7 @@ def run_analysis(
             ground_estimated=canopy.stats.ground_source == "estimated",
             tree_boxes=boxes or None,
             painted=areas,
+            edits=by_hand,
         )
     result = replace(result, metrics=trim_metrics(result.metrics, off))
     out = results_dir / ANALYSIS_DIR
@@ -220,6 +226,7 @@ def run_analysis(
         "sun_for_street_shade": shade_at,
         "metrics": result.metrics,
         "landcover_edits": cover_record(cover_steps, areas, cell),
+        "hand_edits": map_edits.counts(results_dir),
         "limits": {k: getattr(prof, k) for k in LIMITS},
         "switched_off": list(off),
         "classes": {str(k): name for k, (name, _) in CLASSES.items()},

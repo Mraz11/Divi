@@ -12,6 +12,7 @@ cloth as well as a lawn), reported apart so it is never silently counted as plan
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 import numpy as np
@@ -39,6 +40,7 @@ class Building:
     green_m2: float  # rooftop vegetation
     green_flat_m2: float  # of which lying flat on the roof (lawn, paint or cloth)
     confidence: int  # mean land-cover confidence over the roof, 0-100
+    height_set: bool = False  # the height was measured and entered by hand
 
 
 def _slope_deg(surface: FloatArray, roof: NDArray[np.bool_], cell_m: float) -> float:
@@ -52,9 +54,15 @@ def _slope_deg(surface: FloatArray, roof: NDArray[np.bool_], cell_m: float) -> f
 
 
 def describe_buildings(
-    cover: LandCover, height: FloatArray, cell_m: float, flat_spread: NDArray[np.bool_]
+    cover: LandCover,
+    height: FloatArray,
+    cell_m: float,
+    flat_spread: NDArray[np.bool_],
+    heights: Mapping[int, float] | None = None,
 ) -> list[Building]:
-    """One record per building of ``cover``; ``flat_spread`` marks smooth cells."""
+    """One record per building of ``cover``; ``flat_spread`` marks smooth cells; ``heights``
+    are heights entered by hand (building id -> metres), used instead of the roof's median."""
+    heights = heights or {}
     out: list[Building] = []
     h = np.nan_to_num(height)
     for i, where in enumerate(ndi.find_objects(cover.buildings), start=1):
@@ -67,7 +75,7 @@ def describe_buildings(
         roof = inside & ~green
         zr = h[where][roof] if roof.any() else z
         slope = _slope_deg(h[where], roof if roof.any() else inside, cell_m)
-        height_m = float(np.median(zr))
+        height_m = float(heights.get(i, np.median(zr)))
         cell_area = cell_m * cell_m
         out.append(
             Building(
@@ -83,6 +91,7 @@ def describe_buildings(
                 green_m2=round(float(green.sum()) * cell_area, 1),
                 green_flat_m2=round(float((green & flat_spread[where]).sum()) * cell_area, 1),
                 confidence=round(float(cover.confidence[where][inside].mean())),
+                height_set=i in heights,
             )
         )
     return out

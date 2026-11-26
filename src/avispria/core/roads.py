@@ -14,6 +14,7 @@ is a spacing more than 1.5x the road's median spacing (a missing tree in a plant
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -22,6 +23,7 @@ from scipy import ndimage as ndi
 
 from avispria.core.crowns import Crown
 from avispria.core.landcover import LOW_OBJECT, PAVED, LandCover, disc
+from avispria.core.surface_edits import RoadStep
 
 ROAD_ELONGATION = 3.0
 ROAD_WIDTH_M = (2.0, 40.0)
@@ -66,8 +68,27 @@ def _order_along(cells: NDArray[np.float64], points: NDArray[np.float64]) -> NDA
     return np.asarray((points - centre) @ axes[0])
 
 
-def find_roads(cover: LandCover, cell_m: float, crowns: list[Crown] | None = None) -> RoadReport:
+def find_roads(
+    cover: LandCover,
+    cell_m: float,
+    crowns: list[Crown] | None = None,
+    steps: Sequence[RoadStep] = (),
+) -> RoadReport:
+    """The roads, with the hand corrections: a drawn road is a piece of its own and always a
+    road (its width as drawn); a removed road stays paved ground, counted as a yard."""
     labels, n = road_pieces(cover, cell_m)
+    drawn: dict[int, float] = {}  # piece -> width set by hand
+    removed: set[int] = set()
+    for step in steps:
+        if step.kind == "draw" and step.mask is not None and step.mask.any():
+            n += 1
+            labels[step.mask] = n
+            drawn[n] = step.width_m
+        elif step.kind == "remove" and step.cell is not None:
+            row, col = step.cell
+            if 0 <= row < labels.shape[0] and 0 <= col < labels.shape[1] and labels[row, col]:
+                removed.add(int(labels[row, col]))
+                drawn.pop(int(labels[row, col]), None)
     out = np.zeros(labels.shape, dtype=np.int32)
     roads: list[Road] = []
     distance = ndi.distance_transform_edt(labels > 0) * cell_m
@@ -77,14 +98,18 @@ def find_roads(cover: LandCover, cell_m: float, crowns: list[Crown] | None = Non
     for i in range(1, n + 1):
         piece = labels == i
         area = float(piece.sum()) * cell_m * cell_m
+        if not area:
+            continue
         on_ridge = distance[piece & ridge]
         width = 2.0 * float(np.median(on_ridge)) if on_ridge.size else 0.0
+        width = drawn.get(i, width)
         length = area / width if width > 0 else 0.0
-        is_road = (
+        is_road = i in drawn or (
             area >= ROAD_MIN_M2
             and ROAD_WIDTH_M[0] <= width <= ROAD_WIDTH_M[1]
             and length >= ROAD_ELONGATION * width
         )
+        is_road = is_road and i not in removed
         if not is_road:
             other += area
             continue
