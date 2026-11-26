@@ -117,6 +117,7 @@ def apply_edits(folder_text: str) -> dict[str, Any]:
     inputs = TreeInputs.from_record(used)
     off = tuple(str(k) for k in surface.get("switched_off") or inputs.off)
     profile = str(surface.get("profile") or "forest")
+    (results / "edits" / "landcover_preview.tif").unlink(missing_ok=True)  # it is the real one now
     return run_measure(
         folder_text,
         profile if profile in PROFILES else "forest",

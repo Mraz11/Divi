@@ -166,6 +166,14 @@ class ResultMap:
             )
         ui.timer(0.01, self._draw_legend, once=True)
 
+    def refresh_layers(self, show: str | None = None) -> None:
+        """Look for the project's layers again (one was just written), then show ``show``."""
+        self.available = layers(self.results)
+        self.select.options = {k: v.title for k, v in self.available.items() if k != "orthophoto"}
+        self.select.update()
+        if show is not None:
+            self.select.set_value(show) if self.select.value != show else self.show(show)
+
     def _fade(self) -> None:
         if self.overlay is not None:
             self.overlay.run_method("setOpacity", self.opacity.value / 100)

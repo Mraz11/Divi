@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from avispria.app import edits
+from avispria.app.landcover_edits import LANDCOVER
 from avispria.app.paths import provenance_file
 from avispria.core.analysis_catalogue import (
     CATALOGUE,
@@ -108,7 +109,7 @@ def overview(folder: Path) -> Overview:
     if doming.get("domed"):
         issues.append(Issue("warning", "DOMING", str(doming.get("note", "the map is domed"))))
     codes = frozenset(i.code for i in issues)
-    waiting, edited = _edits(results, made_at, inventory, canopy)
+    waiting, edited = _edits(results, made_at, inventory, canopy, surface)
     marked = edits.checked(results)
     cards = []
     for analysis in CATALOGUE:
@@ -155,6 +156,7 @@ def _edits(
     made_at: float | None,
     inventory: Mapping[str, Any],
     canopy: Mapping[str, Any],
+    surface: Mapping[str, Any],
 ) -> tuple[frozenset[str], frozenset[str]]:
     """The analyses with corrections saved since they were made, and those made with some."""
     if made_at is None:
@@ -166,9 +168,15 @@ def _edits(
         waiting |= every - {"indices"}  # the ground changes every height
     if trees_at is not None and trees_at > made_at:
         waiting |= TREE_EDITS
+    cover_at = edits.mtime(results, LANDCOVER)
+    after_cover = every - {"ground", "indices"}  # the cover feeds everything after it
+    if cover_at is not None and cover_at > made_at:
+        waiting |= after_cover
     edited: set[str] = set()
     if canopy.get("ground_edits"):
         edited |= every - {"indices"}
+    if surface.get("landcover_edits"):
+        edited |= after_cover
     counts = (inventory.get("trees") or {}).get("edits") or {}
     if any(v for k, v in counts.items() if k != "not_found"):
         edited |= TREE_EDITS

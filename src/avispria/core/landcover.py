@@ -21,6 +21,7 @@ same as a lawn from above).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -189,3 +190,38 @@ def classify(
     cls[~valid] = NO_DATA
     confidence = np.where(valid, np.round(conf * 100), 0).astype(np.uint8)
     return LandCover(cls, confidence, np.where(valid, buildings, 0).astype(np.int32), green)
+
+
+PAINTABLE = (TREE, SHRUB, GRASS, SOIL, PAVED, WATER, BUILDING, ROOF_GREEN, LOW_OBJECT, TALL_OTHER)
+
+
+def paint(cover: LandCover, areas: Sequence[tuple[BoolArray, int]]) -> LandCover:
+    """The land cover with areas painted by hand, in order (a later area paints over an earlier).
+
+    A painted cell is certain (confidence 100). Painting "buildings" makes the area one building
+    (joined to a building it touches); painting anything but a building class takes the cells
+    out of their building. Building numbers are made consecutive again."""
+    classes, confidence = cover.classes.copy(), cover.confidence.copy()
+    buildings = cover.buildings.copy()
+    valid = cover.classes != NO_DATA
+    for mask, code in areas:
+        if code not in PAINTABLE:
+            raise ValueError(f"class {code} cannot be painted")
+        where = mask & valid
+        if not where.any():
+            continue
+        classes[where] = code
+        confidence[where] = 100
+        if code == BUILDING:
+            touched = buildings[where]
+            touched = touched[touched > 0]
+            fresh = int(buildings.max()) + 1
+            joined = int(np.bincount(touched).argmax()) if touched.size else fresh
+            buildings[where] = joined
+        elif code != ROOF_GREEN:
+            buildings[where] = 0
+    ids, flat = np.unique(buildings, return_inverse=True)
+    start = 0 if ids[0] == 0 else 1  # 0 (no building) stays 0; the rest count up from 1
+    relabel = np.arange(start, start + ids.size, dtype=np.int32)
+    buildings = relabel[flat].reshape(buildings.shape).astype(np.int32)
+    return LandCover(classes, confidence, buildings, cover.green)

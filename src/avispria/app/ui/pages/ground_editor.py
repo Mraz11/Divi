@@ -64,14 +64,15 @@ def _inside(lon: float, lat: float, ring: list[list[float]]) -> bool:
 
 
 def mark_at(steps: list[dict[str, Any]], lon: float, lat: float) -> int | None:
-    """The index of the mark a click at (lon, lat) means: a point within 3 m, or an area."""
+    """The index of the mark a click at (lon, lat) means: a point within 3 m, or an area
+    (the last one drawn, where areas overlap)."""
     k = math.cos(math.radians(lat)) * M_PER_DEG
     for i in reversed(range(len(steps))):
         s = steps[i]
         if s.get("kind") == "ground":
             if math.hypot((s["lon"] - lon) * k, (s["lat"] - lat) * M_PER_DEG) <= 3.0:
                 return i
-        elif s.get("kind") == "not-ground" and _inside(lon, lat, s["ring"]):
+        elif "ring" in s and _inside(lon, lat, s["ring"]):
             return i
     return None
 

@@ -16,6 +16,7 @@ Nothing here reads or writes files: ``app/surface_workflow.py`` does that.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -35,6 +36,7 @@ from avispria.core.landcover import (
     TREE,
     LandCover,
     classify,
+    paint,
 )
 from avispria.core.profiles import Profile
 from avispria.core.roads import RoadReport, find_roads
@@ -71,6 +73,7 @@ def analyse_surface(
     shade_at: tuple[float, float] | None = None,
     ground_estimated: bool = False,
     tree_boxes: list[tuple[int, int, int, int]] | None = None,
+    painted: Sequence[tuple[NDArray[np.bool_], int]] = (),  # areas painted by hand: mask, class
 ) -> SurfaceResult:
     """``height`` above ground and optional ``dsm``/``rgb`` on one north-up grid of ``cell_m``.
     ``sun`` is (elevation, azimuth) at photo time; ``shade_at`` the sun to compute street shade
@@ -80,6 +83,8 @@ def analyse_surface(
         shadow = shadow_mask(dsm, cell_m, *sun)
     low_sun = sun is not None and sun[0] < LOW_SUN_DEG
     cover = classify(height, cell_m, prof, rgb, shadow, ground_estimated, 0.7 if low_sun else 1.0)
+    if painted:
+        cover = paint(cover, painted)
     h = np.nan_to_num(height)
     trees_only = np.where(cover.buildings > 0, 0.0, np.where(np.isnan(height), np.nan, h))
     crowns = analyse_crowns(trees_only, cell_m, rgb, None if sun is None else sun[0], tree_boxes)

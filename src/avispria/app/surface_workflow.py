@@ -40,6 +40,7 @@ from avispria.app.canopy_workflow import (
 )
 from avispria.app.crown_boxes import boxes_for
 from avispria.app.crowns_output import write_crowns
+from avispria.app.edits import EditError, EditFile
 from avispria.app.heat_workflow import write_heat
 from avispria.app.inventory_workflow import (
     InventoryError,
@@ -48,6 +49,8 @@ from avispria.app.inventory_workflow import (
     describe_inventory,
     run_inventory,
 )
+from avispria.app.landcover_edits import LANDCOVER, LIMITS, painted, with_limits
+from avispria.app.landcover_edits import record as cover_record
 from avispria.app.paths import provenance_file
 from avispria.app.timing import timed
 from avispria.core.analyses import on, trim_metrics
@@ -147,6 +150,11 @@ def run_analysis(
         buildings=profile(profile_name).buildings and on("buildings", off),
         roads=profile(profile_name).roads and on("roads", off),
     )
+    try:
+        cover_steps = EditFile(results_dir, LANDCOVER).steps
+        prof = with_limits(prof, cover_steps)
+    except EditError as exc:
+        raise CanopyError(str(exc)) from exc
     with timed("analysis: canopy height"):
         canopy = run_canopy(
             results_dir,
@@ -167,6 +175,7 @@ def run_analysis(
     if not on("street_shade", off):
         shade_at = None
     boxes, detector = boxes_for(results_dir, grid, height.shape) if trees.deepforest else ([], "")
+    areas = painted(cover_steps, grid, crs, height.shape)
     with timed("analysis: land cover, buildings, roads"):
         result = analyse_surface(
             height,
@@ -178,6 +187,7 @@ def run_analysis(
             shade_at=shade_at,
             ground_estimated=canopy.stats.ground_source == "estimated",
             tree_boxes=boxes or None,
+            painted=areas,
         )
     result = replace(result, metrics=trim_metrics(result.metrics, off))
     out = results_dir / ANALYSIS_DIR
@@ -209,6 +219,8 @@ def run_analysis(
         "sun_at_photos": sun,
         "sun_for_street_shade": shade_at,
         "metrics": result.metrics,
+        "landcover_edits": cover_record(cover_steps, areas, cell),
+        "limits": {k: getattr(prof, k) for k in LIMITS},
         "switched_off": list(off),
         "classes": {str(k): name for k, (name, _) in CLASSES.items()},
         "buildings": list(buildings.values()),

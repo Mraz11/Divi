@@ -88,6 +88,17 @@ Mac version: on a Mac use WebODM.
     biomass from Chave et al. 2014 with the real stem instead of one predicted from the crown.
     `trees.csv` says for each tree how it was made (`source`) and which equation was used
     (`agb_route`).
+  - **Land cover** (on the *Land cover* page): choose a class in *Paint with* and draw an area (the
+    polygon or square tool): everything inside gets that class, and is counted as certain. A later
+    area paints over an earlier one; *Remove an area* takes one away. Painting "buildings" makes the
+    area a building (joined to one it touches); painting anything else over a building takes it out.
+    **Class limits** are the rules' thresholds (where ground level ends, where trees and buildings
+    start, how green is green, how smooth is built, the smallest building): moving one redraws the
+    map's preview layer within a second and lists the classes whose share changes; **Keep these
+    limits** saves them for this site. **Find what to check** shows the confidence layer: dark is
+    where the rules were unsure (shade, heights near a limit, flat green roofs). Painted areas and
+    limits change the land cover and everything built on it (buildings, roads, street shade, heat,
+    3-30-300, trees on what were roofs).
   - **I checked this** (on any page with issues) records that you looked; the card stops asking.
 - **Study area** (a tool): cut the maps to your study area so every number is about that area only.
   The uncut maps are kept and the cut can be undone. The analyses are then out of date until you

@@ -82,6 +82,9 @@ LAYERS: dict[str, LayerInfo] = {
     "confidence": LayerInfo(
         "Land cover confidence", "analysis/confidence.tif", "continuous", "grey", "%"
     ),
+    "landcover_preview": LayerInfo(
+        "Land cover, preview (not applied yet)", "edits/landcover_preview.tif", "classes"
+    ),
 }
 
 

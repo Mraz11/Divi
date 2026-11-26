@@ -71,7 +71,8 @@ def layer_choices(folder_text: str) -> dict[str, str]:
         folder = maps_folder(folder_text)
     except AfterError:
         return {}
-    return {key: info.title for key, info in layers(folder / "results").items()}
+    found = layers(folder / "results").items()
+    return {key: info.title for key, info in found if key != "landcover_preview"}
 
 
 def size_text(form: FigureForm) -> str:

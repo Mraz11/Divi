@@ -147,3 +147,68 @@ def test_shapes_and_hits() -> None:
     assert mark_at(steps, 90.15, 23.15) == 1 and mark_at(steps, 90.5, 23.5) is None
     drawn = layers(steps)
     assert len(drawn["ground"]["features"]) == 1 and len(drawn["not"]["features"]) == 1
+
+
+async def test_land_cover_is_painted_previewed_and_applied(user: User, maps: Path) -> None:
+    from avispria.app.landcover_edits import LANDCOVER
+
+    lon, lat = _trees(maps)[0]
+    await user.open("/analyse/landcover")
+    await user.should_see("Correct the land cover", retries=LONG)
+    await user.should_see("No corrections", retries=LONG)
+    corners = [
+        {"lat": lat, "lng": lon},
+        {"lat": lat + 1e-4, "lng": lon},
+        {"lat": lat + 1e-4, "lng": lon + 1e-4},
+    ]
+    user.find(kind=ui.leaflet).trigger("draw:created", {"layer": {"_latlngs": [corners]}})
+    await user.should_see("1 painted area(s)", retries=LONG)
+    await user.should_see("Preview, share of the area", retries=LONG)
+    assert (maps / "results" / "edits" / "landcover_preview.tif").is_file()
+    user.find(kind=ui.leaflet).trigger("draw:created", {"layer": {"_latlngs": [corners[:2]]}})
+    await user.should_see("could not be read", retries=LONG)
+    user.find(marker="paint-remove").click()
+    _click(user, lon + 0.01, lat)
+    await user.should_see("No painted area there", retries=LONG)
+    _click(user, lon + 2e-5, lat + 5e-5)
+    await user.should_see("No corrections", retries=LONG)
+    user.find(marker="cover-undo").click()
+    await user.should_see("1 painted area(s)", retries=LONG)
+    user.find(marker="limits-keep").click()  # nothing moved: no limit set
+    await user.should_see("Limits kept", retries=LONG)
+    steps = EditFile(maps / "results", LANDCOVER).steps
+    assert steps[-1] == {"kind": "thresholds", "values": {}}
+    user.find(marker="limit-raised_m").trigger("update:model-value", 3.0)
+    await asyncio.sleep(0.6)  # the preview follows the slider after a short pause
+    user.find(marker="limits-keep").click()
+    await user.should_see("1 limit(s) set", retries=LONG)
+    steps = EditFile(maps / "results", LANDCOVER).steps
+    assert steps[-1] == {"kind": "thresholds", "values": {"raised_m": 3.0}}
+    user.find(marker="limits-profile").click()
+    user.find(marker="show-confidence").click()
+    user.find(marker="cover-apply").click()
+    await user.should_see("The corrections are in the numbers now.", retries=LONG)
+    await user.should_see("Correct the land cover", retries=LONG)
+    summary = json.loads(
+        (maps / "results" / "analysis" / "surface_summary.json").read_text("utf-8")
+    )
+    assert summary["landcover_edits"]["painted_areas"] == 1
+
+
+def test_land_cover_shapes_and_changes() -> None:
+    from avispria.app.landcover_preview import Look
+    from avispria.app.ui.pages.landcover_editor import areas_by_class, changes
+    from avispria.core.landcover import GRASS, TREE
+
+    ring = [[90.0, 23.0], [90.1, 23.0], [90.1, 23.1]]
+    steps = [
+        {"kind": "paint", "class": TREE, "ring": ring},
+        {"kind": "paint", "class": GRASS, "ring": ring},
+        {"kind": "thresholds", "values": {}},
+    ]
+    found = areas_by_class(steps)
+    assert set(found) == {TREE, GRASS} and len(found[TREE]["features"]) == 1
+    look = Look(
+        {"tree canopy": 5.0, "grass": 90.0}, {"tree canopy": 3.0, "grass": 90.05}, 80, Path()
+    )
+    assert changes(look) == [("tree canopy", 3.0, 5.0)]

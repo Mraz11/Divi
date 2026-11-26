@@ -31,7 +31,7 @@ from rasterio.transform import Affine, from_bounds
 from rasterio.warp import reproject, transform_bounds
 
 from avispria.app.figure import LayerInfo, layers
-from avispria.core.landcover import CLASSES
+from avispria.core.landcover import CLASSES, NO_DATA
 from avispria.core.qml import RAMPS
 
 SIZE = 256
@@ -69,7 +69,7 @@ def lut(ramp: str) -> np.ndarray:
 
 CLASS_LUT = np.zeros((256, 4), dtype=np.uint8)
 for _code, (_name, _rgb) in CLASSES.items():
-    CLASS_LUT[_code] = (*_rgb, 255)
+    CLASS_LUT[_code] = (*_rgb, 0 if _code == NO_DATA else 255)  # no data: see-through
 
 
 @dataclass

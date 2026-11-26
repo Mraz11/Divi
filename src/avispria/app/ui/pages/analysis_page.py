@@ -27,6 +27,7 @@ from avispria.app.ui.pages.analyse_hub import state_chip
 from avispria.app.ui.pages.analysis_section import analysis_tiles
 from avispria.app.ui.pages.canopy_section import canopy_tiles, crown_tiles, inventory_tiles
 from avispria.app.ui.pages.ground_editor import DRAW, GroundEditor
+from avispria.app.ui.pages.landcover_editor import LandCoverEditor
 from avispria.app.ui.pages.tree_editor import TreeEditor
 from avispria.app.ui.result_map import VECTORS, ResultMap
 from avispria.app.ui.state import STATE
@@ -212,6 +213,7 @@ async def analysis_page(key: str) -> None:
         ui.label(analysis.what).classes("text-base av-muted")
         editing = card.state not in ("not made", "off")
         trees, ground = editing and key in TREE_PAGES, editing and key == "ground"
+        cover = editing and key == "landcover"
         with ui.element("div").classes("w-full av-hub"):
             with ui.column().classes("av-hub-map gap-2"):
                 outlines = [v for v in analysis.vectors if v in VECTORS and not trees]
@@ -219,13 +221,15 @@ async def analysis_page(key: str) -> None:
                     folder,
                     offer=analysis.layers or ("orthophoto",),
                     outlines=outlines,
-                    draw=DRAW if ground else None,
+                    draw=DRAW if ground or cover else None,
                 )
             with ui.column().classes("av-hub-side gap-3"):
                 waiting = card.state == "waiting"
                 editor = TreeEditor(folder, rmap, apply, waiting) if trees else None
                 if ground:
                     GroundEditor(folder, rmap, apply, waiting)
+                if cover:
+                    LandCoverEditor(folder, rmap, apply, waiting)
                 tiles = tiles_for(key, folder)
                 if tiles:
                     tile_row(tiles)

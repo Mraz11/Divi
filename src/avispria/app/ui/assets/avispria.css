@@ -546,3 +546,4 @@ body .q-btn.bg-negative:not(.disabled):not([disabled]):hover { background: var(-
 
 /* the editors beside the analysis map (trees, ground) */
 .av-editor { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px 12px; background: var(--surface); }
+.av-swatch-lg { width: 22px; height: 22px; flex: none; }

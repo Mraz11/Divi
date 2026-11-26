@@ -838,3 +838,22 @@ corrections are a list of steps in `results/edits/` replayed each time the analy
 Measured on the 4 ha test map: an edit draws at once; Apply (the analysis again) 1.6 s.
 Not done yet: drawing, splitting or merging crown outlines; copying edits to a new flight's maps.
 Next: 0079, land cover editing (painting classes, thresholds with a preview).
+
+## Patch 0079: land cover painted by hand, class limits with a preview (2026-11-26)
+
+Plan step 5. Same pattern as 0078: steps in `results/edits/landcover.json`, undo/redo/reset.
+- `core/landcover.paint`: painted cells get the class and confidence 100; "buildings" makes (or
+  joins) a building, other classes take cells out of buildings; ids renumbered. Applied in
+  `analyse_surface(painted=...)` right after `classify`, so crowns, buildings, roads, shade and
+  heat all follow.
+- `app/landcover_edits`: `paint` and `thresholds` steps; `LIMITS` (low_m, raised_m,
+  green_threshold, flat_spread_m, building_min_m2) with ranges; the last thresholds step counts.
+  `run_analysis` uses them; the summary records `landcover_edits` and the `limits` used.
+- `app/landcover_preview`: the analysis's inputs (chm, colours, shadows) read once per maps
+  version, then `classify` + `paint` only (0.06 s on 4 ha) into `edits/landcover_preview.tif`, a
+  map layer; deleted when the corrections are applied. Matches the analysis exactly (tested).
+- Card states: land cover edits make everything after the cover "waiting"/"edited".
+- UI: `pages/landcover_editor` (Paint with + Leaflet.draw, Remove an area, Class limits sliders
+  with throttled preview and a table of changed shares, Find what to check). Tiles: "no data" is
+  now see-through (was black around the map).
+Next: 0080, buildings, roads, 3-30-300 and symptoms editing.
