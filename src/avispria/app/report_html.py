@@ -14,6 +14,7 @@ from html import escape
 from importlib.resources import files
 from pathlib import Path
 
+from avispria.app.corrections import describe as describe_corrections
 from avispria.app.engines import EXPORT_FILE
 from avispria.app.report_data import ReportData
 from avispria.app.ui.theme import LIGHT
@@ -185,6 +186,18 @@ def _pictures(data: ReportData) -> str:
     return _section("Maps", f'<div class="maps">{body}</div>')
 
 
+def _corrections(data: ReportData) -> str:
+    found = describe_corrections(data.canopy, data.surface, data.inventory)
+    if not found:
+        return ""
+    note = (
+        "These corrections were made by hand on the maps and applied before the numbers above "
+        "were measured. The automatic results are kept; every correction is listed, with its "
+        "place, in results/edits/ and summarised in results/analysis/corrections.json."
+    )
+    return _section("Corrected by hand", f"<p>{escape(note)}</p>{_list(found)}")
+
+
 def _methods(data: ReportData) -> str:
     parts = methods(data.provenance, data.canopy, data.surface, data.inventory)
     if not parts:
@@ -255,6 +268,7 @@ def render(data: ReportData) -> str:
         (
             _header(data),
             _results(data),
+            _corrections(data),
             _pictures(data),
             _methods(data),
             _quality(data),

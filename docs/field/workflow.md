@@ -113,6 +113,17 @@ Mac version: on a Mac use WebODM.
     says how often the colour rules and your checks agree, how many candidates were confirmed and
     how many crowns with symptoms the rules missed (`trees.csv`: `symptom_check`).
   - **I checked this** (on any page with issues) records that you looked; the card stops asking.
+  - **Where the corrections show**: the report has a *Corrected by hand* section (what and how
+    many); map images of any layer but the orthophoto add "Includes corrections made by hand" to
+    the caption; the export's GeoPackage has `corrections_points`, `corrections_lines` and
+    `corrections_areas` layers (one feature per correction) and README.txt lists them;
+    `results/analysis/corrections.json` and the provenance record (`corrections`) keep the list
+    with a SHA-256 of each correction file.
+  - **Corrections from an earlier flight** (a tool on the Analyse hub, or
+    `divi copy-corrections EARLIER/results THIS/results`): copies the corrections of an earlier
+    flight of the same site to these maps, each to the place it was made. Run the analyses
+    afterwards; each page says how many corrections found nothing at their place (a felled tree,
+    a demolished shed). Undo on a page takes the copy back.
 - **Study area** (a tool): cut the maps to your study area so every number is about that area only.
   The uncut maps are kept and the cut can be undone. The analyses are then out of date until you
   run them again.

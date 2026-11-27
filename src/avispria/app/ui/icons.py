@@ -30,6 +30,8 @@ ICONS: dict[str, str] = {
     "block": "ban",
     "crop": "crop",
     "eco": "leaf",
+    "content_copy": "copy",
+    "history": "history",
     "home": "house",
     "add_home": "house-plus",
     "skip_next": "skip-forward",

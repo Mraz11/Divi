@@ -12,6 +12,8 @@ import typer
 from avispria.app.canopy_workflow import CanopyError
 from avispria.app.cli._base import app, print_issues
 from avispria.app.clip_workflow import ClipError, clip_results, restore_uncut
+from avispria.app.corrections import copy, lines_of
+from avispria.app.edits import EditError
 from avispria.app.inventory_workflow import TreeInputs, describe_inventory, write_rank_change
 from avispria.app.surface_workflow import describe_analysis, run_analysis
 from avispria.core.analyses import KEYS, SwitchError, checked
@@ -92,6 +94,11 @@ def analyse(
         for label, value in describe_inventory(outcome.inventory):
             typer.echo(f"  {label:<48} {value}")
     print_issues(outcome.result.issues)
+    found = lines_of(results)
+    if found:
+        typer.secho("Corrected by hand:", bold=True)
+        for line in found:
+            typer.echo(f"  {line}")
     typer.echo(f"  land cover    {outcome.landcover_path}")
     typer.echo(f"  numbers       {outcome.summary_path}")
     if outcome.inventory is not None:
@@ -140,3 +147,24 @@ def clip(
         typer.echo(f"  cut  {path}")
     if outcome.area_m2 is not None:
         typer.echo(f"  area {outcome.area_m2 / 10_000:.2f} ha; originals kept as *.full.tif")
+
+
+@app.command("copy-corrections")
+def copy_corrections(
+    earlier: Annotated[
+        Path,
+        typer.Argument(exists=True, file_okay=False, help="Results folder, earlier flight"),
+    ],
+    results: Annotated[
+        Path, typer.Argument(exists=True, file_okay=False, help="Results folder to copy them to")
+    ],
+) -> None:
+    """Copy the corrections made by hand on an earlier flight's maps (each to its place)."""
+    try:
+        copied = copy(earlier, results)
+    except EditError as exc:
+        typer.secho(f"Nothing copied: {exc}", fg=typer.colors.RED)
+        raise typer.Exit(1) from exc
+    for name, count in copied.items():
+        typer.echo(f"  {name:<10} {count} correction(s)")
+    typer.echo(f"Run `divi analyse {results}` to apply them.")

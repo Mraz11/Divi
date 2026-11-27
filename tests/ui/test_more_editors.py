@@ -148,3 +148,17 @@ def test_helpers(tmp_path: Path) -> None:
     assert _candidates(table) == [
         {"id": 1, "lon": 90.0, "lat": 23.0, "diameter_m": 4.0, "candidate": True}
     ]
+
+
+async def test_corrections_from_an_earlier_flight(user: User, maps: Path, tmp_path: Path) -> None:
+    earlier, _ = scene(tmp_path / "earlier")
+    lon, lat = _first_tree(maps)
+    EditFile(earlier, me.ROADS).change([me.road([(lon, lat), (lon + 3e-4, lat)], 5.0)])
+    await user.open("/analyse")
+    await user.should_see("Corrections from an earlier flight", retries=LONG)
+    user.find(marker="carry-button").click()
+    await user.should_see("choose the maps folder of the earlier flight", retries=LONG)
+    user.find(marker="carry-from-input").type(str(earlier.parent))
+    user.find(marker="carry-button").click()
+    await user.should_see("Copied: 1 roads", retries=LONG)
+    assert len(EditFile(maps / "results", me.ROADS).steps) == 1

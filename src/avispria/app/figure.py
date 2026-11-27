@@ -27,6 +27,7 @@ from pyproj import Transformer
 from rasterio.enums import Resampling
 
 from avispria.adapters.safe_write import saving
+from avispria.app.corrections import lines_of
 from avispria.core.figure_spec import (
     PREVIEW_DPI,
     FigureError,
@@ -248,7 +249,10 @@ def draw(spec: FigureSpec, results: Path, dpi: int | None = None) -> Figure:
     ratio = (bounds.top - bounds.bottom) / max(bounds.right - bounds.left, 1e-9)
     size = spec.font_pt
     chars = max(20, int(spec.width_mm / (0.5 * size * 0.3528)))
-    caption = textwrap.fill(spec.caption, chars) if spec.caption else ""
+    text = spec.caption
+    if spec.layer != "orthophoto" and lines_of(results):  # say the map includes hand corrections
+        text = (text + " " if text else "") + "Includes corrections made by hand (see the report)."
+    caption = textwrap.fill(text, chars) if text else ""
     legend = ("bar" if info.kind == "continuous" else "classes") if spec.legend else "none"
     height = spec.height_mm or auto_height_mm(
         spec.width_mm,

@@ -879,3 +879,19 @@ Plan step 6. Same pattern: steps in `results/edits/{buildings,roads,rule,symptom
   agreement.
 Next: 0081, export, map images and the report use and name the corrections; provenance records
 them; edits carried over to a new flight of the same site.
+
+## Patch 0081: the corrections in every output, and carried to the next flight (2026-11-27)
+
+Plan step 7 (and decision 4: edits carry over by location).
+- `app/corrections`: `describe(canopy, surface, inventory)` (one line per kind, from what the
+  analysis recorded, including steps that found nothing), `files` (steps + SHA-256 per edit
+  file), `write` (end of every `run_analysis`: `results/analysis/corrections.json` and the
+  provenance's `corrections`; removed when there are none), `layer` (every step as GeoJSON),
+  `copy` (appends another folder's steps, one undoable change per file).
+- Report: "Corrected by hand" section after the results. Map images: caption gets "Includes
+  corrections made by hand (see the report)." for any layer but the orthophoto. Export:
+  `export_corrections` (corrections_points/lines/areas in the .gpkg, README lines).
+- Hub tool "Corrections from an earlier flight" (`pages/carry_over`); CLI `copy-corrections`;
+  `divi analyse` prints the corrections. Steps far off the map (non-finite coordinates in the
+  map's CRS) find nothing instead of failing.
+Next: plan step 8, the speed pass on MD's computer (targets in post-processing-plan.md §6).

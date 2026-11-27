@@ -33,6 +33,7 @@ from pyproj import CRS, Transformer
 from avispria.adapters import safe_write
 from avispria.adapters.gpkg import GpkgError, Layer, write_gpkg
 from avispria.adapters.safe_write import FileBusy
+from avispria.app import export_corrections
 from avispria.app.export_rasters import (
     BandSpec,
     ExportError,
@@ -204,11 +205,9 @@ def raster_jobs(results: Path, folder: Path, options: ExportOptions) -> list[tup
 
 def _to_map(crs: CRS) -> Callable[[shapely.Geometry], shapely.Geometry]:
     move = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
-    return lambda g: shapely.transform(g, lambda xy: _stack(move.transform(xy[:, 0], xy[:, 1])))
-
-
-def _stack(xy: tuple[Any, Any]) -> Any:
-    return np.column_stack(xy)
+    return lambda g: shapely.transform(
+        g, lambda xy: np.column_stack(move.transform(xy[:, 0], xy[:, 1]))
+    )
 
 
 def _geojson_layer(
@@ -288,6 +287,7 @@ def vector_layers(results: Path, crs: CRS) -> list[Layer]:
             "road outlines",
         ),
     ]
+    found += export_corrections.layers(results, crs)
     return [layer for layer in found if layer is not None and layer.geometries]
 
 
@@ -345,7 +345,7 @@ def run_export(maps_folder: Path, options: ExportOptions | None = None) -> Expor
     if not outcome.files:
         raise ExportError("nothing to export: make maps first (step 4)")
     drop_stale(folder, {f["file"] for f in outcome.files} | {MANIFEST, "README.txt"})
-    write_notes(outcome, crs)
+    write_notes(outcome, crs, results)
     return outcome
 
 
@@ -360,7 +360,7 @@ def _entry(
     }
 
 
-def write_notes(outcome: ExportOutcome, crs: CRS) -> None:
+def write_notes(outcome: ExportOutcome, crs: CRS, results: Path | None = None) -> None:
     record = {
         "tool": {"name": "divi", "version": __version__},
         "made": time.strftime("%Y-%m-%d %H:%M"),
@@ -383,6 +383,7 @@ def write_notes(outcome: ExportOutcome, crs: CRS) -> None:
     if any(f["file"] == "analysis/landcover.tif" for f in outcome.files):
         lines += ["", "Land cover classes (value: class):"]
         lines += [f"  {k}: {name}" for k, (name, _) in CLASSES.items()]
+    lines += export_corrections.notes(results) if results else []
     if outcome.skipped:
         lines += ["", "Not exported:"] + [f"  {s}" for s in outcome.skipped]
     lines += ["", "If you publish results made with these files, please cite Dīvi (CITATION.cff)."]

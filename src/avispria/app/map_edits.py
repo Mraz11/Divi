@@ -12,6 +12,7 @@ saved (``results/edits/<name>.json``, longitude/latitude), and placed on the ana
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -106,6 +107,8 @@ class Grid:
 
     def cell_of(self, step: Mapping[str, Any]) -> tuple[int, int]:
         x, y = self.to_map.transform(float(step["lon"]), float(step["lat"]))
+        if not (math.isfinite(x) and math.isfinite(y)):
+            return -1, -1  # nowhere near this map: the step finds nothing
         r, c = rowcol(self.grid, x, y)
         return int(r), int(c)
 

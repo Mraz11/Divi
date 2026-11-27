@@ -29,7 +29,7 @@ from rasterio.warp import transform, transform_geom
 
 from avispria.adapters import safe_write
 from avispria.adapters.safe_write import saving
-from avispria.app import map_edits
+from avispria.app import corrections, map_edits
 from avispria.app.canopy_workflow import (
     CANOPY_DIR,
     CanopyError,
@@ -259,6 +259,7 @@ def run_analysis(
                 )
         except InventoryError as exc:
             raise CanopyError(str(exc)) from exc
+    corrections.write(results_dir)  # what was corrected by hand, also in the provenance
     return AnalysisOutcome(result, canopy, summary_path, landcover, preview, inventory)
 
 

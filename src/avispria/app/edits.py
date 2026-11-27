@@ -217,8 +217,9 @@ def ground_marks(
     for item in raw:
         if item.get("kind") == "ground":
             x, y = to_map.transform(float(item["lon"]), float(item["lat"]))
-            r, c = rowcol(grid, x, y)
-            points.append((int(r), int(c)))
+            if np.isfinite(x) and np.isfinite(y):  # else nowhere near this map
+                r, c = rowcol(grid, x, y)
+                points.append((int(r), int(c)))
         elif item.get("kind") == "not-ground":
             ring = [to_map.transform(float(a), float(b)) for a, b in item["ring"]]
             polygons.append({"type": "Polygon", "coordinates": [[*ring, ring[0]]]})

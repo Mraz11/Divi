@@ -20,6 +20,7 @@ from avispria.app.ui.after_job import AfterError, maps_folder
 from avispria.app.ui.explain import explain
 from avispria.app.ui.layout import frame
 from avispria.app.ui.pages.after import Done, RunAgain, StudyArea
+from avispria.app.ui.pages.carry_over import CarryOver
 from avispria.app.ui.result_map import ResultMap
 from avispria.app.ui.state import STATE
 from avispria.app.ui.widgets import PathField
@@ -152,6 +153,7 @@ async def _hub(folder: Path, found: Overview, field: PathField, refresh: Done) -
     ui.label("Tools").classes("av-group-title")
     StudyArea(lambda: field.value, refresh, is_cut(folder / "results"))
     RunAgain(lambda: field.value, refresh, found.profile, opened=not found.made)
+    CarryOver(lambda: field.value, refresh)
     ui.label("Use the results").classes("av-group-title")
     with ui.row().classes("gap-2"):
         for title, icon, path in (
