@@ -8,6 +8,7 @@ import socket
 
 from nicegui import app, ui
 
+from avispria.adapters import proc_tree
 from avispria.app.ui.guard import lock_to_this_computer
 from avispria.app.ui.layout import ASSETS, MAPS_ONLY, install_look
 from avispria.app.ui.pages.analyse_hub import analyse_page
@@ -71,6 +72,7 @@ def run_app(port: int = 8080, open_browser: bool = True, maps_only: bool = False
     register_pages(maps_only)
     port = find_free_port(port)
     lock_to_this_computer(port)
+    app.on_shutdown(proc_tree.stop_all)  # the map-making engine stops with Dīvi
     ui.run(
         host=HOST,
         port=port,

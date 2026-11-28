@@ -10,10 +10,12 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
+TEMP = Path(tempfile.gettempdir()) / "divi-pytest"
 
 # What GitHub's runners set. The tests run with these everywhere, so a test that only
 # passes on a developer's PC (e.g. one that breaks when a library forces coloured output
@@ -25,7 +27,9 @@ STEPS: list[tuple[str, list[str], dict[str, str]]] = [
     ("ruff check", [PY, "-m", "ruff", "check", "."], {}),
     ("mypy (core, strict)", [PY, "-m", "mypy", "src/avispria/core"], {}),
     ("file length (<= 400 lines)", [PY, "scripts/check_file_length.py", "--root", "src"], {}),
-    ("pytest + coverage", [PY, "-m", "pytest"], CI_ENV),
+    # one fixed temporary folder, emptied at each run: pytest's own numbered folders and their
+    # "pytest-current" link can be refused on Windows ("Access is denied") after the tests passed
+    ("pytest + coverage", [PY, "-m", "pytest", f"--basetemp={TEMP}"], CI_ENV),
 ]
 
 

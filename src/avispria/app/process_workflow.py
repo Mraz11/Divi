@@ -367,6 +367,8 @@ def run_process(
             outputs = sorted({*outputs, *analysis_files(results_dir)})
         save_work(req.out_dir, record, "done")
 
+    if outcome.completed:
+        rep.step("Record")  # the photos' checksums: minutes for many photos on a hard disk
     provenance_path = write_provenance(
         out_dir=req.out_dir,
         started=started,
@@ -387,5 +389,6 @@ def run_process(
         left_out=sorted(leave_out),
         sun=light,
         profile=req.profile,
+        checksums=outcome.completed,
     )
     return ProcessOutcome(outcome.completed, outcome, zip_or_none, results_dir, provenance_path)

@@ -895,3 +895,28 @@ Plan step 7 (and decision 4: edits carry over by location).
   `divi analyse` prints the corrections. Steps far off the map (non-finite coordinates in the
   map's CRS) find nothing instead of failing.
 Next: plan step 8, the speed pass on MD's computer (targets in post-processing-plan.md §6).
+
+## Patch 0082: map-making that can be followed and stopped (2026-11-29)
+
+Found on MD's laptop (419 photos, preset detailed): the bar sat at 5% for 30 min (ODM's opensfm
+stage spans 5-25% and nothing inside it was shown; the log shows 23 min of DSP-SIFT features,
+then 4420 pairs at about 4.6 pairs/s); Cancel then hashed all 4.6 GB of photos for the provenance
+before the page came back; a closed Dīvi left ODM working (CREATE_NO_WINDOW: its own console).
+- `adapters/odm_progress`: `LogProgress(photos)` reads ODM stage lines and, inside opensfm,
+  OpenSfM's own (`running ".../opensfm" <command>`, "Extracting/Skip recomputing ... features
+  for image", "Matching N image pairs" then one DEBUG line per pair, "Starting reconstruction
+  with", "Adding ... to the reconstruction"; strings checked in OpenDroneMap/OpenSfM at the commit
+  ODM 3.6.2 builds, c5328439). Counted sub-steps get "n of N" and, after 20 s and 2%, the time
+  left from the rate so far; uncounted steps say "(12 min so far)". Shown at most every 2 s.
+- `adapters/proc_tree`: `start` (Popen + on Windows a job object with KILL_ON_JOB_CLOSE, so the
+  whole tree ends with Dīvi, even if killed), `stop` (job terminated; then the family is
+  suspended top-down and killed, three passes), `finished`, `stop_all` (atexit and NiceGUI
+  shutdown), `leftovers(folder, engine)`/`stop_leftovers` (command line names the maps folder AND
+  the program or command line is the engine's; never Dīvi or its parents). The old
+  `odm_local.running` never matched a real ODM (its command line has "--project-path X results").
+- `run_local` stops leftovers in the maps folder and says how many; an exit code of 4294967295/-1
+  without an [ERROR] line is explained as "ended from outside (Task Manager)"; work kept.
+- A stopped or failed run writes the provenance without photo checksums (sha256 null); a finished
+  run shows the step "Record" while it hashes.
+- `scripts/check.py`: pytest gets `--basetemp=<temp>/divi-pytest` (Windows refused
+  `pytest-current` after the tests had passed).

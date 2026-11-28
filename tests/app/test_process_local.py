@@ -5,13 +5,17 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
+import psutil
 import pytest
 
-from avispria.adapters.odm_local import DOCKER_OPTIONS, OdmInstall
+from avispria.adapters.odm_local import DOCKER_OPTIONS, OdmInstall, command
 from avispria.app import process_engines, process_workflow
 from avispria.app.process_engines import NoEngine, choose
 from avispria.app.process_work import load_work
@@ -103,6 +107,11 @@ def test_maps_are_made_without_webodm(tmp_path: Path, local: None) -> None:
     assert any("using ODM 3.6.2 in" in line and "no WebODM needed" in line for line in rep.lines)
     assert rep.done[-1] == (100.0, "finished")
     assert (25, "building the dense point cloud") in rep.done
+    # inside the long first step: what OpenSfM is doing, with its counts
+    assert (5, "finding features in the photos: 0 of 6 photos") in rep.done
+    assert (12, "matching photo pairs") in rep.done
+    assert (19, "finding the camera positions: 0 of 6 photos placed") in rep.done
+    assert "## Record" in rep.lines
     record = load_work(out)
     assert record.engine == "odm" and record.step == "done"
     provenance = json.loads(outcome.provenance_path.read_text(encoding="utf-8"))
@@ -136,8 +145,70 @@ def test_a_run_can_be_stopped(tmp_path: Path, local: None, monkeypatch: pytest.M
         folder=photo_folder(tmp_path), out_dir=tmp_path / "maps", resize_mp=None, cancel=stop
     )
     threading.Timer(1.5, stop.set).start()
-    outcome, _ = _run(req, odm)
+    outcome, rep = _run(req, odm)
     assert not outcome.completed and outcome.task.status == "CANCELED"
+    # what the engine started stopped too
+    child = int((tmp_path / "maps" / "results" / "fake_child.pid").read_text(encoding="utf-8"))
+    assert _gone(child)
+    # a stopped run is not followed by reading every photo again for its checksum
+    provenance = json.loads(outcome.provenance_path.read_text(encoding="utf-8"))
+    assert {i["sha256"] for i in provenance["inputs"]} == {None}
+    assert "## Record" not in rep.lines
+
+
+def _gone(pid: int, wait_s: float = 10.0) -> bool:
+    end = time.monotonic() + wait_s
+    while time.monotonic() < end:
+        try:
+            if psutil.Process(pid).status() == psutil.STATUS_ZOMBIE:
+                return True
+        except psutil.NoSuchProcess:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_an_engine_ended_from_outside_says_so(
+    tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odm = fake_install(tmp_path)
+    monkeypatch.setenv("FAKE_ODM_MODE", "killed")
+    req = ProcessRequest(folder=photo_folder(tmp_path), out_dir=tmp_path / "maps", resize_mp=None)
+    outcome, _ = _run(req, odm)
+    assert not outcome.completed
+    assert outcome.task.error.startswith("ODM was ended without an error message")
+    assert "continue the job" in outcome.task.error
+
+
+def test_engine_programs_left_in_the_folder_are_stopped_first(
+    tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odm = fake_install(tmp_path)
+    assert odm.root is not None
+    out = tmp_path / "maps"
+    images = out / "results" / "images"
+    images.mkdir(parents=True)
+    for name in ("DJI_9998.JPG", "DJI_9999.JPG"):
+        (images / name).write_bytes(b"x")
+    # an engine left working by a Dīvi that was closed (its command names the engine's folder)
+    left = subprocess.Popen(
+        [*command(odm, out, "results", {}), str(odm.root)],
+        cwd=odm.root,
+        env=dict(os.environ, FAKE_ODM_MODE="hang"),
+        stdout=subprocess.DEVNULL,
+    )
+    pid_file = out / "results" / "fake_child.pid"
+    end = time.monotonic() + 30
+    while not (pid_file.is_file() and pid_file.read_text(encoding="utf-8")):
+        assert time.monotonic() < end, "the left engine did not start"
+        time.sleep(0.05)
+    child = int(pid_file.read_text(encoding="utf-8"))
+    req = ProcessRequest(folder=photo_folder(tmp_path), out_dir=out, resize_mp=None)
+    outcome, rep = _run(req, odm)
+    left.wait(timeout=10)
+    assert _gone(child)
+    assert any("stopped 2 engine program(s) still working" in line for line in rep.lines)
+    assert outcome.completed
 
 
 def test_the_engine_is_chosen_as_asked(tmp_path: Path) -> None:

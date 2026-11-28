@@ -20,6 +20,7 @@ STEP_TEXT = {
     "Processing": "Making the maps (this takes a while)",
     "Downloading results": "Collecting the results",
     "Result quality": "Checking the result",
+    "Record": "Writing the record (checksums of the photos and maps)",
 }
 
 

@@ -51,7 +51,17 @@ The maps are made by **OpenDroneMap (ODM)**, on this computer. The first time, *
 and installs it for you, without administrator rights. After that Dīvi runs ODM directly: WebODM does
 not need to be installed or running. The photos go to `results/images` in the maps folder, ODM writes
 the maps next to them, and its log is `results/task_output.txt`. A job that stopped continues where it
-stopped (ODM skips the stages it finished). If you already use WebODM, it still works: without Dīvi's
+stopped (ODM skips the stages it finished).
+
+The first long step, *matching the photos and finding the camera positions*, can take an hour for
+400 photos on a laptop. Dīvi shows what it is doing inside it (features found in each photo, photo
+pairs matched, photos placed) and, once it can tell, the time left; any other long step shows how
+long it has been running. **Cancel** stops ODM and every program it started at once, and so does
+closing Dīvi: nothing keeps working unseen. If ODM was left working in a maps folder (by a Dīvi
+before this version), Dīvi stops it before it starts there again. Do not end ODM's programs in the
+Task Manager: use Cancel, then *Continue a job that stopped* to go on.
+
+If you already use WebODM, it still works: without Dīvi's
 engine, *Make maps* uses a running WebODM, and *Advanced, Engine* chooses one explicitly. ODM has no
 Mac version: on a Mac use WebODM.
 

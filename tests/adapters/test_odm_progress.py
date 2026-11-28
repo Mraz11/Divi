@@ -1,0 +1,80 @@
+# SPDX-FileCopyrightText: 2026 Dīvi contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Reading how far OpenDroneMap has got from its log (lines as ODM 3.6.2 writes them)."""
+
+from __future__ import annotations
+
+from avispria.adapters.odm_progress import LogProgress, duration
+
+TOOL = '"C:\\Users\\me\\ODM-3.6.2\\SuperBuild\\install\\bin\\opensfm\\bin\\opensfm"'
+WHERE = '"C:\\maps\\results\\opensfm"'
+STAMP = "2026-11-29 02:21:43,386"
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.t = 1000.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+def test_durations_read_naturally() -> None:
+    assert duration(20) == "under a minute"
+    assert duration(12 * 60) == "12 min"
+    assert duration(65 * 60) == "1 h 05 min"
+
+
+def test_stages_and_the_time_spent_in_a_long_one() -> None:
+    clock = Clock()
+    where = LogProgress(419, clock)
+    assert where.feed("[INFO]    Running openmvs stage")
+    assert where.now() == (25, "building the dense point cloud")
+    clock.t += 14 * 60
+    assert where.now() == (25, "building the dense point cloud (14 min so far)")
+    assert not where.feed("[INFO]    Running a_stage_dvi_does_not_know stage")
+
+
+def test_features_are_counted_and_the_time_left_estimated() -> None:
+    clock = Clock()
+    where = LogProgress(400, clock)
+    where.feed("[INFO]    Running opensfm stage")
+    assert where.feed(f"[INFO]    running {TOOL} detect_features {WHERE}")
+    for n in range(100):
+        clock.t += 3.0
+        where.feed(f"{STAMP} INFO: Extracting ROOT_DSPSIFT features for image DJI_{n:04d}.JPG")
+    percent, words = where.now()
+    assert percent == 5 + 7 * 100 / 400
+    # 100 photos in 5 minutes: 300 more take about 15
+    assert words == "finding features in the photos: 100 of 400 photos, about 15 min left"
+
+
+def test_pairs_and_the_reconstruction_are_counted() -> None:
+    clock = Clock()
+    where = LogProgress(6, clock)
+    where.feed(f"[INFO]    running {TOOL} match_features {WHERE}")
+    where.feed(f"{STAMP} INFO: Matching 4420 image pairs")
+    where.feed(f"{STAMP} INFO: Computing pair matching with 8 processes")
+    for _ in range(1330):
+        where.feed(
+            f"{STAMP} DEBUG: Matching DJI_1.JPG and DJI_2.JPG.  Matcher: FLANN (symmetric) "
+            "T-desc: 2.423 Matches: FAILED"
+        )
+    assert where.now()[1] == "matching photo pairs: 1330 of 4420 pairs"  # too soon to tell
+    clock.t += 5 * 60
+    assert where.now()[1].endswith(", about 12 min left")
+    where.feed(f"[INFO]    running {TOOL} reconstruct {WHERE}")
+    where.feed(f"{STAMP} INFO: Starting reconstruction with DJI_1.JPG and DJI_2.JPG")
+    where.feed(f"{STAMP} INFO: Adding DJI_3.JPG and DJI_4.JPG to the reconstruction")
+    where.feed(f"{STAMP} INFO: Adding DJI_5.JPG to the reconstruction")
+    assert where.now() == (19 + 5 * 5 / 6, "finding the camera positions: 5 of 6 photos placed")
+    where.feed(f"[INFO]    running {TOOL} create_tracks {WHERE}")
+    assert where.now() == (19, "linking the matches")
+
+
+def test_lines_of_another_step_do_not_count() -> None:
+    where = LogProgress(10, Clock())
+    where.feed(f"[INFO]    running {TOOL} reconstruct {WHERE}")
+    where.feed(f"{STAMP} INFO: Extracting ROOT_DSPSIFT features for image DJI_1.JPG")
+    where.feed(f"{STAMP} INFO: Matching 50 image pairs")
+    assert where.now() == (19, "finding the camera positions: 0 of 10 photos placed")

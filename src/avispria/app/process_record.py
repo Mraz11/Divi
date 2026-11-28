@@ -67,8 +67,12 @@ def write_provenance(
     left_out: Sequence[str] = (),
     sun: PhotoLight | None = None,
     profile: str = "forest",
+    checksums: bool = True,
 ) -> Path:
-    """Write ``divi_provenance.json`` (checksums of every input and output; no secrets)."""
+    """Write ``divi_provenance.json`` (checksums of every input and output; no secrets).
+
+    ``checksums=False`` (a run that stopped): the photos are listed without their checksums, so
+    a stop is not followed by minutes of reading every photo again."""
     record = {
         "tool": {"name": "divi", "version": __version__},
         "started": started,
@@ -98,7 +102,12 @@ def write_provenance(
             "issues": [asdict(i) for i in qa_issues],
         },
         "inputs": [
-            {"file": f.name, "bytes": f.stat().st_size, "sha256": sha256_of(f)} for f in files
+            {
+                "file": f.name,
+                "bytes": f.stat().st_size,
+                "sha256": sha256_of(f) if checksums else None,
+            }
+            for f in files
         ],
         "outputs": [
             {

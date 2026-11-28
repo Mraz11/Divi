@@ -2,15 +2,21 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A stand-in for OpenDroneMap's run.py: the same arguments, the same log lines, the same folders.
 
-``FAKE_ODM_MODE``: complete (default), fail (runs out of memory while texturing), hang (waits to
-be stopped). Each run appends its arguments to ``<project>/fake_odm_runs.txt``; a run in a folder
-where an earlier one stopped skips the finished stages, as ODM does.
+``FAKE_ODM_MODE``: complete (default), fail (runs out of memory while texturing), hang (starts a
+program of its own, as ODM does, then waits to be stopped; the program's number is written to
+``<project>/fake_child.pid``), killed (ends at once without a message, as when ended in the Task
+Manager). Each run appends its arguments to ``<project>/fake_odm_runs.txt``; a run in a folder
+where an earlier one stopped skips the finished stages, as ODM does. Inside the opensfm stage it
+writes OpenSfM's own lines (features per photo, the photo pairs, the reconstruction).
 """
 
 from __future__ import annotations
 
 import argparse
+import itertools
 import os
+import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -31,6 +37,26 @@ STAGES = (
     "odm_postprocess",
 )
 STATS = Path(__file__).resolve().parents[1] / "fixtures" / "odx" / "stats_brighton_standard.json"
+
+
+def opensfm_lines(project: Path, names: list[str]) -> None:
+    """What OpenSfM writes while it finds features, matches pairs and places the photos."""
+    tool = '"C:\\ODM\\SuperBuild\\install\\bin\\opensfm\\bin\\opensfm"'
+    where = f'"{project / "opensfm"}"'
+    stamp = "2026-01-01 10:00:00,000"
+    print(f"[INFO]    running {tool} detect_features {where}", flush=True)
+    for name in names:
+        print(f"{stamp} INFO: Extracting ROOT_DSPSIFT features for image {name}", flush=True)
+    pairs = list(itertools.pairwise(names))
+    print(f"[INFO]    running {tool} match_features {where}", flush=True)
+    print(f"{stamp} INFO: Matching {len(pairs)} image pairs", flush=True)
+    for one, two in pairs:
+        print(f"{stamp} DEBUG: Matching {one} and {two}.  Matcher: FLANN Matches: 9", flush=True)
+    print(f"[INFO]    running {tool} reconstruct {where}", flush=True)
+    if len(names) >= 2:
+        print(f"{stamp} INFO: Starting reconstruction with {names[0]} and {names[1]}", flush=True)
+    for name in names[2:]:
+        print(f"{stamp} INFO: Adding {name} to the reconstruction", flush=True)
 
 
 def main() -> int:
@@ -56,6 +82,7 @@ def main() -> int:
         print(f"[INFO]    Running {stage} stage", flush=True)
         if stage == "opensfm":
             (project / "opensfm").mkdir(exist_ok=True)
+            opensfm_lines(project, [p.name for p in photos])
             (project / "opensfm" / "reconstruction.json").write_text("[]", encoding="utf-8")
         if stage == "mvs_texturing" and mode == "fail":
             print(
@@ -63,7 +90,15 @@ def main() -> int:
             )
             print('File "C:\\ODM\\stages\\mvstex.py", line 119, in process', flush=True)
             return 3221226505 & 0xFF
+        if stage == "openmvs" and mode == "killed":
+            if os.name == "nt":
+                os._exit(-1)  # what TerminateProcess leaves: 4294967295
+            os.kill(os.getpid(), signal.SIGKILL)
         if stage == "openmvs" and mode == "hang":
+            child = subprocess.Popen(
+                [sys.executable, "-c", "import time; time.sleep(120)", str(project), os.getcwd()]
+            )
+            (project / "fake_child.pid").write_text(str(child.pid), encoding="utf-8")
             while True:
                 time.sleep(0.1)
         with done.open("a", encoding="utf-8") as handle:

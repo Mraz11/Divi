@@ -23,7 +23,7 @@ from typing import Literal
 
 import psutil
 
-from avispria.adapters import odm_local
+from avispria.adapters import odm_local, proc_tree
 from avispria.adapters.engine import EngineInfo, TaskOutcome, connect, describe
 from avispria.adapters.odm_install import PINNED
 from avispria.adapters.odm_local import OdmInstall
@@ -116,11 +116,9 @@ def run_local(
 ) -> TaskOutcome:
     """Make the maps with ODM in ``out_dir/results``; a run there before continues."""
     project = out_dir / RESULTS
-    if odm_local.running(project):
-        raise NoEngine(
-            "ODM is already making maps in this folder (an earlier start). Wait for it to finish, "
-            "or stop it in the Task Manager, then start again"
-        )
+    left = 0 if odm.root is None else proc_tree.stop_leftovers(out_dir, odm.root)
+    if left:  # Dīvi makes one set of maps at a time: these were left by an earlier start
+        info(f"stopped {left} engine program(s) still working in this folder from an earlier start")
     odm_local.place_photos(photos, project / "images", info)
     outcome = odm_local.run(
         odm,
@@ -130,6 +128,7 @@ def run_local(
         progress,
         should_cancel=should_cancel,
         log_file=project / "task_output.txt",
+        photos=len(photos),
     )
     if outcome.completed:
         odm_local.tidy(project)

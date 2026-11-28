@@ -10,7 +10,9 @@ same folders WebODM's results archive holds. On Linux the official Docker image 
 way. Run again in the same folder, ODM skips the steps that are finished, so a failed or stopped
 run continues where it stopped.
 
-Progress comes from ODM's own log ("Running opensfm stage" ...); every line is passed on.
+Progress comes from ODM's own log (``odm_progress``); every line is kept in the task log. ODM
+and every program it starts run as one family (``proc_tree``): Cancel, or Dīvi closing, ends all
+of it.
 """
 
 from __future__ import annotations
@@ -24,33 +26,15 @@ import sys
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
-from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
-import psutil
-
+from avispria.adapters import proc_tree
 from avispria.adapters.engine import TaskOutcome, explain_failure
+from avispria.adapters.odm_progress import LogProgress
 
 DOCKER_IMAGE = "opendronemap/odm"
 OPTION = re.compile(r"add_argument\(\s*'--([a-z0-9][a-z0-9-]*)'")
-STAGE = re.compile(r"Running (\w+) stage")
-# where each step starts, in percent of the whole run, and what it does in words
-STAGES: dict[str, tuple[float, str]] = {
-    "dataset": (0, "reading the photos"),
-    "split": (4, "reading the photos"),
-    "merge": (4, "reading the photos"),
-    "opensfm": (5, "matching the photos and finding the camera positions"),
-    "openmvs": (25, "building the dense point cloud"),
-    "odm_filterpoints": (50, "cleaning the point cloud"),
-    "odm_meshing": (52, "building the surface"),
-    "mvs_texturing": (60, "colouring the surface with the photos"),
-    "odm_georeferencing": (70, "placing the model on the map"),
-    "odm_dem": (80, "making the surface and ground models"),
-    "odm_orthophoto": (90, "making the orthophoto"),
-    "odm_report": (98, "writing the engine's report"),
-    "odm_postprocess": (99, "finishing"),
-}
 # what a finished run leaves that Dīvi does not use: removed so a project does not keep
 # tens of gigabytes (WebODM's results archive does not hold them either)
 WORK_FOLDERS = (
@@ -62,6 +46,8 @@ WORK_FOLDERS = (
     "submodels",
 )
 TAIL = 60
+ENDED_FROM_OUTSIDE = (4294967295, -1, -9)  # Windows TerminateProcess; a POSIX kill
+SHOW_EVERY_S = 2.0  # the screen hears of new counts at most this often
 
 
 class OdmError(RuntimeError):
@@ -287,33 +273,6 @@ def place_photos(photos: Sequence[Path], images: Path, info: Callable[[str], Non
         info(f"{linked + copied} photos given to the engine ({copied} copied, {linked} linked)")
 
 
-def running(project: Path) -> bool:
-    """Is an ODM already working on ``project`` (a second one would spoil both)?"""
-    wanted = str(project.resolve())
-    for proc in psutil.process_iter(["cmdline"]):
-        try:
-            line = " ".join(proc.info["cmdline"] or [])
-        except (psutil.Error, TypeError):
-            continue
-        if "run.py" in line and wanted in line:
-            return True
-    return False
-
-
-def _stop(proc: subprocess.Popen[str]) -> None:
-    """Stop ODM and every program it started (the matching, the dense cloud, ...)."""
-    try:
-        parent = psutil.Process(proc.pid)
-        children = parent.children(recursive=True)
-    except psutil.Error:
-        children = []
-    for child in children:
-        with suppress(psutil.Error):
-            child.kill()
-    with suppress(OSError):
-        proc.kill()
-
-
 def run(
     install: OdmInstall,
     root: Path,
@@ -323,13 +282,14 @@ def run(
     *,
     should_cancel: Callable[[], bool] | None = None,
     log_file: Path | None = None,
+    photos: int = 0,
 ) -> TaskOutcome:
     """Run ODM on ``root/name`` until it finishes, fails or is stopped."""
     cmd = command(install, root, name, options)
     env = dict(os.environ, ODM_NONINTERACTIVE="1", PYTHONUNBUFFERED="1")
     started = time.time()
     try:
-        proc = subprocess.Popen(
+        proc = proc_tree.start(
             cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -356,6 +316,8 @@ def run(
     tail: list[str] = []
     cancelled = False
     log = log_file.open("w", encoding="utf-8") if log_file is not None else None
+    where = LogProgress(photos)
+    shown, said = 0.0, (-1.0, "")
     progress(0.0, "starting")
     try:
         while True:
@@ -365,20 +327,26 @@ def run(
                 line = ""
             if line is None:
                 break
+            changed = False
             if line:
                 if log is not None:
                     log.write(line + "\n")
                 tail = [*tail[-(TAIL - 1) :], line]
-                if (found := STAGE.search(line)) and found.group(1) in STAGES:
-                    at, words = STAGES[found.group(1)]
-                    progress(at, words)
+                changed = where.feed(line)
+            now = time.monotonic()
+            if changed or now - shown >= SHOW_EVERY_S:
+                state = where.now()
+                if changed or state != said:
+                    progress(*state)
+                    shown, said = now, state
             if should_cancel is not None and should_cancel():
                 cancelled = True
-                _stop(proc)
+                proc_tree.stop(proc)
                 break
         code = proc.wait()
         reader.join(timeout=5)
     finally:
+        proc_tree.finished(proc)
         if log is not None:
             log.close()
         if proc.stdout is not None:
@@ -389,9 +357,14 @@ def run(
     if code == 0:
         progress(100.0, "finished")
         return TaskOutcome("", True, "COMPLETED", "", seconds, tail)
-    return TaskOutcome(
-        "", False, "FAILED", explain_failure(f"ODM stopped (exit code {code})", tail), seconds, tail
-    )
+    error = f"ODM stopped (exit code {code})"
+    if code in ENDED_FROM_OUTSIDE and not any("[ERROR]" in line for line in tail):
+        error = (
+            f"ODM was ended without an error message (exit code {code}), as when its programs "
+            "are ended in the Task Manager. The work done so far is kept: continue the job to go "
+            "on from where it stopped"
+        )
+    return TaskOutcome("", False, "FAILED", explain_failure(error, tail), seconds, tail)
 
 
 def tidy(project: Path) -> None:
