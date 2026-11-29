@@ -21,6 +21,7 @@ from forestscene import scene
 
 pytestmark = [pytest.mark.anyio, pytest.mark.nicegui_main_file("tests/ui/ui_main.py")]
 LONG = 100
+APPLY = 900  # retries (90 s): Apply runs every analysis again, slow on a laptop
 
 
 @pytest.fixture
@@ -76,7 +77,7 @@ async def test_buildings(user: User, maps: Path) -> None:
     user.find(marker="buildings-undo").click()
     user.find(marker="buildings-redo").click()
     user.find(marker="buildings-apply").click()
-    await user.should_see("The corrections are in the numbers now.", retries=LONG)
+    await user.should_see("The corrections are in the numbers now.", retries=APPLY)
     # the page opened again and built (it no longer waits): only then may the test end
     await user.should_see("include these", retries=LONG)
 
@@ -133,7 +134,7 @@ async def test_symptoms(user: User, maps: Path) -> None:
     _click(user, lon + 0.01, lat)
     await user.should_see("No tree there", retries=LONG)
     user.find(marker="symptoms-apply").click()
-    await user.should_see("The corrections are in the numbers now.", retries=LONG)
+    await user.should_see("The corrections are in the numbers now.", retries=APPLY)
     # the page opened again and built (it no longer waits): only then may the test end
     await user.should_see("include these", retries=LONG)
     inv = json.loads((maps / "results" / "analysis" / "inventory_summary.json").read_text("utf-8"))

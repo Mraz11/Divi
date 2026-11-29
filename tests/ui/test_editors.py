@@ -22,6 +22,7 @@ from forestscene import scene
 
 pytestmark = [pytest.mark.anyio, pytest.mark.nicegui_main_file("tests/ui/ui_main.py")]
 LONG = 100
+APPLY = 900  # retries (90 s): Apply runs every analysis again, slow on a laptop
 
 
 @pytest.fixture
@@ -70,7 +71,7 @@ async def test_trees_are_corrected_on_the_map_and_applied(user: User, maps: Path
     user.find(marker="tree-save").click()
     await user.should_see("1 changed", retries=LONG)
     user.find(marker="tree-apply").click()
-    await user.should_see("The corrections are in the numbers now.", retries=LONG)
+    await user.should_see("The corrections are in the numbers now.", retries=APPLY)
     # the page opened again and built (it no longer waits): only then may the test end
     await user.should_see("include these", retries=LONG)
     rows = list(
@@ -117,7 +118,7 @@ async def test_ground_is_marked_drawn_and_removed(user: User, maps: Path) -> Non
     _click(user, lon + 0.01, lat)
     await user.should_see("No mark there", retries=LONG)
     user.find(marker="ground-apply").click()
-    await user.should_see("The corrections are in the numbers now.", retries=LONG)
+    await user.should_see("The corrections are in the numbers now.", retries=APPLY)
     # the page opened again and built (it no longer waits): only then may the test end
     await user.should_see("include these", retries=LONG)
     summary = json.loads((maps / "results" / "canopy" / "canopy_summary.json").read_text("utf-8"))
@@ -189,7 +190,7 @@ async def test_land_cover_is_painted_previewed_and_applied(user: User, maps: Pat
     user.find(marker="limits-profile").click()
     user.find(marker="show-confidence").click()
     user.find(marker="cover-apply").click()
-    await user.should_see("The corrections are in the numbers now.", retries=LONG)
+    await user.should_see("The corrections are in the numbers now.", retries=APPLY)
     # the page opened again and built (it no longer waits): only then may the test end
     await user.should_see("include these", retries=LONG)
     summary = json.loads(
