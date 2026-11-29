@@ -77,7 +77,8 @@ async def test_buildings(user: User, maps: Path) -> None:
     user.find(marker="buildings-redo").click()
     user.find(marker="buildings-apply").click()
     await user.should_see("The corrections are in the numbers now.", retries=LONG)
-    await user.should_see("Correct the buildings", retries=LONG)
+    # the page opened again and built (it no longer waits): only then may the test end
+    await user.should_see("include these", retries=LONG)
 
 
 async def test_roads(user: User, maps: Path) -> None:
@@ -133,7 +134,8 @@ async def test_symptoms(user: User, maps: Path) -> None:
     await user.should_see("No tree there", retries=LONG)
     user.find(marker="symptoms-apply").click()
     await user.should_see("The corrections are in the numbers now.", retries=LONG)
-    await user.should_see("Checked by hand", retries=LONG)
+    # the page opened again and built (it no longer waits): only then may the test end
+    await user.should_see("include these", retries=LONG)
     inv = json.loads((maps / "results" / "analysis" / "inventory_summary.json").read_text("utf-8"))
     assert inv["symptoms"]["checked_by_hand"]["healthy"] == 1
 

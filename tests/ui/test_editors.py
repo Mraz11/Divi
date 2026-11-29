@@ -71,7 +71,8 @@ async def test_trees_are_corrected_on_the_map_and_applied(user: User, maps: Path
     await user.should_see("1 changed", retries=LONG)
     user.find(marker="tree-apply").click()
     await user.should_see("The corrections are in the numbers now.", retries=LONG)
-    await user.should_see("Correct the trees", retries=LONG)  # the page, opened again
+    # the page opened again and built (it no longer waits): only then may the test end
+    await user.should_see("include these", retries=LONG)
     rows = list(
         csv.DictReader((maps / "results" / "analysis" / "trees.csv").read_text().splitlines())
     )
@@ -117,7 +118,8 @@ async def test_ground_is_marked_drawn_and_removed(user: User, maps: Path) -> Non
     await user.should_see("No mark there", retries=LONG)
     user.find(marker="ground-apply").click()
     await user.should_see("The corrections are in the numbers now.", retries=LONG)
-    await user.should_see("Correct the ground", retries=LONG)
+    # the page opened again and built (it no longer waits): only then may the test end
+    await user.should_see("include these", retries=LONG)
     summary = json.loads((maps / "results" / "canopy" / "canopy_summary.json").read_text("utf-8"))
     assert summary["ground_edits"]["ground_points"] == 1
 
@@ -188,7 +190,8 @@ async def test_land_cover_is_painted_previewed_and_applied(user: User, maps: Pat
     user.find(marker="show-confidence").click()
     user.find(marker="cover-apply").click()
     await user.should_see("The corrections are in the numbers now.", retries=LONG)
-    await user.should_see("Correct the land cover", retries=LONG)
+    # the page opened again and built (it no longer waits): only then may the test end
+    await user.should_see("include these", retries=LONG)
     summary = json.loads(
         (maps / "results" / "analysis" / "surface_summary.json").read_text("utf-8")
     )

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -207,7 +208,9 @@ def test_engine_programs_left_in_the_folder_are_stopped_first(
     outcome, rep = _run(req, odm)
     left.wait(timeout=10)
     assert _gone(child)
-    assert any("stopped 2 engine program(s) still working" in line for line in rep.lines)
+    # two programs (four on Windows, where a virtual environment's python.exe starts the real one)
+    stopped = [re.search(r"stopped (\d+) engine program\(s\) still working", x) for x in rep.lines]
+    assert next(int(m.group(1)) for m in stopped if m) in (2, 4)
     assert outcome.completed
 
 

@@ -67,9 +67,13 @@ def _start(args: list[str], api: Any = None) -> tuple[subprocess.Popen[str], int
 
 
 def _done(proc: subprocess.Popen[str]) -> None:
-    proc.wait(timeout=10)
-    if proc.stdout is not None:
-        proc.stdout.close()
+    try:
+        if proc.poll() is None:
+            proc_tree.stop_pid(proc.pid)
+        proc.wait(timeout=10)
+    finally:
+        if proc.stdout is not None:
+            proc.stdout.close()
 
 
 def _gone(pid: int, wait_s: float = 10.0) -> bool:
@@ -145,9 +149,12 @@ def test_engine_programs_left_in_a_folder_are_found_and_stopped(tmp_path: Path) 
     not_engine, _ = _start([str(folder / "notes.txt")])  # names the folder, but not the engine
     try:
         found = {p.pid for p in proc_tree.leftovers(folder, engine)}
-        assert found == {mine.pid, child}
-        assert proc_tree.stop_leftovers(folder, engine) == 2
-        assert _gone(mine.pid) and _gone(child)
+        # on Windows a virtual environment's python.exe starts the real one: two per program
+        assert {mine.pid, child} <= found and len(found) in (2, 4)
+        others = {p.pid for p in proc_tree.family(elsewhere.pid) + proc_tree.family(not_engine.pid)}
+        assert not found & others
+        assert proc_tree.stop_leftovers(folder, engine) == len(found)
+        assert all(_gone(pid) for pid in found)
         assert elsewhere.poll() is None and not_engine.poll() is None
     finally:
         for proc in (elsewhere, not_engine):
