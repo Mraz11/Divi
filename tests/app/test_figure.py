@@ -94,7 +94,7 @@ def test_the_preview_is_the_same_layout_at_screen_resolution(results: Path) -> N
 
 def test_crowns_need_measured_maps(tmp_path: Path) -> None:
     bare, _ = scene(tmp_path)
-    with pytest.raises(FigureError, match="no tree crowns yet"):
+    with pytest.raises(FigureError, match="Tree crowns not outlined yet"):
         draw(FigureSpec("orthophoto", dpi=72, crowns=True), bare)
 
 

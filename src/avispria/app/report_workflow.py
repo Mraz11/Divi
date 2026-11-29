@@ -3,9 +3,10 @@
 """The Report engine: one report per project, saved in its maps folder.
 
 The report (``divi_report.html``) gathers what every engine left on disk: the key numbers with
-their ranges, pictures of the maps, the methods written from the records, the quality warnings,
-how the maps were made and where the files are, the limits, and how to cite Dīvi. It is one file
-with nothing fetched from the internet; printing it from a browser makes the PDF.
+their ranges, the maps chosen for it with their numbers, the methods written from the records,
+the quality warnings, how the maps were made and where the files are, the limits, and how to
+cite Dīvi. It is one file with nothing fetched from the internet; printing it from a browser
+makes the PDF.
 """
 
 from __future__ import annotations

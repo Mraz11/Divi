@@ -161,8 +161,18 @@ Mac version: on a Mac use WebODM.
   the resolution and the format, add a title, legend, north arrow, scale bar and grid, look at the
   preview, then save (to `export/figures/`).
 - **Report** makes one report of the project (`divi_report.html` in the maps folder; print it to PDF
-  from the browser): results with ranges, pictures, methods, quality checks, where the files are, the limits
-  to state with your results, and how to cite Dīvi.
+  from the browser): results with ranges, the maps you choose, methods, quality checks, where the
+  files are, the limits to state with your results, and how to cite Dīvi. Under *Maps in the
+  report*, tick any map the project has: the orthophoto, heights and ground, land cover and its
+  confidence, heat, every colour index, and the outlines of buildings, roads, water, bare land and
+  tree crowns drawn on the orthophoto (the choice is kept in `report_maps.json`). Each map comes
+  with its legend, north arrow and scale bar, and its numbers worked out from the full-resolution
+  file: area, cells, minimum, 5th/25th/50th/75th/95th percentiles, mean, standard deviation and
+  maximum; canopy height also by height band; every land cover class in m², ha and %; and for
+  outlines how many, their total and typical size, heights, widths and lengths. A surface model
+  too big to read at once is read block by block: its percentiles are then exact to within a
+  20,000th of its range, and the report says so. The numbers are kept in
+  `results/analysis/map_stats.json` until a map changes. The report fits a phone screen too.
 
 ## Projects
 

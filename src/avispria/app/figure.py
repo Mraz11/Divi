@@ -22,6 +22,7 @@ import shapely
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colors import LinearSegmentedColormap, ListedColormap
 from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
 from pyproj import Transformer
 from rasterio.enums import Resampling
@@ -193,17 +194,34 @@ def _scale_bar(ax: Any, bounds: Any, size: float) -> None:
     )
 
 
-def _crowns(ax: Any, results: Path, crs: Any) -> None:
-    path = results / "canopy" / "crowns.geojson"
-    if not path.is_file():
-        raise FigureError("There are no tree crowns yet: run the analyses first (step 5, Analyse).")
-    found = json.loads(path.read_text(encoding="utf-8"))
+OUTLINE_STYLES: dict[str, tuple[str, str, float, str]] = {  # file, colour, line width, label
+    "crowns": ("canopy/crowns.geojson", "#39ff14", 0.5, "Tree crowns"),
+    "buildings": ("analysis/buildings.geojson", "#ff4d4d", 0.8, "Buildings"),
+    "roads": ("analysis/roads.geojson", "#f2f2f2", 0.6, "Roads"),
+    "water": ("analysis/water.geojson", "#33b5ff", 0.8, "Water"),
+    "bare_land": ("analysis/bare_land.geojson", "#ffb000", 0.7, "Bare land"),
+}
+
+
+def _outlines(ax: Any, results: Path, crs: Any, keys: tuple[str, ...]) -> list[Line2D]:
+    """Draw the outlines named by ``keys`` on top; their legend entries."""
     move = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
-    for feature in found.get("features", []):
-        geom = shapely.geometry.shape(feature["geometry"])
-        for part in getattr(geom, "geoms", [geom]):
-            xs, ys = move.transform(*part.exterior.xy)
-            ax.plot(xs, ys, color="#39ff14", lw=0.5, zorder=3)
+    handles = []
+    for key in keys:
+        rel, colour, width, label = OUTLINE_STYLES[key]
+        path = results / rel
+        if not path.is_file():
+            raise FigureError(
+                f"{label} not outlined yet: run the analyses first (step 5, Analyse)."
+            )
+        found = json.loads(path.read_text(encoding="utf-8"))
+        for feature in found.get("features", []):
+            geom = shapely.geometry.shape(feature["geometry"])
+            for part in getattr(geom, "geoms", [geom]):
+                xs, ys = move.transform(*part.exterior.xy)
+                ax.plot(xs, ys, color=colour, lw=width, zorder=3)
+        handles.append(Line2D([], [], color=colour, lw=max(width, 1.2), label=label))
+    return handles
 
 
 def _present(data: np.ndarray, info: LayerInfo) -> list[str]:
@@ -287,8 +305,10 @@ def draw(spec: FigureSpec, results: Path, dpi: int | None = None) -> Figure:
             data, extent=extent, cmap=cmap, vmin=low, vmax=high, interpolation="antialiased"
         )
     image.set_rasterized(True)
-    if spec.crowns:
-        _crowns(ax, results, crs)
+    keys = tuple(k for k in spec.outlines if k in OUTLINE_STYLES)
+    if spec.crowns and "crowns" not in keys:
+        keys = ("crowns", *keys)
+    handles = _outlines(ax, results, crs, keys) if keys else []
     ax.set_xlim(bounds.left, bounds.right)
     ax.set_ylim(bounds.bottom, bounds.top)
     ax.set_aspect("equal")
@@ -303,6 +323,8 @@ def draw(spec: FigureSpec, results: Path, dpi: int | None = None) -> Figure:
         ax.set_yticks([])
     if spec.legend:
         _legend(fig, ax, image, data, info, size)
+        if handles and info.kind != "classes":
+            ax.legend(handles=handles, loc="lower right", fontsize=size * 0.85, framealpha=0.85)
     if spec.north_arrow:
         _north_arrow(ax, size)
     if spec.scale_bar:

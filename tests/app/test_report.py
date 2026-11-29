@@ -2,20 +2,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The Report engine: the words, the pictures and the one file, from what the engines left."""
 
-import io
 import json
 from pathlib import Path
 
-import numpy as np
 import pytest
-import rasterio
-from PIL import Image
-from rasterio.transform import from_origin
 
 from avispria.app.engines import Links
 from avispria.app.inventory_workflow import TreeInputs
-from avispria.app.report_data import LONGEST_PX, gather, ortho_picture
+from avispria.app.report_data import gather
 from avispria.app.report_html import render
+from avispria.app.report_maps import CHOICE_FILE, DEFAULT, available, choose, chosen
 from avispria.app.report_workflow import write_record
 from avispria.app.surface_workflow import run_analysis
 from avispria.core.report_text import (
@@ -84,8 +80,11 @@ def measured(tmp_path: Path) -> Path:
 
 def test_a_measured_project_gets_its_numbers_methods_and_references(measured: Path) -> None:
     data = gather(Links(maps_folder=str(measured)), "Sal")
-    assert data.missing == [] and next(c for c, _ in data.pictures) == "Orthophoto"
-    assert len(data.pictures) == 3 and data.states[-1].detail == "This report"
+    assert data.missing == [] and data.maps[0].key == "orthophoto"
+    assert data.states[-1].detail == "This report"
+    keys = [m.key for m in data.maps]
+    assert keys[:3] == ["orthophoto", "chm", "landcover"]  # the default choice, as there is
+    assert all(m.png[:4] == b"\x89PNG" and m.numbers for m in data.maps)
     rows = {
         what: value for what, value, _ in key_numbers(data.canopy, data.surface, data.inventory)
     }
@@ -112,8 +111,12 @@ def test_a_measured_project_gets_its_numbers_methods_and_references(measured: Pa
         "212 photos",
         "Processing time: 5,400 s",
         "dsm, dtm",
-        'class="legend"',
         "Chave",
+        "95th percentile",  # under the canopy height map
+        "Area by height",
+        "tree canopy",  # a land cover class with its area
+        "@media (max-width:640px)",  # fits a phone
+        'data-label="Value"',
     ):
         assert expected in html, expected
 
@@ -122,38 +125,32 @@ def test_unreadable_files_are_named_not_fatal(measured: Path) -> None:
     results = measured / "results"
     (results / "canopy" / "canopy_summary.json").write_text("{broken", "utf-8")
     (results / "analysis" / "surface_summary.json").write_text("[1, 2]", "utf-8")
-    (results / "analysis" / "landcover_preview.png").write_bytes(b"not a picture")
+    (results / "analysis" / "landcover.tif").write_bytes(b"not a map")
     data = gather(Links(maps_folder=str(measured)))
-    assert data.missing == ["canopy_summary.json", "surface_summary.json", "landcover_preview.png"]
+    assert data.missing == ["canopy_summary.json", "surface_summary.json", "Land cover"]
     html = write_record(Links(maps_folder=str(measured))).read_text("utf-8")
     assert "canopy_summary.json could not be read" in html and "Unnamed project" in html
 
 
-def _ortho(path: Path, data: np.ndarray) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with rasterio.open(
-        path,
-        "w",
-        driver="GTiff",
-        height=data.shape[1],
-        width=data.shape[2],
-        count=data.shape[0],
-        dtype=str(data.dtype),
-        crs="EPSG:32646",
-        transform=from_origin(500_000, 2_600_000, 1, 1),
-    ) as dst:
-        dst.write(data)
-    return path
-
-
-@pytest.mark.parametrize("bands", [1, 3, 4])
-def test_ortho_pictures_are_small_whatever_the_raster(tmp_path: Path, bands: int) -> None:
-    big = np.random.default_rng(0).integers(0, 4000, (bands, 300, 3000), dtype=np.uint16)
-    png = ortho_picture(_ortho(tmp_path / "o.tif", big))
-    with Image.open(io.BytesIO(png)) as image:
-        assert max(image.size) <= LONGEST_PX and image.mode == "RGBA"
+def test_the_maps_chosen_go_in_with_their_numbers(measured: Path) -> None:
+    results = measured / "results"
+    keys = [c.key for c in available(results)]
+    assert {"dsm", "ground_sigma", "outlines:crowns"} <= set(keys)
+    assert keys.index("orthophoto") < keys.index("chm") < keys.index("outlines:crowns")
+    choose(measured, ["dsm", "outlines:crowns", "landcover_preview", "no such map"])
+    assert chosen(measured) == ["dsm", "outlines:crowns", "landcover_preview", "no such map"]
+    data = gather(Links(maps_folder=str(measured)))
+    assert [m.key for m in data.maps] == ["dsm", "outlines:crowns"]  # the others are not maps
+    html = render(data)
+    assert "Surface height (DSM)" in html and "Tree crowns on the orthophoto" in html
+    assert "How many" in html and "Every cell counted; percentiles exact." in html
+    choose(measured, [])
+    assert gather(Links(maps_folder=str(measured))).maps == []
+    (measured / CHOICE_FILE).write_text("{broken", "utf-8")
+    assert chosen(measured) == list(DEFAULT)
+    assert available(None) == [] and available(measured / "nothing") == []
 
 
 def test_a_project_without_maps_has_no_files_to_read() -> None:
     data = gather(Links(plan_files=("a.kmz",)))
-    assert data.provenance is None and data.pictures == [] and "Unnamed project" in render(data)
+    assert data.provenance is None and data.maps == [] and "Unnamed project" in render(data)

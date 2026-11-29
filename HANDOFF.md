@@ -982,3 +982,26 @@ p95 10.9 m, ~6,700 crowns, ground seen 34%, 32 water bodies (canal and ponds), 5
   twice the tile's detail (`_corner`), so GDAL uses the overviews.
 Known: a road ramp up to a bridge and grey heaps can still come out as buildings; water under
 floating weed looks like grass (both correctable by hand).
+
+## Patch 0087: the report: choose the maps, each with its exact numbers; fits a phone (2026-11-29)
+
+The report had three fixed pictures (orthophoto, CHM preview PNG, land cover preview PNG).
+- `app/report_maps.py`: `available(results)` (every `figure.layers` key but the land cover
+  preview, plus `outlines:<key>` for each outline file, on the orthophoto; grouped by `GROUPS`),
+  `chosen`/`choose` (`<maps folder>/report_maps.json`, `DEFAULT` until chosen), `report_maps`
+  (each drawn by `figure.draw`, 170 mm at 130 dpi, legend, north arrow, scale bar, no grid).
+- `figure.py`: `FigureSpec.outlines` and `OUTLINE_STYLES` (crowns, buildings, roads, water,
+  bare land) with a legend; `crowns=True` still works.
+- `core/map_stats.py`: `spread` (exact), `Streamed` (two passes block by block: Chan et al.
+  merge for mean/sd, 20,000-bin histogram for percentiles interpolated like numpy, within one
+  bin), `class_areas`, `height_bands`. `app/map_stats.py`: `raster_numbers` (whole below 20 M
+  cells, else block by block; rgb: size, cell, area with alpha), `outline_numbers` (areas in the
+  map CRS, height/width/length/diameter/floors, kinds); cached in `analysis/map_stats.json` by
+  file size + mtime. `core/report_tables.py` turns them into rows (cm for m, m² and ha).
+- `report_html`: one map per row with its tables; every `td` has `data-label`; under 640 px the
+  tables stack (two-column tables stay one line per row), paddings shrink, the print button is
+  full width. Checked at iPhone 13 width: no sideways scrolling.
+- `report_data`: `pictures`, `PICTURES`, `ortho_picture` removed; `ReportData.maps`.
+- `surface_workflow._polygons`: one feature per id (its pieces as a MultiPolygon); roofs drop
+  slivers under 1 m² cut off from the roof (the stand-in had 59 outlines for 58 buildings).
+- Report page: "Maps in the report" checkboxes by group, All maps / None.

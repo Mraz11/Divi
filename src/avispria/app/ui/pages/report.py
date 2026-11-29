@@ -9,6 +9,7 @@ from pathlib import Path
 from nicegui import ui
 
 from avispria.app.engines import RECORD_FILE
+from avispria.app.report_maps import GROUPS, available, choose, chosen
 from avispria.app.ui import projects
 from avispria.app.ui.after_job import save_record
 from avispria.app.ui.files import open_in_browser, open_in_file_manager
@@ -44,6 +45,48 @@ def _engine_table() -> None:
     ui.table(columns=columns, rows=rows, row_key="n").classes("w-full").mark("engine-table")
 
 
+def _map_chooser() -> None:
+    """Every map the project has, to tick for the report; the choice is kept in the maps folder."""
+    links = projects.links()
+    folder = Path(links.maps_folder) if links.maps_folder else None
+    choices = available(links.results) if folder is not None else []
+    with ui.card().classes("w-full").mark("report-maps"):
+        ui.label("Maps in the report").classes("font-bold")
+        if folder is None or not choices:
+            ui.label("Make maps first: every map you can put in the report is listed here.")
+            return
+        ui.label(
+            "Each map comes with its legend, a north arrow, a scale bar and its numbers, worked "
+            "out from the full-resolution file: areas, percentiles, mean and spread, every land "
+            "cover class, every set of outlines. Your choice is kept for the next report."
+        ).classes("text-sm av-muted")
+        picked = set(chosen(folder))
+        boxes: dict[str, ui.checkbox] = {}
+
+        def keep() -> None:
+            choose(folder, [c.key for c in choices if boxes[c.key].value])
+
+        for group in GROUPS:
+            members = [c for c in choices if c.group == group]
+            if not members:
+                continue
+            ui.label(group).classes("av-group-title")
+            with ui.row().classes("gap-x-4 gap-y-0 flex-wrap"):
+                for c in members:
+                    boxes[c.key] = ui.checkbox(
+                        c.title, value=c.key in picked, on_change=lambda _: keep()
+                    ).mark(f"report-map-{c.key}")
+
+        def every(value: bool) -> None:
+            for box in boxes.values():
+                box.value = value
+            keep()
+
+        with ui.row().classes("gap-2"):
+            ui.button("All maps", on_click=lambda: every(True)).props("no-caps flat dense")
+            ui.button("None", on_click=lambda: every(False)).props("no-caps flat dense")
+
+
 async def report_page() -> None:
     with frame("Report"):
         found = projects.current()
@@ -52,16 +95,17 @@ async def report_page() -> None:
         ).mark("report-project")
         ui.label(f"One pipeline: {diagram()}.").classes("text-sm av-muted")
         _engine_table()
+        _map_chooser()
         with ui.row().classes("gap-2 items-center"):
             save = ui.button("Make the report", icon="description").props("no-caps size=lg")
             save.mark("save-record")
         box = ui.column().classes("w-full gap-2").mark("record-result")
         ui.label(
             "The report is one file in the maps folder (divi_report.html): the results with their "
-            "ranges, pictures of the maps, the methods, the quality checks, how the maps were "
-            "made, the limits and the citation. It opens in any browser without the internet; "
-            "print it from there to make a PDF. Make it again after any change: it is rewritten "
-            "each time."
+            "ranges, the maps you chose with their numbers, the methods, the quality checks, how "
+            "the maps were made, the limits and the citation. It opens in any browser, on a "
+            "computer or a phone, without the internet; print it from there to make a PDF. Make "
+            "it again after any change: it is rewritten each time."
         ).classes("text-sm av-muted")
         with ui.card().classes("w-full"):
             ui.label("Limits to state with your results").classes("font-bold")

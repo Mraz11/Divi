@@ -65,6 +65,7 @@ from avispria.core.surface import SurfaceResult, analyse_surface
 ANALYSIS_DIR = "analysis"
 WATER_FILE, BARE_FILE = "water.geojson", "bare_land.geojson"
 RECTANGLE_FILL = 0.75  # a roof filling this much of its enclosing rectangle is drawn as it
+SLIVER_M2 = 1.0  # a piece of a roof smaller than this, cut off from the rest, is left out
 STREAM_ELONGATION = 5.0  # water this many times longer than wide: a canal, stream or river
 SHADE_HOUR = 14  # street shade is reported for 14:00, the hottest hour, on the flight day
 
@@ -144,18 +145,29 @@ def _polygons(
     path: Path,
     roofs: bool = False,
 ) -> Path:
-    """One feature per piece of ``labels`` (records by label); ``roofs``: drawn as roofs are."""
-    features = []
+    """One feature per label of ``labels`` (records by label), its pieces together; ``roofs``:
+    drawn as roofs are, without slivers of a cell or two cut off from the roof."""
+    cell = abs(grid.a)
+    parts: dict[int, list[shapely.Geometry]] = {}
     for geometry, value in shapes(labels.astype(np.int32), mask=labels > 0, transform=grid):
-        props = records.get(int(value))
-        if props is not None:
-            if roofs:
-                geometry = squared(geometry, abs(grid.a))
-            else:  # the 0.5 m cell steps smoothed away
-                shape = shapely.geometry.shape(geometry).simplify(abs(grid.a) / 2)
-                geometry = dict(shapely.geometry.mapping(shape)) if not shape.is_empty else geometry
-            outline = transform_geom(crs, "EPSG:4326", geometry, precision=7)
-            features.append({"type": "Feature", "geometry": outline, "properties": props})
+        if int(value) in records:
+            parts.setdefault(int(value), []).append(shapely.geometry.shape(geometry))
+    features = []
+    for value, found in parts.items():
+        if roofs:
+            biggest = max(g.area for g in found)
+            kept = [g for g in found if g.area >= min(biggest, SLIVER_M2)]
+            found = [
+                shapely.geometry.shape(squared(shapely.geometry.mapping(g), cell)) for g in kept
+            ]
+        else:  # the 0.5 m cell steps smoothed away
+            found = [g.simplify(cell / 2) for g in found]
+        found = [g for g in found if not g.is_empty]
+        if not found:
+            continue
+        shape = found[0] if len(found) == 1 else shapely.MultiPolygon(found)
+        outline = transform_geom(crs, "EPSG:4326", shapely.geometry.mapping(shape), precision=7)
+        features.append({"type": "Feature", "geometry": outline, "properties": records[value]})
     safe_write.write_text(path, json.dumps({"type": "FeatureCollection", "features": features}))
     return path
 

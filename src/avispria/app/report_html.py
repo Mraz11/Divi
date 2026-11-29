@@ -17,9 +17,10 @@ from pathlib import Path
 from avispria.app.corrections import describe as describe_corrections
 from avispria.app.engines import EXPORT_FILE
 from avispria.app.report_data import ReportData
+from avispria.app.report_maps import ReportMap
 from avispria.app.ui.theme import LIGHT
+from avispria.core import report_tables as tables
 from avispria.core.citation import REQUEST, citation
-from avispria.core.landcover import CLASSES
 from avispria.core.pipeline import diagram
 from avispria.core.report_text import LIMITS, findings, key_numbers, methods, num, references
 from avispria.core.version import __version__
@@ -91,12 +92,13 @@ background:var(--line)}}
 .pipe span.done{{color:var(--text)}}
 .pipe span.done::before{{background:var(--accent);border-color:var(--accent)}}
 figure{{margin:0;border:1px solid var(--line);border-radius:3px;overflow:hidden}}
-.maps{{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
-figure img{{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;
-background:repeating-conic-gradient(#eef2f4 0 25%,#fff 0 50%) 0 0/16px 16px}}
-.key{{display:inline-block;width:10px;height:10px;margin-right:4px;border:1px solid var(--line)}}
-.legend{{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px}}
-figcaption{{padding:6px 10px;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}}
+.maps{{display:grid;gap:16px}}
+figure img{{display:block;width:100%;height:auto;background:#fff}}
+figcaption{{padding:8px 12px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}}
+figcaption b{{color:var(--text)}}
+figure table,figure h3,figure p{{margin-left:12px;margin-right:12px}}
+figure table{{width:calc(100% - 24px)}}
+figure table{{margin-bottom:8px}}figure p{{font-size:12px}}
 ul{{margin:0;padding-left:20px}}
 .note{{background:var(--caution);border:1px solid var(--line);border-radius:3px;padding:10px 14px}}
 .cite{{background:var(--good);border:1px solid var(--line);border-radius:3px;padding:10px 14px;
@@ -104,6 +106,27 @@ word-break:break-word}}
 .print{{float:right;font:inherit;font-size:14px;font-weight:600;padding:8px 14px;
 border:1px solid var(--line);border-radius:3px;background:var(--surface);cursor:pointer}}
 footer{{font-size:12px;color:var(--muted);margin-top:16px}}
+img{{max-width:100%}}
+@media (max-width:640px){{
+body{{font-size:14px}}main{{padding:8px 8px 32px}}
+header,section{{padding:14px 12px}}h1{{font-size:21px}}h2{{font-size:17px}}
+.print{{float:none;display:block;width:100%;margin-bottom:12px}}
+.pipe span{{padding:0 5px;font-size:11px}}.pipe span::after{{display:none}}
+thead{{display:none}}
+table,tbody,tr,td{{display:block;width:auto!important}}
+tr{{padding:6px 0;border-bottom:1px solid var(--line)}}
+td{{border:0;padding:1px 0}}
+td:first-child{{font-weight:600}}
+td:not(:first-child)[data-label]:not([data-label=""])::before{{content:attr(data-label) ": ";
+font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;font-size:12px;font-weight:400;
+color:var(--muted)}}
+table.pair tr{{display:flex;justify-content:space-between;align-items:baseline;gap:10px}}
+table.pair td:first-child{{font-weight:400}}
+table.pair td.value{{text-align:right}}
+table.pair td::before,td.value[data-label="Value"]::before{{content:none!important}}
+figure table,figure h3,figure p{{margin-left:10px;margin-right:10px}}
+figcaption{{padding:8px 10px}}
+}}
 @page{{size:A4;margin:14mm}}
 @media print{{body{{background:#fff;font-size:11.5px}}main{{padding:0;max-width:none}}
 .print{{display:none}}section,figure,tr{{break-inside:avoid}}}}
@@ -112,6 +135,7 @@ footer{{font-size:12px;color:var(--muted);margin-top:16px}}
 
 
 def _rows(cells: list[list[str]], head: list[str], first_value: int = -1, cls: str = "") -> str:
+    cls = f"{cls} pair".strip() if len(head) == 2 else cls  # what and value: one line on a phone
     out = [
         f'<table class="{cls}"><thead><tr>',
         *(f"<th>{escape(h)}</th>" for h in head),
@@ -121,7 +145,8 @@ def _rows(cells: list[list[str]], head: list[str], first_value: int = -1, cls: s
         out.append("<tr>")
         for n, cell in enumerate(row):
             cls = ' class="value"' if n == first_value else ""
-            out.append(f"<td{cls}>{escape(cell)}</td>")
+            label = escape(head[n]) if n < len(head) else ""
+            out.append(f'<td{cls} data-label="{label}">{escape(cell)}</td>')
         out.append("</tr>")
     out.append("</tbody></table>")
     return "".join(out)
@@ -162,26 +187,37 @@ def _results(data: ReportData) -> str:
     )
 
 
-def _legend(data: ReportData) -> str:
-    """The colours of the land-cover classes found in this map."""
-    found = ((data.surface or {}).get("metrics") or {}).get("cover_pct") or {}
-    keys = "".join(
-        f'<span><span class="key" style="background:rgb{tuple(rgb)}"></span>{escape(name)}</span>'
-        for name, rgb in CLASSES.values()
-        if name in found
-    )
-    return f'<div class="legend">{keys}</div>' if keys else ""
+def _image(png: bytes, alt: str) -> str:
+    return f'<img alt="{escape(alt)}" src="data:image/png;base64,{base64.b64encode(png).decode()}">'
 
 
-def _pictures(data: ReportData) -> str:
-    if not data.pictures:
+def _numbers(found: ReportMap) -> str:
+    """The table(s) under one map."""
+    kind = found.numbers.get("kind")
+    if kind == "continuous":
+        rows, note = tables.continuous(found.numbers, found.unit)
+        body = _rows(rows, ["What", "Value"], 1, "numbers") if rows else ""
+        if found.numbers.get("bands"):
+            body += "<h3>Area by height</h3>" + _rows(
+                tables.bands(found.numbers), ["Height above ground", "Area", "Share"], 1, "numbers"
+            )
+        return body + (f'<p class="muted">{escape(note)}</p>' if note else "")
+    if kind == "classes":
+        return _rows(tables.classes(found.numbers), ["Class", "Area", "Share"], 1, "numbers")
+    if kind == "rgb":
+        return _rows(tables.picture(found.numbers), ["What", "Value"], 1, "numbers")
+    if kind == "outlines":
+        return _rows(tables.outlines(found.numbers), ["What", "Value"], 1, "numbers")
+    return ""
+
+
+def _maps(data: ReportData) -> str:
+    if not data.maps:
         return ""
     body = "".join(
-        f'<figure><img alt="{escape(caption)}" '
-        f'src="data:image/png;base64,{base64.b64encode(png).decode("ascii")}">'
-        f"<figcaption>{escape(caption)}{_legend(data) if caption == 'Land cover' else ''}"
-        "</figcaption></figure>"
-        for caption, png in data.pictures
+        f"<figure>{_image(m.png, m.title)}<figcaption><b>{escape(m.title)}.</b> "
+        f"{escape(m.about)}</figcaption>{_numbers(m)}</figure>"
+        for m in data.maps
     )
     return _section("Maps", f'<div class="maps">{body}</div>')
 
@@ -269,7 +305,7 @@ def render(data: ReportData) -> str:
             _header(data),
             _results(data),
             _corrections(data),
-            _pictures(data),
+            _maps(data),
             _methods(data),
             _quality(data),
             _provenance(data),

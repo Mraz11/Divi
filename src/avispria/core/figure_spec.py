@@ -46,6 +46,7 @@ class FigureSpec:
     scale_bar: bool = True
     grid: bool = True  # coordinate ticks in metres
     crowns: bool = False  # tree crown outlines on top
+    outlines: tuple[str, ...] = ()  # more outlines on top: buildings, roads, water, bare_land
     ramp: str = ""  # '' = the layer's own colours
     low: float | None = None  # colour range; None = from the data (2nd-98th percentile)
     high: float | None = None

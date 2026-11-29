@@ -162,6 +162,29 @@ async def test_the_report_screen_shows_every_engine_and_makes_the_report(
     await user.should_see("Made earlier:")
 
 
+async def test_the_maps_for_the_report_are_chosen_and_kept(
+    user: User, tmp_path: Path, maps: Path
+) -> None:
+    from avispria.app.report_maps import DEFAULT, chosen
+
+    await user.open("/report")
+    await user.should_see("Make maps first: every map you can put in the report")
+    projects.start_project("Garden", tmp_path / "projects")
+    STATE.maps_folder = str(maps)
+    run_measure(str(maps), "forest", TreeInputs(off=("heat",)))
+    await user.open("/report")
+    await user.should_see("Maps in the report")
+    await user.should_see("Heights and ground")
+    user.find(marker="report-map-dsm").click()  # ticked: kept
+    assert "dsm" in chosen(maps) and set(chosen(maps)) - {"dsm"} <= set(DEFAULT)
+    user.find(marker="report-map-orthophoto").click()  # unticked
+    assert "orthophoto" not in chosen(maps)
+    user.find("None").click()
+    assert chosen(maps) == []
+    user.find("All maps").click()
+    assert {"orthophoto", "chm", "dsm", "outlines:crowns"} <= set(chosen(maps))
+
+
 def test_the_project_commands(tmp_path: Path, maps: Path) -> None:
     shown = runner.invoke(app, ["pipeline"])
     assert shown.exit_code == 0 and "5. Analyse" in shown.output and "Map [" not in shown.output

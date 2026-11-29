@@ -193,7 +193,7 @@ def test_the_report_is_one_file_that_names_every_engine_the_limits_and_the_citat
         "please cite it",
         "github.com/Mraz11/Divi",
         "Nothing has been measured yet",
-        "odm_orthophoto.tif could not be read",  # a fake raster: named, not fatal
+        "Orthophoto could not be read",  # a fake raster: named, not fatal
         "data:font/woff2;base64,",
     ):
         assert expected in text, expected
