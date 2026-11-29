@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import json
 import socket
+import sys
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -355,3 +356,81 @@ def test_running_webodm_programs_are_listed_even_when_their_ports_cannot_be_seen
     assert system_probe.running_engine_programs() == ["WebODM.exe", "nodeodx.exe"]
     monkeypatch.setattr(system_probe.psutil, "process_iter", lambda attrs=None: iter(processes[4:]))
     assert system_probe.running_engine_programs() == []  # nothing from WebODM: not running at all
+
+
+class _Battery:
+    def __init__(self, plugged: bool | None) -> None:
+        self.power_plugged = plugged
+
+
+def test_battery_power_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    for answer, expected in ((None, None), (_Battery(True), False), (_Battery(False), True)):
+        monkeypatch.setattr(system_probe.psutil, "sensors_battery", lambda a=answer: a)
+        assert system_probe.on_battery() is expected
+    monkeypatch.setattr(system_probe.psutil, "sensors_battery", lambda: _Battery(None))
+    assert system_probe.on_battery() is None
+
+    def broken() -> None:
+        raise NotImplementedError
+
+    monkeypatch.setattr(system_probe.psutil, "sensors_battery", broken)
+    assert system_probe.on_battery() is None
+
+
+def test_windows_says_whether_a_drive_is_a_hard_disk(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+
+    said: list[list[str]] = []
+
+    def run(args: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        said.append(args)
+        letter = args[-1].split("-DriveLetter ")[1][0]
+        answer = {"I": "HDD\r\n", "C": "SSD\r\n"}.get(letter, "")
+        return subprocess.CompletedProcess(args, 0, answer, "")
+
+    monkeypatch.setattr(system_probe.subprocess, "run", run)
+    system_probe._windows_drive.cache_clear()
+    assert system_probe._windows_drive("I") == "hdd"
+    assert system_probe._windows_drive("C") == "ssd"
+    assert system_probe._windows_drive("Z") is None  # a network drive: nothing to tell
+    assert system_probe._windows_drive("I") == "hdd" and len(said) == 3  # asked once per drive
+
+    def fails(*_: object, **__: object) -> None:
+        raise subprocess.TimeoutExpired("powershell", 20)
+
+    monkeypatch.setattr(system_probe.subprocess, "run", fails)
+    system_probe._windows_drive.cache_clear()
+    assert system_probe._windows_drive("D") is None
+    system_probe._windows_drive.cache_clear()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="device numbers are a Unix idea")
+def test_linux_says_whether_a_drive_is_a_hard_disk(tmp_path: Path) -> None:
+    import os
+
+    dev = os.stat(tmp_path).st_dev
+    sys_root = tmp_path / "sys"
+    block = sys_root / "dev" / "block" / f"{os.major(dev)}:{os.minor(dev)}"
+    assert system_probe._linux_drive(tmp_path, sys_root) is None  # nothing known
+    (block.parent / "queue").mkdir(parents=True)
+    (block.parent / "queue" / "rotational").write_text("1\n")  # the disk of a partition
+    block.mkdir()
+    assert system_probe._linux_drive(tmp_path, sys_root) == "hdd"
+    (block / "queue").mkdir()
+    (block / "queue" / "rotational").write_text("0\n")
+    assert system_probe._linux_drive(tmp_path, sys_root) == "ssd"
+    assert system_probe._linux_drive(tmp_path / "missing", sys_root) is None
+
+
+def test_the_drive_kind_is_asked_the_way_the_system_allows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(system_probe.sys, "platform", "darwin")
+    if system_probe.os.name != "nt":
+        assert system_probe.drive_kind(tmp_path) is None  # macOS: not asked
+        monkeypatch.setattr(system_probe.sys, "platform", "linux")
+        monkeypatch.setattr(system_probe, "_linux_drive", lambda path: "ssd")
+        assert system_probe.drive_kind(tmp_path) == "ssd"
+    else:  # pragma: no cover - the Windows run of the suite
+        monkeypatch.setattr(system_probe, "_windows_drive", lambda letter: f"kind of {letter}")
+        assert system_probe.drive_kind(tmp_path) == f"kind of {tmp_path.resolve().drive[0].upper()}"

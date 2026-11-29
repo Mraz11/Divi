@@ -8,6 +8,7 @@ from pathlib import Path
 
 from nicegui import ui
 
+from avispria.adapters.odm_progress import engine_times
 from avispria.app.doctor import DoctorReport
 from avispria.app.ui.files import open_in_file_manager
 from avispria.app.ui.pages.analysis_section import show_analysis
@@ -64,6 +65,26 @@ def show_feasibility(box: ui.column, report: DoctorReport) -> None:
         status_rows(system_rows(report))
 
 
+def show_times(provenance: dict) -> None:  # type: ignore[type-arg]
+    """Where the time went: the engine's steps and how long each took."""
+    rows = engine_times(provenance.get("engine_steps") or [])
+    if not rows:
+        return
+    with (
+        ui.expansion("Where the time went", icon="history")
+        .classes("w-full border")
+        .mark("time-went")
+    ):
+        for step, took, longest in rows:
+            with ui.row().classes("w-full justify-between no-wrap gap-4"):
+                ui.label(step).classes("text-sm" + (" font-bold" if longest else ""))
+                ui.label(took).classes("text-sm" + (" font-bold" if longest else " av-muted"))
+        ui.label(
+            "The longest step is in bold. The speed plan (fewer steps, lighter settings) starts "
+            "where the time goes."
+        ).classes("text-xs av-muted")
+
+
 def _issues_from(provenance: dict) -> list[Issue]:  # type: ignore[type-arg]
     found = (provenance.get("reconstruction") or {}).get("issues") or []
     return [Issue("warning", str(i.get("code", "")), str(i.get("message", ""))) for i in found]
@@ -85,6 +106,7 @@ def show_result(box: ui.column, result: ProcessJobResult, out_dir: Path) -> None
         provenance = result.provenance
         verdict_banner(process_verdict(provenance))
         tile_row(process_tiles(provenance))
+        show_times(provenance)
         issues = _issues_from(provenance)
         if issues:
             ui.label("Things to look at").classes("text-lg font-bold")

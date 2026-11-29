@@ -83,6 +83,8 @@ class TaskOutcome:
     error: str
     processing_s: float
     log_tail: list[str]
+    # how long each of the engine's stages took: (what it did, seconds), when known
+    timeline: tuple[tuple[str, float], ...] = ()
 
 
 def submit(

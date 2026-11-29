@@ -5,16 +5,21 @@
 ODM announces its stages ("Running opensfm stage"). The first long one, matching the photos and
 finding the camera positions, can take an hour on a laptop, so inside it the counts OpenSfM
 writes are followed too: features found in each photo, photo pairs matched, photos placed in
-the reconstruction. From how fast the count grows, the time left is estimated. A step without
-counts says how long it has been running, so a long step never looks stuck.
+the reconstruction. The dense point cloud takes longer still and OpenMVS writes nothing while it
+makes its depth maps, merges and filters them, so those are followed in their folder
+(``depth_map_counts``). From how fast a
+count grows, the time left is estimated. A step without counts says how long it has been
+running, so a long step never looks stuck. ``timeline`` says how long each stage took.
 """
 
 from __future__ import annotations
 
+import os
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 STAGE = re.compile(r"Running (\w+) stage")
 # where each stage starts, in percent of the whole run, and what it does in words
@@ -49,6 +54,28 @@ PAIR = re.compile(r"DEBUG: Matching \S+ and \S+\.")
 FIRST_PAIR = re.compile(r"Starting reconstruction with \S+ and \S+")
 ADDED = re.compile(r"Adding (.+) to the reconstruction")
 MINUTE = 60.0
+# inside the openmvs stage (25-50%): the depth maps, one per photo, then merging them
+DEPTH_MAPS = (25.0, 46.0, "making depth maps", "photos")
+MERGING = (46.0, 46.0, "merging the depth maps into the point cloud")
+FILTERING = (48.0, 48.0, "filtering the dense point cloud")  # after it, ODM's next stage
+UNDISTORTED = ("opensfm", "undistorted")
+
+
+def _count(folder: Path, prefix: str, suffix: str) -> int:
+    try:
+        with os.scandir(folder) as found:
+            return sum(1 for e in found if e.name.startswith(prefix) and e.name.endswith(suffix))
+    except OSError:
+        return 0
+
+
+def depth_map_counts(project: Path) -> tuple[int, int, bool]:
+    """(depth maps written, photos to make them for, whether they are merged) in ODM's project
+    folder ``project``. Merged: the dense scene is written and OpenMVS filters it."""
+    base = project.joinpath(*UNDISTORTED)
+    done = _count(base / "openmvs" / "depthmaps", "depth", ".dmap")
+    merged = (base / "openmvs" / "scene_dense.mvs").is_file()
+    return done, _count(base / "images", "", ""), merged
 
 
 def duration(seconds: float) -> str:
@@ -72,6 +99,7 @@ class Part:
     total: int = 0
     done: int = 0
     since: float = 0.0
+    base: int = 0  # already done when the step began (a continued job): not in the rate
 
 
 class LogProgress:
@@ -81,6 +109,8 @@ class LogProgress:
         self.photos = photos
         self.clock = clock
         self.part = Part(0.0, 0.0, "starting", since=clock())
+        self.stage = ""
+        self.stages: list[tuple[str, float]] = []  # (words, when it began)
 
     def _begin(self, start: float, end: float, words: str, unit: str = "", total: int = 0) -> None:
         self.part = Part(start, end, words, unit, total, 0, self.clock())
@@ -88,8 +118,11 @@ class LogProgress:
     def feed(self, line: str) -> bool:
         """Read one line; whether the step changed (a new stage or command)."""
         if (found := STAGE.search(line)) and found.group(1) in STAGES:
-            at, words = STAGES[found.group(1)]
+            self.stage = found.group(1)
+            at, words = STAGES[self.stage]
             self._begin(at, at, words)
+            if not self.stages or self.stages[-1][0] != words:
+                self.stages.append((words, self.clock()))
             return True
         if (found := COMMAND.search(line)) and found.group(1) in STEPS:
             start, end, words, unit = STEPS[found.group(1)]
@@ -109,6 +142,31 @@ class LogProgress:
             part.done += found.group(1).count(" and ") + 1
         return False
 
+    def depth_maps(self, done: int, total: int, merged: bool = False) -> bool:
+        """The depth maps in their folder (OpenMVS writes nothing to the log meanwhile), then
+        merging them, then filtering the merged cloud; whether the step changed."""
+        if self.stage != "openmvs" or total <= 0 or self.part.words == FILTERING[2]:
+            return False
+        if merged:
+            self._begin(*FILTERING)
+            return True
+        if self.part.words == MERGING[2]:
+            return False
+        if done >= total:
+            self._begin(*MERGING)
+            return True
+        began = self.part.unit != DEPTH_MAPS[3]
+        if began:
+            self._begin(*DEPTH_MAPS, total=total)
+            self.part.base = done
+        self.part.done, self.part.total = done, total
+        return began
+
+    def timeline(self) -> list[tuple[str, float]]:
+        """How long each stage took, in order: (words, seconds); the last up to now."""
+        ends = [when for _, when in self.stages[1:]] + [self.clock()]
+        return [(words, end - began) for (words, began), end in zip(self.stages, ends, strict=True)]
+
     def now(self) -> tuple[float, str]:
         """(percent of the whole run, words for the screen)."""
         part, spent = self.part, self.clock() - self.part.since
@@ -121,7 +179,20 @@ class LogProgress:
         done = min(part.done, part.total)
         percent = part.start + (part.end - part.start) * done / part.total
         words = f"{part.words}: {done} of {part.total} {part.unit}"
-        enough = done >= max(3, part.total // 50) and spent >= 20
+        made = done - part.base  # in this step: what the rate is measured on
+        enough = made >= max(3, part.total // 50) and spent >= 20
         if enough and done < part.total:
-            words += f", about {duration((part.total - done) * spent / done)} left"
+            words += f", about {duration((part.total - done) * spent / made)} left"
         return percent, words
+
+
+def engine_times(steps: Sequence[Mapping[str, object]]) -> list[tuple[str, str, bool]]:
+    """Where the time went: (step, how long, whether it was the longest), for the engine's steps
+    of half a minute or more, in order."""
+    shown = [(str(s.get("step", "")), float(str(s.get("seconds") or 0))) for s in steps]
+    shown = [(step, seconds) for step, seconds in shown if seconds >= 30]
+    longest = max((seconds for _, seconds in shown), default=0)
+    return [
+        (step[:1].upper() + step[1:], duration(seconds), seconds == longest)
+        for step, seconds in shown
+    ]

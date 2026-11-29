@@ -4,7 +4,14 @@
 
 from __future__ import annotations
 
-from avispria.adapters.odm_progress import LogProgress, duration
+from pathlib import Path
+
+from avispria.adapters.odm_progress import (
+    LogProgress,
+    depth_map_counts,
+    duration,
+    engine_times,
+)
 
 TOOL = '"C:\\Users\\me\\ODM-3.6.2\\SuperBuild\\install\\bin\\opensfm\\bin\\opensfm"'
 WHERE = '"C:\\maps\\results\\opensfm"'
@@ -78,3 +85,69 @@ def test_lines_of_another_step_do_not_count() -> None:
     where.feed(f"{STAMP} INFO: Extracting ROOT_DSPSIFT features for image DJI_1.JPG")
     where.feed(f"{STAMP} INFO: Matching 50 image pairs")
     assert where.now() == (19, "finding the camera positions: 0 of 10 photos placed")
+
+
+def test_depth_maps_are_counted_in_their_folder(tmp_path: Path) -> None:
+    assert depth_map_counts(tmp_path) == (0, 0, False)  # nothing there yet
+    base = tmp_path / "opensfm" / "undistorted"
+    (base / "images").mkdir(parents=True)
+    (base / "openmvs" / "depthmaps").mkdir(parents=True)
+    for n in range(5):
+        (base / "images" / f"DJI_{n:04d}.JPG.tif").write_bytes(b"")
+    for n in range(2):
+        (base / "openmvs" / "depthmaps" / f"depth{n:04d}.dmap").write_bytes(b"")
+    (base / "openmvs" / "depthmaps" / "depth0002.dmap.tmp").write_bytes(b"")  # being written
+    assert depth_map_counts(tmp_path) == (2, 5, False)
+    (base / "openmvs" / "scene_dense.mvs").write_bytes(b"")
+    assert depth_map_counts(tmp_path) == (2, 5, True)
+
+
+def test_depth_maps_move_the_bar_while_openmvs_is_silent() -> None:
+    clock = Clock()
+    where = LogProgress(419, clock)
+    assert not where.depth_maps(10, 419)  # not in the dense point cloud stage yet
+    where.feed("[INFO]    Running openmvs stage")
+    clock.t += 60
+    assert where.depth_maps(53, 419)  # a continued job: 53 were made before
+    assert not where.depth_maps(53, 419)
+    clock.t += 30 * 60
+    assert not where.depth_maps(211, 419)
+    percent, words = where.now()
+    assert percent == 25 + 21 * 211 / 419
+    # 158 made in 30 min: 208 more take about 39
+    assert words == "making depth maps: 211 of 419 photos, about 39 min left"
+    assert where.depth_maps(419, 419)
+    assert where.now() == (46, "merging the depth maps into the point cloud")
+    assert not where.depth_maps(419, 419) and not where.depth_maps(0, 0)
+    clock.t += 67 * 60
+    assert where.depth_maps(419, 419, merged=True)
+    assert where.now() == (48, "filtering the dense point cloud")
+    clock.t += 10 * 60
+    assert where.now() == (48, "filtering the dense point cloud (10 min so far)")
+    assert not where.depth_maps(419, 419, merged=True)
+
+
+def test_each_stage_is_timed_and_the_longest_marked() -> None:
+    clock = Clock()
+    where = LogProgress(10, clock)
+    where.feed("[INFO]    Running dataset stage")
+    clock.t += 20
+    where.feed("[INFO]    Running split stage")  # the same words: one row
+    clock.t += 10
+    where.feed("[INFO]    Running opensfm stage")
+    clock.t += 83 * 60
+    where.feed("[INFO]    Running openmvs stage")
+    clock.t += 3 * 3600
+    steps = where.timeline()
+    assert steps == [
+        ("reading the photos", 30.0),
+        ("matching the photos and finding the camera positions", 83 * 60.0),
+        ("building the dense point cloud", 3 * 3600.0),
+    ]
+    rows = engine_times([{"step": w, "seconds": s} for w, s in steps])
+    assert rows == [
+        ("Reading the photos", "under a minute", False),
+        ("Matching the photos and finding the camera positions", "1 h 23 min", False),
+        ("Building the dense point cloud", "3 h 00 min", True),
+    ]
+    assert engine_times([{"step": "finishing", "seconds": 2}]) == []  # under half a minute

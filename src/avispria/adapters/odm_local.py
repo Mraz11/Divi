@@ -31,7 +31,7 @@ from pathlib import Path
 
 from avispria.adapters import proc_tree
 from avispria.adapters.engine import TaskOutcome, explain_failure
-from avispria.adapters.odm_progress import LogProgress
+from avispria.adapters.odm_progress import LogProgress, depth_map_counts
 
 DOCKER_IMAGE = "opendronemap/odm"
 OPTION = re.compile(r"add_argument\(\s*'--([a-z0-9][a-z0-9-]*)'")
@@ -315,9 +315,10 @@ def run(
     reader.start()
     tail: list[str] = []
     cancelled = False
-    log = log_file.open("w", encoding="utf-8") if log_file is not None else None
+    # line by line, so the log on disk is current while ODM works (a copy can be read then)
+    log = log_file.open("w", encoding="utf-8", buffering=1) if log_file is not None else None
     where = LogProgress(photos)
-    shown, said = 0.0, (-1.0, "")
+    shown, polled, said = 0.0, 0.0, (-1.0, "")
     progress(0.0, "starting")
     try:
         while True:
@@ -334,6 +335,9 @@ def run(
                 tail = [*tail[-(TAIL - 1) :], line]
                 changed = where.feed(line)
             now = time.monotonic()
+            if where.stage == "openmvs" and now - polled >= SHOW_EVERY_S:
+                polled = now  # OpenMVS writes nothing while it makes depth maps: count them
+                changed = where.depth_maps(*depth_map_counts(root / name)) or changed
             if changed or now - shown >= SHOW_EVERY_S:
                 state = where.now()
                 if changed or state != said:
@@ -352,11 +356,12 @@ def run(
         if proc.stdout is not None:
             proc.stdout.close()
     seconds = time.time() - started
+    steps = tuple(where.timeline())
     if cancelled:
-        return TaskOutcome("", False, "CANCELED", "stopped", seconds, tail)
+        return TaskOutcome("", False, "CANCELED", "stopped", seconds, tail, steps)
     if code == 0:
         progress(100.0, "finished")
-        return TaskOutcome("", True, "COMPLETED", "", seconds, tail)
+        return TaskOutcome("", True, "COMPLETED", "", seconds, tail, steps)
     error = f"ODM stopped (exit code {code})"
     if code in ENDED_FROM_OUTSIDE and not any("[ERROR]" in line for line in tail):
         error = (
@@ -364,7 +369,7 @@ def run(
             "are ended in the Task Manager. The work done so far is kept: continue the job to go "
             "on from where it stopped"
         )
-    return TaskOutcome("", False, "FAILED", explain_failure(error, tail), seconds, tail)
+    return TaskOutcome("", False, "FAILED", explain_failure(error, tail), seconds, tail, steps)
 
 
 def tidy(project: Path) -> None:

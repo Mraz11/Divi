@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+from nicegui.testing import User
 
 from avispria.adapters.system_probe import EngineStatus
 from avispria.app.doctor import DoctorReport
@@ -314,3 +315,45 @@ def test_a_mission_with_no_length_or_speed_never_divides_by_zero() -> None:
         mission, speed_ms=0.0, waypoints=tuple(replace(w, speed_ms=0.0) for w in mission.waypoints)
     )
     assert "about 0:00 at 0.0 m/s" in dji_fly_should_show(stopped)
+
+
+def test_system_rows_name_the_maps_drive_and_the_power() -> None:
+    from dataclasses import replace
+
+    report = doctor()
+    assert "Power" not in {r.label for r in system_rows(report)}  # a desktop: nothing to say
+    slow = replace(report, system=replace(report.system, on_battery=True, maps_drive="hdd"))
+    rows = {r.label: r for r in system_rows(slow)}
+    assert rows["Drive of the maps folder"].value == "hard disk"
+    assert rows["Drive of the maps folder"].level == "caution"
+    assert rows["Power"].value == "on battery" and "plug in" in rows["Power"].hint
+    fine = replace(report, system=replace(report.system, on_battery=False, maps_drive="ssd"))
+    rows = {r.label: r for r in system_rows(fine)}
+    assert rows["Drive of the maps folder"].level == "good" and rows["Power"].level == "good"
+
+
+@pytest.mark.anyio
+@pytest.mark.nicegui_main_file("tests/ui/ui_main.py")
+async def test_where_the_time_went_is_shown_with_the_longest_step(user: User) -> None:
+    from nicegui import ui
+
+    from avispria.app.ui.pages.process_results import show_times
+
+    @ui.page("/time-went-test")
+    def page() -> None:
+        show_times(
+            {
+                "engine_steps": [
+                    {"step": "reading the photos", "seconds": 12},
+                    {"step": "matching the photos", "seconds": 4980},
+                    {"step": "building the dense point cloud", "seconds": 10800},
+                ]
+            }
+        )
+        show_times({})  # an older record: nothing
+
+    await user.open("/time-went-test")
+    await user.should_see("Where the time went")
+    await user.should_see("Building the dense point cloud")
+    await user.should_see("3 h 00 min")
+    await user.should_not_see("Reading the photos")  # under half a minute

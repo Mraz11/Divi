@@ -234,3 +234,28 @@ def test_no_engine_at_all_blocks_with_a_way_out(tmp_path: Path, local: None) -> 
 
 def test_the_default_finder_is_replaced_in_tests() -> None:
     assert process_engines.find_odm() is None  # see tests/conftest.py
+
+
+def test_depth_maps_move_the_bar_and_every_stage_is_timed(
+    tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from avispria.adapters import odm_local
+
+    odm = fake_install(tmp_path)
+    monkeypatch.setenv("FAKE_ODM_DEPTH_S", "0.15")
+    monkeypatch.setattr(odm_local, "SHOW_EVERY_S", 0.05)
+    req = ProcessRequest(folder=photo_folder(tmp_path), out_dir=tmp_path / "maps", resize_mp=None)
+    outcome, rep = _run(req, odm)
+    assert outcome.completed
+    said = [text for _, text in rep.done]
+    assert any(t.startswith("making depth maps: ") and " of 6 photos" in t for t in said)
+    assert "merging the depth maps into the point cloud" in said
+    assert "filtering the dense point cloud" in said
+    steps = dict(outcome.task.timeline)
+    assert steps["building the dense point cloud"] >= 6 * 0.15
+    provenance = json.loads(outcome.provenance_path.read_text(encoding="utf-8"))
+    recorded = {s["step"] for s in provenance["engine_steps"]}
+    assert {"reading the photos", "building the dense point cloud"} <= recorded
+    # the log on disk is complete as it is written
+    log = (tmp_path / "maps" / "results" / "task_output.txt").read_text(encoding="utf-8")
+    assert "Running openmvs stage" in log

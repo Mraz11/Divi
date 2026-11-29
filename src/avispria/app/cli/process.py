@@ -10,6 +10,7 @@ from typing import Annotated
 import typer
 
 from avispria.adapters.engine import EngineError
+from avispria.adapters.odm_progress import engine_times
 from avispria.app.cli._base import app
 from avispria.app.process_work import WorkError
 from avispria.app.process_workflow import (
@@ -141,6 +142,7 @@ def _run(request: ProcessRequest) -> None:
     except EngineError as exc:
         typer.secho(f"\nEngine problem: {exc}", fg=typer.colors.RED)
         raise typer.Exit(1) from exc
+    _times(outcome.task.timeline)
     if not outcome.completed:
         typer.secho(
             f"\nProcessing {outcome.task.status.lower()}: {outcome.task.error}", fg=typer.colors.RED
@@ -160,3 +162,11 @@ def _run(request: ProcessRequest) -> None:
         f"  all outputs   {outcome.zip_path}  (WebODM: Import -> this file to view it there)"
     )
     typer.echo(f"  provenance    {outcome.provenance_path}")
+
+
+def _times(timeline: tuple[tuple[str, float], ...]) -> None:
+    rows = engine_times([{"step": step, "seconds": seconds} for step, seconds in timeline])
+    if rows:
+        typer.secho("\nWhere the time went", bold=True)
+        for step, took, longest in rows:
+            typer.echo(f"  {took:>14}  {step}{'  (the longest)' if longest else ''}")

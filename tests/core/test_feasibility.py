@@ -88,3 +88,15 @@ def test_gb_formatting() -> None:
 
     assert gb(3.94) == "3.9"
     assert gb(12.4) == "12"
+
+
+def test_battery_power_and_a_hard_disk_are_noted() -> None:
+    from dataclasses import replace
+
+    job = JobSpec(photos=100, native_mp=12.2, input_gb=0.8)
+    plain = assess(GOOD_PC, job).reasons
+    assert not any("battery" in r or "hard disk" in r for r in plain)
+    reasons = assess(replace(GOOD_PC, on_battery=True, maps_drive="hdd"), job).reasons
+    assert any(r.startswith("plug the computer in") for r in reasons)
+    assert any(r.startswith("the maps folder is on a hard disk") for r in reasons)
+    assert assess(replace(GOOD_PC, on_battery=False, maps_drive="ssd"), job).reasons == plain

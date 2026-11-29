@@ -42,7 +42,13 @@ def test_fast_preset_skips_3d_and_mechanical_shutter_has_no_correction() -> None
 def test_unsupported_options_are_dropped_not_sent() -> None:
     p = build_options("detailed", frozenset({"dsm", "pc-quality"}), electronic_shutter=True)
     assert set(p.options) == {"dsm", "pc-quality"}
-    assert set(p.dropped) == {"dtm", "feature-quality", "auto-boundary", "rolling-shutter"}
+    assert set(p.dropped) == {
+        "dtm",
+        "feature-quality",
+        "auto-boundary",
+        "skip-3dmodel",
+        "rolling-shutter",
+    }
 
 
 def test_unknown_preset() -> None:
@@ -87,3 +93,8 @@ def test_effective_gsd_after_resizing() -> None:
 
     assert effective_gsd_cm(1.0, native_mp=48.8, processing_mp=12.2) == pytest.approx(2.0)
     assert effective_gsd_cm(1.89, native_mp=9.0, processing_mp=9.0) == pytest.approx(1.89)
+
+
+def test_no_preset_makes_the_textured_3d_model() -> None:
+    for name in ("standard", "detailed"):
+        assert build_options(name, ALL, electronic_shutter=False).options["skip-3dmodel"] is True

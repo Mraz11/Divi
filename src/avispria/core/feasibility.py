@@ -45,6 +45,8 @@ class SystemSpec:
     ram_available_gb: float
     swap_total_gb: float
     disk_free_gb: float
+    on_battery: bool | None = None  # None: no battery, or it cannot be told
+    maps_drive: str | None = None  # "hdd", "ssd", or None when it cannot be told
 
 
 @dataclass(frozen=True)
@@ -141,6 +143,16 @@ def assess(system: SystemSpec, job: JobSpec, processing_mp: float | None = None)
         )
     if not disk_ok:
         verdict = "not-possible"
+    if system.on_battery:
+        reasons.append(
+            "plug the computer in: on battery Windows and most laptops slow the processor, and "
+            "making maps keeps it busy for hours"
+        )
+    if system.maps_drive == "hdd":
+        reasons.append(
+            "the maps folder is on a hard disk: the engine reads and writes thousands of small "
+            "files, which a hard disk does slowly; a folder on an SSD is much faster"
+        )
 
     if ram > usable:
         options += _memory_options(job, mp, ram, usable)

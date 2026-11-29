@@ -5,8 +5,10 @@
 ``FAKE_ODM_MODE``: complete (default), fail (runs out of memory while texturing), hang (starts a
 program of its own, as ODM does, then waits to be stopped; the program's number is written to
 ``<project>/fake_child.pid``), killed (ends at once without a message, as when ended in the Task
-Manager). Each run appends its arguments to ``<project>/fake_odm_runs.txt``; a run in a folder
-where an earlier one stopped skips the finished stages, as ODM does. Inside the opensfm stage it
+Manager). With ``FAKE_ODM_DEPTH_S`` set it writes OpenMVS's depth maps, one every that many
+seconds, as the real one does while silent. Each run appends its arguments to
+``<project>/fake_odm_runs.txt``; a run in a folder where an earlier one stopped skips the
+finished stages, as ODM does. Inside the opensfm stage it
 writes OpenSfM's own lines (features per photo, the photo pairs, the reconstruction).
 """
 
@@ -37,6 +39,21 @@ STAGES = (
     "odm_postprocess",
 )
 STATS = Path(__file__).resolve().parents[1] / "fixtures" / "odx" / "stats_brighton_standard.json"
+
+
+def depth_maps(project: Path, names: list[str], wait_s: float) -> None:
+    """What OpenMVS leaves while it is silent: one depth map per photo, one after another."""
+    base = project / "opensfm" / "undistorted"
+    (base / "images").mkdir(parents=True, exist_ok=True)
+    (base / "openmvs" / "depthmaps").mkdir(parents=True, exist_ok=True)
+    for name in names:
+        (base / "images" / f"{name}.tif").write_bytes(b"")
+    for n in range(len(names)):
+        time.sleep(wait_s)
+        (base / "openmvs" / "depthmaps" / f"depth{n:04d}.dmap").write_bytes(b"")
+    time.sleep(wait_s)
+    (base / "openmvs" / "scene_dense.mvs").write_bytes(b"")  # merged: now it filters
+    time.sleep(wait_s)
 
 
 def opensfm_lines(project: Path, names: list[str]) -> None:
@@ -90,6 +107,8 @@ def main() -> int:
             )
             print('File "C:\\ODM\\stages\\mvstex.py", line 119, in process', flush=True)
             return 3221226505 & 0xFF
+        if stage == "openmvs" and os.environ.get("FAKE_ODM_DEPTH_S"):
+            depth_maps(project, [p.name for p in photos], float(os.environ["FAKE_ODM_DEPTH_S"]))
         if stage == "openmvs" and mode == "killed":
             if os.name == "nt":
                 os._exit(-1)  # what TerminateProcess leaves: 4294967295

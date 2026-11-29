@@ -54,13 +54,15 @@ PRESETS: dict[str, Preset] = {
     ),
     "detailed": Preset(
         "detailed",
-        "Adds a terrain model (DTM) and a denser point cloud: slower, more memory.",
+        "A denser point cloud, for finer canopy heights: slower, more memory. Like standard, no "
+        "textured 3D model: Dīvi does not use it.",
         {
             "dsm": True,
             "dtm": True,
             "pc-quality": "high",
             "feature-quality": "high",
             "auto-boundary": True,
+            "skip-3dmodel": True,
         },
         ("orthophoto", "dsm", "dtm", "point cloud"),
         dem_gsd_factor=2.0,  # pc-quality high

@@ -117,6 +117,29 @@ def system_rows(report: DoctorReport) -> list[StatusRow]:
             "A job needs roughly 8 times the size of its photos.",
         ),
     ]
+    if s.maps_drive is not None:
+        hdd = s.maps_drive == "hdd"
+        rows.append(
+            StatusRow(
+                "Drive of the maps folder",
+                "hard disk" if hdd else "SSD",
+                "caution" if hdd else "good",
+                "Making maps reads and writes thousands of small files: an SSD is much faster."
+                if hdd
+                else "",
+            )
+        )
+    if s.on_battery is not None:
+        rows.append(
+            StatusRow(
+                "Power",
+                "on battery" if s.on_battery else "plugged in",
+                "caution" if s.on_battery else "good",
+                "On battery the processor is slowed: plug in for a long job."
+                if s.on_battery
+                else "",
+            )
+        )
     running = next((e for e in report.engines if e.name == "WebODM" and e.reachable), None)
     node = next((e for e in report.engines if e.name == "Processing node" and e.reachable), None)
     odm = next((e for e in report.engines if e.name == "ODM"), None)

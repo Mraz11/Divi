@@ -4,11 +4,14 @@
 
 from __future__ import annotations
 
+import functools
 import http.client
 import json
 import os
 import platform
 import shutil
+import subprocess
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -61,7 +64,65 @@ def probe_system(workdir: Path) -> SystemSpec:
         ram_available_gb=mem.available / GB,
         swap_total_gb=swap.total / GB,
         disk_free_gb=shutil.disk_usage(target).free / GB,
+        on_battery=on_battery(),
+        maps_drive=drive_kind(Path(target)),
     )
+
+
+def on_battery() -> bool | None:
+    """True when the computer runs on its battery; None without one (or when unknown)."""
+    try:
+        battery = psutil.sensors_battery()
+    except (AttributeError, NotImplementedError, OSError):
+        return None
+    if battery is None or battery.power_plugged is None:
+        return None
+    return not battery.power_plugged
+
+
+@functools.lru_cache(maxsize=16)
+def _windows_drive(letter: str) -> str | None:
+    script = (
+        f"$n = (Get-Partition -DriveLetter {letter}).DiskNumber; "
+        "(Get-PhysicalDisk | Where-Object DeviceId -eq $n).MediaType"
+    )
+    try:
+        done = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {"HDD": "hdd", "SSD": "ssd"}.get(done.stdout.strip().upper())
+
+
+def _linux_drive(path: Path, sys_root: Path = Path("/sys")) -> str | None:
+    try:
+        dev = os.stat(path).st_dev
+        block = (sys_root / "dev" / "block" / f"{os.major(dev)}:{os.minor(dev)}").resolve()
+    except OSError:
+        return None
+    for folder in (block, block.parent):  # a partition: its disk says
+        try:
+            flag = (folder / "queue" / "rotational").read_text(encoding="ascii").strip()
+        except OSError:
+            continue
+        return "hdd" if flag == "1" else "ssd"
+    return None
+
+
+def drive_kind(path: Path) -> str | None:
+    """ "hdd" or "ssd" for the drive that holds ``path``; None when it cannot be told."""
+    if os.name == "nt":
+        letter = path.resolve().drive[:1]
+        return _windows_drive(letter.upper()) if letter.isalpha() else None
+    if sys.platform.startswith("linux"):
+        return _linux_drive(path)
+    return None
 
 
 def _get(url: str, timeout: float) -> tuple[int, bytes]:

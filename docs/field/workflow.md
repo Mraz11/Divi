@@ -61,6 +61,16 @@ closing Dīvi: nothing keeps working unseen. If ODM was left working in a maps f
 before this version), Dīvi stops it before it starts there again. Do not end ODM's programs in the
 Task Manager: use Cancel, then *Continue a job that stopped* to go on.
 
+The dense point cloud is usually the longest step: on a 4-core laptop, about 3 hours for 400
+photos at the *detailed* preset. Its program writes nothing while it works, so Dīvi counts the
+depth maps it leaves, one per photo, and shows how many are made and the time left; then it
+says when the maps are merged into one cloud (about an hour on that laptop) and when that cloud
+is filtered. When a run
+ends, *Where the time went* lists each step and how long it took (also kept in
+`divi_provenance.json`). *Checking this computer* warns when the laptop runs on battery (it slows
+the processor) and when the maps folder is on a hard disk: choose a folder on an SSD. No preset
+makes the textured 3D model: Dīvi does not use it, and it costs time.
+
 If you already use WebODM, it still works: without Dīvi's
 engine, *Make maps* uses a running WebODM, and *Advanced, Engine* chooses one explicitly. ODM has no
 Mac version: on a Mac use WebODM.

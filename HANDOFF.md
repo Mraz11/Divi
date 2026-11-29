@@ -920,3 +920,27 @@ before the page came back; a closed Dīvi left ODM working (CREATE_NO_WINDOW: it
   run shows the step "Record" while it hashes.
 - `scripts/check.py`: pytest gets `--basetemp=<temp>/divi-pytest` (Windows refused
   `pytest-current` after the tests had passed).
+
+## Patch 0085: the CPU speed plan, step 1: measure, and the safe saving (2026-11-29)
+
+Plan: Claude Doc "Dīvi on the CPU: plan for faster map-making" (project doc
+claude/cpu-speed-plan.md). Measured on MD's 419-photo forest survey (
+detailed, i5-1135G7 4 cores/8 threads at ~2.6 GHz all-core, 32 GB): features 23 min, matching
+15, cameras 27, rolling-shutter second pass 28, depth maps about 3 h (8 at a time, 3.7 min each).
+- `odm_progress`: `depth_map_counts(project)` counts `opensfm/undistorted/openmvs/depthmaps/
+  depth*.dmap` against `undistorted/images`; `LogProgress.depth_maps(done, total)` (25-46%,
+  then "merging the depth maps" at 46%, then "filtering the dense point cloud" at 48% once
+  `openmvs/scene_dense.mvs` exists; the rate counts only maps made in this run, `Part.base`;
+  measured: merging 67 min, scene_dense.ply 1.8 GB);
+  `timeline()` = (stage words, seconds); `engine_times()` formats them (>= 30 s, longest marked).
+- `odm_local.run`: polls the depth maps every `SHOW_EVERY_S` during openmvs; the task log is
+  line-buffered (it was block-buffered: the file lagged behind the screen);
+  `TaskOutcome.timeline` (new, default ()) filled for completed, cancelled and failed runs.
+- Provenance `engine_steps`; Make maps result "Where the time went" (`show_times`); the CLI
+  prints it too.
+- `SystemSpec.on_battery` (psutil) and `maps_drive` ("hdd"/"ssd": Windows via
+  `Get-Partition`/`Get-PhysicalDisk` MediaType in PowerShell, cached per letter; Linux via
+  /sys/dev/block/M:m/queue/rotational); notes in `assess` and rows in "Your computer".
+- detailed preset: `skip-3dmodel` (Dīvi never used the textured 3D model).
+Next: 0086 `divi bench`, 0087 presets from its results + cameras-first + rerun-from, 0088
+faster analyses.
