@@ -187,8 +187,9 @@ def _results(data: ReportData) -> str:
     )
 
 
-def _image(png: bytes, alt: str) -> str:
-    return f'<img alt="{escape(alt)}" src="data:image/png;base64,{base64.b64encode(png).decode()}">'
+def _image(found: ReportMap) -> str:
+    data = base64.b64encode(found.image).decode()
+    return f'<img alt="{escape(found.title)}" src="data:{found.mime};base64,{data}">'
 
 
 def _numbers(found: ReportMap) -> str:
@@ -215,7 +216,7 @@ def _maps(data: ReportData) -> str:
     if not data.maps:
         return ""
     body = "".join(
-        f"<figure>{_image(m.png, m.title)}<figcaption><b>{escape(m.title)}.</b> "
+        f"<figure>{_image(m)}<figcaption><b>{escape(m.title)}.</b> "
         f"{escape(m.about)}</figcaption>{_numbers(m)}</figure>"
         for m in data.maps
     )

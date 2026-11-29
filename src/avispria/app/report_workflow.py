@@ -11,6 +11,7 @@ makes the PDF.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 
 from avispria.adapters import safe_write
@@ -24,13 +25,19 @@ class ReportError(ValueError):
 
 
 def write_record(
-    links: Links, name: str = "", stamps: dict[str, dict[str, str]] | None = None
+    links: Links,
+    name: str = "",
+    stamps: dict[str, dict[str, str]] | None = None,
+    progress: Callable[[str], None] | None = None,
 ) -> Path:
-    """Write the report into the maps folder and return its path."""
+    """Write the report into the maps folder and return its path; ``progress`` hears what is
+    being made."""
     if not links.maps_folder or not Path(links.maps_folder).is_dir():
         raise ReportError("Make maps first: the report is saved in the maps folder.")
     path = Path(links.maps_folder) / RECORD_FILE
-    html = render(gather(links, name, stamps))
+    html = render(gather(links, name, stamps, progress))
+    if progress is not None:
+        progress("writing the report")
     try:
         safe_write.write_text(path, html)
     except OSError as exc:

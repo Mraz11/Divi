@@ -1005,3 +1005,18 @@ The report had three fixed pictures (orthophoto, CHM preview PNG, land cover pre
 - `surface_workflow._polygons`: one feature per id (its pieces as a MultiPolygon); roofs drop
   slivers under 1 m² cut off from the roof (the stand-in had 59 outlines for 58 buildings).
 - Report page: "Maps in the report" checkboxes by group, All maps / None.
+
+## Patch 0088: the report says what it is doing; a quarter of the size (2026-11-29)
+
+MD ticked all 27 maps and pressed Make the report: it worked (26 MB, written after about two
+minutes: the first full reads of the surface and ground models), but the page showed nothing
+meanwhile, so it looked broken.
+- Report page: the button is disabled and a notification says "Making the report: map 5 of
+  27: Ground height (DTM)" (`progress` callback: `save_record` -> `write_record` -> `gather` ->
+  `report_maps`, polled by a 0.5 s timer). The page text says the first report with the
+  surface or ground model takes a minute or two.
+- `report_maps`: figures as JPEG (quality 88, 4:4:4) except land cover (PNG):
+  `ReportMap.image`/`mime` (was `png`); about 7 MB for 24 maps instead of 26 MB for 27.
+- Colour indices and the vegetation mask: no data beyond the photos (the black rim counted as
+  data in tgi and the mask; the mask's share is now of the photographed area). The mask is
+  titled "Green vegetation (1) from the colours, the rest (0)", greens, 0-1.

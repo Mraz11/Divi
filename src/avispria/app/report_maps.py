@@ -12,11 +12,13 @@ from __future__ import annotations
 
 import io
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from matplotlib.backends.backend_agg import FigureCanvasAgg
+from PIL import Image
 
 from avispria.adapters import safe_write
 from avispria.app.figure import OUTLINE_STYLES, draw, layers
@@ -61,6 +63,8 @@ ABOUT = {
     "heat_index": "Relative rank of heat exposure by day within this map, not a temperature.",
     "sun_hours": "Share of 09:00 to 16:00 in direct sun on the flight day.",
     "sky_view": "Share of the sky open above each place.",
+    "index:vegetation_mask": "1 where the colours say green vegetation, 0 elsewhere: its mean "
+    "is the share of the area that is green.",
 }
 
 
@@ -76,9 +80,10 @@ class ReportMap:
     key: str
     title: str
     about: str
-    png: bytes
+    image: bytes
     numbers: dict[str, Any] = field(default_factory=dict)
     unit: str = ""
+    mime: str = "image/png"
 
 
 def available(results: Path | None) -> list[MapChoice]:
@@ -116,23 +121,35 @@ def choose(maps_folder: Path, keys: list[str]) -> None:
     safe_write.write_text(maps_folder / CHOICE_FILE, json.dumps({"maps": keys}, indent=1))
 
 
-def _png(spec: FigureSpec, results: Path) -> bytes:
-    fig = draw(spec, results)
+def _image(spec: FigureSpec, results: Path, classes: bool) -> tuple[bytes, str]:
+    """The figure as PNG for land cover (sharp class colours), else as JPEG: photographs and
+    colour ramps are five times smaller so, and look the same (4:4:4, quality 88)."""
+    canvas = FigureCanvasAgg(draw(spec, results))
     out = io.BytesIO()
-    FigureCanvasAgg(fig).print_png(out)
-    return out.getvalue()
+    if classes:
+        canvas.print_png(out)
+        return out.getvalue(), "image/png"
+    canvas.draw()
+    picture = Image.frombuffer("RGBA", canvas.get_width_height(), canvas.buffer_rgba())
+    picture.convert("RGB").save(out, "JPEG", quality=88, subsampling=0, optimize=True)
+    return out.getvalue(), "image/jpeg"
 
 
-def report_maps(results: Path, keys: list[str]) -> tuple[list[ReportMap], list[str]]:
-    """The chosen maps drawn with their numbers, and the names of those that could not be."""
+def report_maps(
+    results: Path, keys: list[str], progress: Callable[[str], None] | None = None
+) -> tuple[list[ReportMap], list[str]]:
+    """The chosen maps drawn with their numbers, and the names of those that could not be.
+    ``progress`` hears which map is being made (the first time a big surface model is read
+    in full, that takes a minute)."""
     by_key = {c.key: c for c in available(results)}
     found = layers(results)
     made: list[ReportMap] = []
     failed: list[str] = []
-    for key in keys:
-        choice = by_key.get(key)
-        if choice is None:
-            continue  # not in this project (any more)
+    todo = [k for k in keys if k in by_key]
+    for n, key in enumerate(todo, start=1):
+        choice = by_key[key]
+        if progress is not None:
+            progress(f"map {n} of {len(todo)}: {choice.title}")
         outline = key.removeprefix(OUTLINE) if key.startswith(OUTLINE) else ""
         layer = "orthophoto" if outline else key
         spec = FigureSpec(
@@ -143,8 +160,9 @@ def report_maps(results: Path, keys: list[str]) -> tuple[list[ReportMap], list[s
             grid=False,
             outlines=(outline,) if outline else (),
         )
+        classes = not outline and found[key].kind == "classes"
         try:
-            png = _png(spec, results)
+            image, mime = _image(spec, results, classes)
         except (FigureError, OSError, ValueError):
             failed.append(choice.title)
             continue
@@ -160,5 +178,5 @@ def report_maps(results: Path, keys: list[str]) -> tuple[list[ReportMap], list[s
                 "between flights without a reference.",
             )
             unit = found[key].unit
-        made.append(ReportMap(key, choice.title, about, png, numbers, unit))
+        made.append(ReportMap(key, choice.title, about, image, numbers, unit, mime))
     return made, failed

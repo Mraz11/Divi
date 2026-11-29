@@ -84,7 +84,12 @@ def test_a_measured_project_gets_its_numbers_methods_and_references(measured: Pa
     assert data.states[-1].detail == "This report"
     keys = [m.key for m in data.maps]
     assert keys[:3] == ["orthophoto", "chm", "landcover"]  # the default choice, as there is
-    assert all(m.png[:4] == b"\x89PNG" and m.numbers for m in data.maps)
+    assert all(m.numbers for m in data.maps)
+    mimes = {m.key: m.mime for m in data.maps}
+    assert mimes["landcover"] == "image/png" and mimes["orthophoto"] == "image/jpeg"
+    assert all(
+        m.image[:2] == (b"\x89P" if m.mime == "image/png" else b"\xff\xd8") for m in data.maps
+    )
     rows = {
         what: value for what, value, _ in key_numbers(data.canopy, data.surface, data.inventory)
     }
@@ -139,8 +144,13 @@ def test_the_maps_chosen_go_in_with_their_numbers(measured: Path) -> None:
     assert keys.index("orthophoto") < keys.index("chm") < keys.index("outlines:crowns")
     choose(measured, ["dsm", "outlines:crowns", "landcover_preview", "no such map"])
     assert chosen(measured) == ["dsm", "outlines:crowns", "landcover_preview", "no such map"]
-    data = gather(Links(maps_folder=str(measured)))
+    heard: list[str] = []
+    data = gather(Links(maps_folder=str(measured)), progress=heard.append)
     assert [m.key for m in data.maps] == ["dsm", "outlines:crowns"]  # the others are not maps
+    assert heard == [
+        "map 1 of 2: Surface height (DSM)",
+        "map 2 of 2: Tree crowns on the orthophoto",
+    ]
     html = render(data)
     assert "Surface height (DSM)" in html and "Tree crowns on the orthophoto" in html
     assert "How many" in html and "Every cell counted; percentiles exact." in html

@@ -95,11 +95,15 @@ def layers(results: Path) -> dict[str, LayerInfo]:
     found = {k: v for k, v in LAYERS.items() if (results / v.source).is_file()}
     indices = results / "analysis" / "indices"
     for path in sorted(indices.glob("*.tif")) if indices.is_dir() else []:
+        mask = path.stem == "vegetation_mask"
         found[f"index:{path.stem}"] = LayerInfo(
-            f"Colour index {path.stem} (relative within this flight)",
+            "Green vegetation (1) from the colours, the rest (0)"
+            if mask
+            else f"Colour index {path.stem} (relative within this flight)",
             f"analysis/indices/{path.name}",
             "continuous",
-            "diverging",
+            "greens" if mask else "diverging",
+            stretch=(0.0, 100.0) if mask else (2.0, 98.0),
         )
     return found
 

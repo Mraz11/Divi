@@ -10,7 +10,7 @@ without a browser.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
@@ -133,13 +133,13 @@ def _read_json(path: Path) -> Mapping[str, Any]:
     return found if isinstance(found, Mapping) else {}
 
 
-def save_record() -> Path:
+def save_record(progress: Callable[[str], None] | None = None) -> Path:
     """Write the report of the project in hand into its maps folder."""
     found = projects.current()
     name = found.name if found is not None else ""
     stamps = dict(found.engines) if found is not None else {}
     try:
-        path: Path = runner("report")(projects.links(), name, stamps)
+        path: Path = runner("report")(projects.links(), name, stamps, progress)
     except ReportError as exc:
         raise AfterError(str(exc)) from None
     projects.stamp("report")

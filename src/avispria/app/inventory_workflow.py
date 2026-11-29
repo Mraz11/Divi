@@ -104,15 +104,18 @@ class InventoryOutcome:
 
 
 def _indices(rgb: np.ndarray, out: Path, grid: Affine, crs: object) -> dict[str, Any]:
+    """Every colour index and the vegetation mask; no data beyond the photos (black there)."""
     folder = out / "indices"
+    seen = np.nansum(rgb, axis=-1) > 0
     summary: dict[str, Any] = {"caveat": CAVEAT, "indices": {}}
     for name, (fn, text) in INDICES.items():
-        values = fn(rgb)
+        values = np.where(seen, fn(rgb), np.nan)
         write_raster(folder / f"{name}.tif", values, grid, crs)
         summary["indices"][name] = {"what": text, "this_flight": flight_summary(values)}
     mask, rule = vegetation_mask(rgb)
-    write_raster(folder / "vegetation_mask.tif", mask.astype(float), grid, crs)
-    summary["vegetation_mask"] = {"rule": rule, "share_pct": round(float(mask.mean()) * 100, 1)}
+    write_raster(folder / "vegetation_mask.tif", np.where(seen, mask, np.nan), grid, crs)
+    share = float(mask[seen].mean()) * 100 if seen.any() else 0.0
+    summary["vegetation_mask"] = {"rule": rule, "share_pct": round(share, 1)}
     return summary
 
 

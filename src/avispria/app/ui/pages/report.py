@@ -105,7 +105,9 @@ async def report_page() -> None:
             "ranges, the maps you chose with their numbers, the methods, the quality checks, how "
             "the maps were made, the limits and the citation. It opens in any browser, on a "
             "computer or a phone, without the internet; print it from there to make a PDF. Make "
-            "it again after any change: it is rewritten each time."
+            "it again after any change: it is rewritten each time. The first report with the "
+            "surface or ground model takes a minute or two (every cell is counted); later ones "
+            "reuse those numbers."
         ).classes("text-sm av-muted")
         with ui.card().classes("w-full"):
             ui.label("Limits to state with your results").classes("font-bold")
@@ -133,7 +135,21 @@ async def report_page() -> None:
                 ).props("no-caps")
 
     async def write() -> None:
-        outcome = await run_job(save_record)
+        save.disable()
+        doing = {"text": "starting"}
+        note = ui.notification("Making the report...", spinner=True, timeout=None)
+        note.mark("report-progress")
+
+        def show_progress() -> None:
+            note.message = f"Making the report: {doing['text']}"
+
+        timer = ui.timer(0.5, show_progress)
+        try:
+            outcome = await run_job(save_record, lambda text: doing.update(text=text))
+        finally:
+            timer.cancel()
+            note.dismiss()
+            save.enable()
         if not outcome.ok or outcome.value is None:
             box.clear()
             with box:

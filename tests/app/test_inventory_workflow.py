@@ -135,3 +135,20 @@ def test_compare_flights_by_rank(tmp_path: Path) -> None:
         change = src.read(1)
     assert np.nanmedian(np.abs(change[50:, 50:])) < 1.0
     assert np.nanmean(change[:10, 10:]) < 1.0 and change[5, 5] < -0.5
+
+
+def test_index_maps_have_no_data_beyond_the_photos(tmp_path: Path) -> None:
+    from rasterio.transform import from_origin
+
+    from avispria.app.inventory_workflow import _indices
+
+    rgb = np.zeros((20, 20, 3))
+    rgb[:, 5:] = (60, 150, 55)  # the photos cover all but the first 5 columns (black there)
+    summary = _indices(rgb, tmp_path, from_origin(500_000, 2_660_000, 1, 1), "EPSG:32646")
+    with rasterio.open(tmp_path / "indices" / "tgi.tif") as src:
+        tgi = src.read(1)
+    with rasterio.open(tmp_path / "indices" / "vegetation_mask.tif") as src:
+        mask = src.read(1)
+    assert np.isnan(tgi[:, :5]).all() and np.isfinite(tgi[:, 5:]).all()
+    assert np.isnan(mask[:, :5]).all() and (mask[:, 5:] == 1).all()
+    assert summary["vegetation_mask"]["share_pct"] == 100.0

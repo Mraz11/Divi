@@ -10,7 +10,7 @@ A file that cannot be read is named in ``missing`` instead of stopping the repor
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -53,7 +53,10 @@ def read_json(path: Path, missing: list[str]) -> dict[str, Any] | None:
 
 
 def gather(
-    links: Links, name: str = "", stamps: dict[str, dict[str, str]] | None = None
+    links: Links,
+    name: str = "",
+    stamps: dict[str, dict[str, str]] | None = None,
+    progress: Callable[[str], None] | None = None,
 ) -> ReportData:
     states = tuple(
         replace(s, status="done", detail="This report") if s.spec.key == "report" else s
@@ -68,6 +71,6 @@ def gather(
     data.surface = read_json(results / SURFACE, data.missing)
     data.inventory = read_json(results / INVENTORY, data.missing)
     keys = chosen(Path(links.maps_folder)) if links.maps_folder else list(DEFAULT)
-    data.maps, failed = report_maps(results, keys)
+    data.maps, failed = report_maps(results, keys, progress)
     data.missing += failed
     return data
