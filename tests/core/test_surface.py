@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The analysis engine on a synthetic town with a known answer for every cell."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -77,9 +79,9 @@ def test_without_colour_or_sun_it_still_finds_heights_and_buildings() -> None:
 def test_profiles_change_what_is_extracted() -> None:
     s = city()
     forest = analyse_surface(s.height, CELL, profile("forest"), rgb=s.rgb)
-    assert forest.roads is None and "roads" not in forest.metrics
-    farm = analyse_surface(s.height, CELL, profile("farm"), rgb=s.rgb)
-    assert farm.roads is not None
+    assert forest.roads is not None  # forest roads and tracks, and the roads along a forest
+    without = analyse_surface(s.height, CELL, replace(profile("farm"), roads=False), rgb=s.rgb)
+    assert without.roads is None and "roads" not in without.metrics
     with pytest.raises(ValueError, match="unknown profile"):
         profile("ocean")
 

@@ -19,6 +19,7 @@ STEP_TEXT = {
     "Uploading": "Sending the photos to the engine",
     "Processing": "Making the maps (this takes a while)",
     "Downloading results": "Collecting the results",
+    "Overviews": "Making the maps quick to open",
     "Result quality": "Checking the result",
     "Record": "Writing the record (checksums of the photos and maps)",
 }

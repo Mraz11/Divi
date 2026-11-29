@@ -3,10 +3,12 @@
 """Choose the ground model for the canopy heights, best source first (core/ground_sources.py).
 
 The candidates: an outside ground model given by the person (LiDAR, leaf-off flight, survey or
-a global model), the engine's ground from this flight, and Dīvi's own estimate. The ground the
-flight saw (where the surface meets this flight's own ground) decides how open the area is, and
-so whether a global model beats this flight's own ground; an outside model is then moved up or
-down to meet the flight where the ground was seen.
+a global model), the engine's ground from this flight, and Dīvi's own ground. Where the engine's
+ground lies on a closed canopy, Dīvi's own replaces it (core/forest_ground.py). The ground the
+flight saw (open ground and gaps, found without any ground model, so a ground lying on the
+canopy cannot pass for seen) decides how open the area is, and so whether a global model beats
+this flight's own ground; an outside model is then moved up or down to meet the flight where the
+ground was seen.
 """
 
 from __future__ import annotations
@@ -19,14 +21,8 @@ from rasterio.enums import Resampling
 from rasterio.transform import Affine
 from rasterio.warp import reproject
 
-from avispria.core.canopy import estimate_ground
-from avispria.core.ground_sources import (
-    OUTSIDE_KINDS,
-    GroundChoice,
-    align,
-    rank,
-    seen_ground,
-)
+from avispria.core.forest_ground import OwnGround, merge_engine, own_ground
+from avispria.core.ground_sources import KINDS, OUTSIDE_KINDS, GroundChoice, align, rank
 
 
 def onto(
@@ -100,8 +96,10 @@ def choose_ground(
     window_m: float,
     ground_file: Path | None = None,
     ground_kind: str = "lidar",
-) -> tuple[np.ndarray, GroundChoice, np.ndarray]:
-    """The ground to use, the choice made, and where this flight saw its ground."""
+    water: np.ndarray | None = None,
+) -> tuple[np.ndarray, GroundChoice, np.ndarray, np.ndarray]:
+    """The ground to use, the choice made, where this flight saw its ground, and where the
+    canopy is (from its texture). ``water``: cells of open water (never seen ground)."""
     cell = abs(transform.a)
     candidates: dict[str, np.ndarray] = {}
     if ground_file is not None:
@@ -114,17 +112,29 @@ def choose_ground(
         if not np.isfinite(outside).any():
             raise ValueError(f"{ground_file.name} does not cover the mapped area")
         candidates[ground_kind] = outside
+    try:
+        mine: OwnGround | None = own_ground(dsm, cell, window_m, water)
+    except ValueError:
+        if not candidates:
+            raise
+        mine = None
+    own: np.ndarray | None = None
+    spanned, on_canopy = np.zeros(dsm.shape, bool), 0.0
     engine = results_dir / "odm_dem" / "dtm.tif"
     if engine.is_file():
-        candidates["engine"] = onto(engine, dsm.shape, transform, crs)
-    if "engine" not in candidates:
-        try:
-            candidates["estimated"] = estimate_ground(dsm, cell, window_m)
-        except ValueError:
-            if not candidates:
-                raise
-    own = candidates.get("engine", candidates.get("estimated"))
-    seen = seen_ground(dsm, own) if own is not None else np.zeros(dsm.shape, bool)
+        from_engine = onto(engine, dsm.shape, transform, crs)
+        if mine is not None:
+            from_engine, spanned, on_canopy = merge_engine(
+                from_engine, mine.ground, mine.canopy, dsm
+            )
+        candidates["engine"] = from_engine
+        own = from_engine
+    elif mine is not None:
+        candidates["estimated"] = mine.ground
+        own = mine.ground
+        spanned = mine.canopy & ~mine.seen
+    seen = mine.seen if mine is not None else np.zeros(dsm.shape, bool)
+    canopy = mine.canopy if mine is not None else np.zeros(dsm.shape, bool)
     area = max(1, int(np.isfinite(dsm).sum()))
     seen_pct = float(seen.sum() / area * 100)
     ranking = rank(list(candidates), seen_pct)
@@ -135,11 +145,14 @@ def choose_ground(
         ground = np.where(np.isfinite(ground), ground, own if own is not None else np.nan)
     choice = GroundChoice(
         kind,
-        ("lidar", "leaf-off", "survey", "engine", "global", "estimated").index(kind) + 1,
+        KINDS.index(kind) + 1,
         tuple(ranking),
         round(shift, 3),
         cells,
         round(seen_pct, 1),
         "",
+        spanned_pct=0.0 if kind in OUTSIDE_KINDS else round(float(spanned.sum()) / area * 100, 1),
+        engine_on_canopy_pct=on_canopy,
+        canopy_pct=round(float(canopy.sum()) / area * 100, 1),
     )
-    return ground, choice, seen
+    return ground, choice, seen, canopy

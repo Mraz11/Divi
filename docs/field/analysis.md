@@ -10,9 +10,10 @@ Every profile uses the same five layers, computed on a 0.5 m grid:
 | Layer | From | Tells apart |
 |---|---|---|
 | Height above ground | surface model minus ground model | ground, low objects, raised (trees, roofs) |
-| Roughness (height spread within 1.5 m) | surface model | roofs and paving (smooth) from leaves (rough) |
+| Roughness (height spread about a plane within 1.5 m) | surface model | roofs, even pitched ones, and paving (smooth) from leaves (rough) |
 | Greenness (excess green) | orthophoto | plants from everything else |
-| Colour (CIE L\*a\*b\*) | orthophoto | grey paving, brown soil, dark bluish water |
+| Colour (CIE L\*a\*b\*) | orthophoto | grey paving, brown soil and pale sand, roofs from leaves in shade |
+| Colour texture (chromaticity spread within 2.5 m) | orthophoto | water (uniform) from grass, soil and crowns |
 | Shadow, predicted | 3D model and the sun at photo time | dark because of shade, not because of what it is |
 
 The shadow layer is computed, not guessed: the sun's position at the time of the photos is known,
@@ -23,13 +24,13 @@ so every cell that something taller blocks from the sun is marked before colours
 | Code | Class | Rule |
 |---|---|---|
 | 1 | paved (roads, yards) | ground level, grey |
-| 2 | bare soil | ground level, warm brown |
+| 2 | bare soil | ground level, warm brown, or pale and a little warm (sand) |
 | 3 | grass, crops, low plants | ground level, green |
-| 4 | water | ground level, dark, smooth, bluish, not in shadow |
+| 4 | water | uniform colour (olive, brown or blue), not grey, not light warm soil, at least 100 m2, not standing above the ground around it; at any height (the 3D model over water is guesswork). Also: ground level, dark, smooth, bluish, not in shadow |
 | 5 | low objects (cars, walls) | 0.5-2.5 m, not green |
 | 6 | shrubs | 0.5-2.5 m, green |
 | 7 | tree canopy | raised, green |
-| 8 | buildings (roofs) | raised, smooth, not green, closed into blocks of at least 12 m2 |
+| 8 | buildings (roofs) | raised, smooth, not green, closed into blocks of at least 12 m2; not long and narrow (a road on an embankment or bridge, a wall), not crossing water between paving (a bridge), not dark olive or nearly black (leaves in shade) |
 | 9 | rooftop vegetation | green on a roof, away from its rim |
 | 10 | other tall (dead crowns, masts) | raised, not green, not a building |
 | 11 | ground (colour unknown) | without an orthophoto |
@@ -43,9 +44,16 @@ the ground was estimated, close to a height limit, and for green lying flat on a
 - **Buildings** (`buildings.geojson`): footprint, height (median over the roof), floors (height /
   3 m), roof slope (median of the roof faces: works for gables), flat or pitched, rooftop
   vegetation, and how much of it lies flat (lawn, but possibly paint or shade cloth).
-- **Roads** (`roads.geojson`, town and farm): paved pieces at least 3 times longer than wide,
-  2-40 m wide; width from the distance to the edge, length = area / width. Wide paved areas are
-  yards and car parks.
+- **Buildings** are drawn as roofs are: the smallest enclosing rectangle when the roof fills at
+  least 75% of it, otherwise the outline with the 0.5 m steps smoothed away.
+- **Roads** (`roads.geojson`, every profile: forests have roads and tracks too): paved pieces at
+  least 3 times longer than wide, 2-40 m wide; width from the distance to the edge, length = area
+  / width. Wide paved areas are yards and car parks. A road raised on an embankment or a bridge
+  is paved, not a building.
+- **Water** (`water.geojson`): one outline per pond, tank, canal or stream (at least 25 m2), with
+  its area, width, length and kind (a canal, stream or river when at least 5 times longer than
+  wide).
+- **Bare land** (`bare_land.geojson`): bare soil and sand (at least 25 m2), with its area.
 - **Street trees**: crowns within 8 m of a road (`on_street` in `canopy/crowns.csv`), their spacing
   along the road and the planting gaps (a spacing over 1.5 times the usual one).
 - **Green numbers**: tree canopy, all green, sealed surfaces, rooftop green; the "30" of the
@@ -65,7 +73,11 @@ harder: shadows, glass, tin roofs and trees over roads all lower the accuracy.
 
 ## Known limits
 
-- Glass, shiny metal roofs and water break the 3D model: heights there are unreliable.
+- Glass, shiny metal roofs and water break the 3D model: heights there are unreliable. Water
+  covered by floating weed looks like grass, and a very uniform field can look like water: paint
+  them on the Land cover page.
+- A road ramp climbing to a bridge, or a heap of grey material, can come out as a building: remove
+  it on the Buildings page.
 - Moving cars leave ghosts.
 - Trees over a road hide it; the road may then be split in two.
 - Power lines are invisible.

@@ -944,3 +944,41 @@ detailed, i5-1135G7 4 cores/8 threads at ~2.6 GHz all-core, 32 GB): features 23 
 - detailed preset: `skip-3dmodel` (Dīvi never used the textured 3D model).
 Next: 0086 `divi bench`, 0087 presets from its results + cameras-first + rerun-from, 0088
 faster analyses.
+
+## Patch 0086: the ground under a closed forest; water, bare land and road outlines; quick maps (2026-11-29)
+
+On MD's 419-photo forest survey (130 ha: closed stands up to ~400 m across, plots, a canal) the
+engine's SMRF ground lay on the canopy in the stands: canopy height ~0, cover 8%, the forest
+classed as grass, 1,042 trees; `seen_ground` (DSM within 0.5 m of that same ground) said 80%.
+Checked offline on its DSM/DTM and colour indices (never committed): cover 41%, canopy p50 7.1 m,
+p95 10.9 m, ~6,700 crowns, ground seen 34%, 32 water bodies (canal and ponds), 58 roofs.
+- `core/forest_ground.py`: canopy from texture alone (`roughness` > 0.25 m in 2.5 m, share > 0.4
+  in 5 m, holes < 100 m2 filled); open ground = progressive morphological filter on the 2 m block
+  minimum (coarser for big maps, <= 250k cells), outside canopy, water and enclosed openings
+  < 2500 m2; `span` = Laplace membrane (scipy sparse, 4-neighbour) from it; gaps = low cells
+  within +1/-2 m of the span and >= 3 m below the canopy around them, then spanned again;
+  `merge_engine` keeps the engine's ground unless it is > ~1 m above the span (blended over
+  0.5-1.5 m). `GroundChoice` gains `spanned_pct`, `engine_on_canopy_pct`, `canopy_pct`.
+  `choose_ground` returns (ground, choice, seen, canopy); seen is no longer circular.
+- `run_canopy`: colour first; cells outside the orthophoto's alpha are no data (ODM's streaks);
+  water (`open_water`) has CHM 0; `summarize(..., seen=)`; issues CH005 (engine ground on the
+  canopy, replaced) and CH006 (>= 25% of the canopy > 50 m from seen ground).
+- `core/cover_parts.py` (new): `open_water` (chromaticity spread x100 < 0.25 in 2.5 m, not grey,
+  not warm and L* > 40, L* < 75, >= 100 m2, not > 1 m above the ring 2-6 m around, rim of the same
+  colour grown back 1.5 m, holes < 100 m2 filled), `plane_spread` (pitched roofs are smooth),
+  `pieces`, `elongated` (>= 6x and >= 40 m: no building; >= 3 m wide: paved),
+  `bridges_and_crowns` (crosses water between paving on two sides far apart: bridge; < 100 m2
+  ringed >= 80% by crowns, or dark olive / nearly black: leaves). `classify(..., water=)`; sand
+  (a* > 2, b* > 6, L* > 60) is bare soil.
+- Outlines: `analysis/water.geojson` (kind pond/canal), `analysis/bare_land.geojson`, roads in
+  every profile (forest `roads=True`); maps (`VECTORS`), the Land cover page, GeoPackage export
+  (`OUTLINES` table); metrics `water_bodies`, `water_m2`, `bare_patches`, `bare_m2` (land cover
+  switch). Roofs drawn as their minimum rotated rectangle when they fill >= 75% of it.
+- `adapters/overviews.py`: external `.ovr` via a hard link + `TIFF_USE_OVR` (the map is not
+  rewritten; exFAT: straight beside it), levels 2.. until ~512 px; made after map-making (step
+  "Overviews"), at the start of every analysis, and by the tile store the first time a map opens.
+  `tiles`: a map is opened by one request at a time (the browser's dozen parallel tile requests
+  each read the whole 695 MB orthophoto before); zoomed-in tiles read just the corner at about
+  twice the tile's detail (`_corner`), so GDAL uses the overviews.
+Known: a road ramp up to a bridge and grey heaps can still come out as buildings; water under
+floating weed looks like grass (both correctable by hand).

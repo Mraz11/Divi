@@ -136,3 +136,61 @@ def test_a_fine_orthophoto_is_averaged_onto_the_grid_in_one_pass(tmp_path: Path)
     assert out[5, 2, 0] == pytest.approx(200) and out[5, 2, 1] == pytest.approx(0)
     assert out[5, 17, 1] == pytest.approx(100) and out[5, 17, 0] == pytest.approx(0)
     assert np.allclose(out[..., 2], 50)
+
+
+def test_a_wide_stand_the_edge_of_the_photos_and_a_pond(tmp_path: Path) -> None:
+    """The engine's ground lies on a stand 70 m across; the photos end before the surface does;
+    a pond's surface is stretched across from its banks."""
+    n = 240  # 0.5 m cells: 120 m x 120 m
+    grid = from_origin(500_000.0, 2_660_000.0, 0.5, 0.5)
+    rng = np.random.default_rng(5)
+    rows, cols = np.mgrid[0:n, 0:n]
+    ground = np.full((n, n), 60.0)
+    stand = (abs(rows - 120) < 70) & (abs(cols - 130) < 70)
+    pond = (rows >= 200) & (rows < 230) & (cols >= 30) & (cols < 90)
+    dsm = np.where(stand, 72.0 + rng.normal(0, 0.8, (n, n)), ground)
+    dsm = np.where(pond, 60.8, dsm)  # guesswork over the water, stretched from the banks
+    rgb = np.clip(np.array([110, 150, 70])[:, None, None] + rng.normal(0, 12, (3, n, n)), 0, 255)
+    rgb[:, pond] = np.array([150, 154, 116])[:, None]  # a turbid pond
+    alpha = np.full((1, n, n), 255.0)
+    alpha[:, :, :20] = 0  # no photo here: the engine's surface is stretched out
+    root = tmp_path / "results"
+    for rel, data, dtype in (
+        ("odm_dem/dsm.tif", dsm[None], "float32"),
+        ("odm_dem/dtm.tif", np.where(stand, 71.5, ground)[None], "float32"),
+        ("odm_orthophoto/odm_orthophoto.tif", np.concatenate([rgb, alpha]), "uint8"),
+    ):
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with rasterio.open(
+            path, "w", driver="GTiff", height=n, width=n, count=data.shape[0], dtype=dtype,
+            crs=CRS, transform=grid,
+        ) as dst:  # fmt: skip
+            dst.write(data.astype(dtype))
+    out = run_canopy(root, cell_m=0.5, edge_m=1.0, crowns=False)
+    choice = out.ground_choice
+    assert choice is not None and choice.kind == "engine" and choice.spanned_pct > 20
+    assert choice.engine_on_canopy_pct > 50 and choice.canopy_pct > 20
+    assert "CH005" in [i.code for i in out.stats.issues]
+    assert out.stats.height_p50_m == pytest.approx(12.0, abs=1.0)  # not 0.5 m
+    assert out.stats.ground_seen_pct < 70  # the open ground only: the canopy is not "seen"
+    with rasterio.open(out.chm_path) as src:
+        chm = src.read(1)
+    assert np.isnan(chm[:, :20]).all()  # beyond the photos: no data
+    assert np.nanmax(chm[205:225, 40:80]) == 0.0  # the pond: at ground level
+    summary = json.loads(out.summary_path.read_text("utf-8"))
+    assert summary["water_pct"] > 2 and "replaced" in summary["ground_model"]
+    assert out.grids is not None and out.grids["water"][210, 60]
+
+
+def test_canopy_far_from_seen_ground_is_said() -> None:
+    from avispria.app.canopy_workflow import _ground_issues
+    from avispria.core.ground_sources import GroundChoice
+
+    seen = np.zeros((300, 300), bool)
+    seen[:, 0] = True
+    canopy = ~seen
+    choice = GroundChoice("engine", 4, ("engine",), 0.0, 0, 0.3, "", 0.0, 0.0, 99.0)
+    assert [i.code for i in _ground_issues(choice, seen, canopy, 0.5)] == ["CH006"]
+    lidar = GroundChoice("lidar", 1, ("lidar",), 0.0, 0, 0.3, "")
+    assert _ground_issues(lidar, seen, canopy, 0.5) == []

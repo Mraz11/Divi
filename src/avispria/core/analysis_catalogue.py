@@ -26,7 +26,7 @@ class Analysis:
     what: str  # the question it answers, in one sentence
     switch: str | None  # the key in core.analyses that turns it off; None = always made
     layers: tuple[str, ...] = ()  # raster layers (app.figure.LAYERS keys, "index:*" for all)
-    vectors: tuple[str, ...] = ()  # outlines: crowns, buildings, roads
+    vectors: tuple[str, ...] = ()  # outlines: crowns, buildings, roads, water, bare_land
     codes: tuple[str, ...] = ()  # issue codes that concern it
 
 
@@ -39,7 +39,7 @@ CATALOGUE: tuple[Analysis, ...] = (
         None,
         ("chm", "dtm", "ground_sigma", "dsm"),
         (),
-        ("CH001", "CH002", "RQ001", "RQ002", "RQ003", "RQ004", "DOMING"),
+        ("CH001", "CH002", "CH005", "CH006", "RQ001", "RQ002", "RQ003", "RQ004", "DOMING"),
     ),
     Analysis(
         "trees",
@@ -55,10 +55,10 @@ CATALOGUE: tuple[Analysis, ...] = (
         "landcover",
         "Land cover",
         "Cover",
-        "How much is tree canopy, shrubs, grass, bare soil, paving and roof?",
+        "How much is tree canopy, shrubs, grass, water, bare soil, paving and roof?",
         "landcover",
         ("landcover", "confidence"),
-        (),
+        ("water", "bare_land", "roads"),
         ("LC001",),
     ),
     Analysis(

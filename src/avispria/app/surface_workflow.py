@@ -6,9 +6,9 @@
 2. the analysis engine (``core/surface.py``) on that height, the orthophoto's colours and the
    sun of the photos: land cover, trees, buildings, roads and street trees;
 3. files in ``analysis/``: ``landcover.tif`` (class per cell, colour table), ``confidence.tif``,
-   ``landcover_preview.png``, ``buildings.geojson``, ``roads.geojson``,
-   ``surface_summary.json``; the tree crowns go to ``canopy/crowns.geojson`` (one set of crowns
-   for every screen, with street trees marked).
+   ``landcover_preview.png``, ``buildings.geojson``, ``roads.geojson``, ``water.geojson``,
+   ``bare_land.geojson``, ``surface_summary.json``; the tree crowns go to
+   ``canopy/crowns.geojson`` (one set of crowns for every screen, with street trees marked).
 """
 
 from __future__ import annotations
@@ -22,12 +22,13 @@ from typing import Any
 
 import numpy as np
 import rasterio
+import shapely.geometry
 from PIL import Image
 from rasterio.features import shapes
 from rasterio.transform import Affine
 from rasterio.warp import transform, transform_geom
 
-from avispria.adapters import safe_write
+from avispria.adapters import overviews, safe_write
 from avispria.adapters.safe_write import saving
 from avispria.app import corrections, map_edits
 from avispria.app.canopy_workflow import (
@@ -55,12 +56,16 @@ from avispria.app.landcover_edits import record as cover_record
 from avispria.app.paths import provenance_file
 from avispria.app.timing import timed
 from avispria.core.analyses import on, trim_metrics
+from avispria.core.cover_parts import Piece
 from avispria.core.landcover import CLASSES
 from avispria.core.profiles import profile
 from avispria.core.sun import sun_position
 from avispria.core.surface import SurfaceResult, analyse_surface
 
 ANALYSIS_DIR = "analysis"
+WATER_FILE, BARE_FILE = "water.geojson", "bare_land.geojson"
+RECTANGLE_FILL = 0.75  # a roof filling this much of its enclosing rectangle is drawn as it
+STREAM_ELONGATION = 5.0  # water this many times longer than wide: a canal, stream or river
 SHADE_HOUR = 14  # street shade is reported for 14:00, the hottest hour, on the flight day
 
 
@@ -119,17 +124,50 @@ def _write_raster(path: Path, values: np.ndarray, grid: Affine, crs: object, col
             dst.write_colormap(1, {k: (*rgb, 255) for k, (_, rgb) in CLASSES.items()})
 
 
+def squared(geometry: dict[str, Any], cell_m: float) -> dict[str, Any]:
+    """A roof's outline as a roof is drawn: its smallest enclosing rectangle when the roof fills
+    most of it, otherwise its outline with the cell steps smoothed away."""
+    shape = shapely.geometry.shape(geometry)
+    if shape.is_empty or shape.area <= 0:
+        return geometry
+    box = shape.minimum_rotated_rectangle
+    if box.area > 0 and shape.area / box.area >= RECTANGLE_FILL:
+        return dict(shapely.geometry.mapping(box))
+    return dict(shapely.geometry.mapping(shape.simplify(cell_m, preserve_topology=True)))
+
+
 def _polygons(
-    labels: np.ndarray, records: dict[int, dict[str, Any]], grid: Affine, crs: object, path: Path
+    labels: np.ndarray,
+    records: dict[int, dict[str, Any]],
+    grid: Affine,
+    crs: object,
+    path: Path,
+    roofs: bool = False,
 ) -> Path:
+    """One feature per piece of ``labels`` (records by label); ``roofs``: drawn as roofs are."""
     features = []
     for geometry, value in shapes(labels.astype(np.int32), mask=labels > 0, transform=grid):
         props = records.get(int(value))
         if props is not None:
+            if roofs:
+                geometry = squared(geometry, abs(grid.a))
+            else:  # the 0.5 m cell steps smoothed away
+                shape = shapely.geometry.shape(geometry).simplify(abs(grid.a) / 2)
+                geometry = dict(shapely.geometry.mapping(shape)) if not shape.is_empty else geometry
             outline = transform_geom(crs, "EPSG:4326", geometry, precision=7)
             features.append({"type": "Feature", "geometry": outline, "properties": props})
     safe_write.write_text(path, json.dumps({"type": "FeatureCollection", "features": features}))
     return path
+
+
+def _kind(piece: Piece, kind: str) -> str:
+    if kind == "bare":
+        return "bare soil or sand"
+    return (
+        "canal, stream or river"
+        if piece.length_m >= STREAM_ELONGATION * piece.width_m
+        else "pond, lake or tank"
+    )
 
 
 def run_analysis(
@@ -156,6 +194,8 @@ def run_analysis(
         prof = with_limits(prof, cover_steps)
     except EditError as exc:
         raise CanopyError(str(exc)) from exc
+    with timed("analysis: map overviews"):  # once: every read below is then quicker
+        overviews.prepare(results_dir)
     with timed("analysis: canopy height"):
         canopy = run_canopy(
             results_dir,
@@ -194,6 +234,7 @@ def run_analysis(
             tree_boxes=boxes or None,
             painted=areas,
             edits=by_hand,
+            water=(canopy.grids or {}).get("water"),
         )
     result = replace(result, metrics=trim_metrics(result.metrics, off))
     out = results_dir / ANALYSIS_DIR
@@ -208,10 +249,20 @@ def run_analysis(
             Image.fromarray(palette[result.cover.classes]).save(part)
     buildings = {b.id: asdict(b) for b in result.buildings}
     if prof.buildings:
-        _polygons(result.cover.buildings, buildings, grid, crs, out / "buildings.geojson")
+        _polygons(
+            result.cover.buildings, buildings, grid, crs, out / "buildings.geojson", roofs=True
+        )
     if result.roads is not None:
         roads = {r.id: asdict(r) for r in result.roads.roads}
         _polygons(result.roads.labels, roads, grid, crs, out / "roads.geojson")
+    if on("landcover", off):
+        for found, name, kind in (
+            (result.water, WATER_FILE, "water"),
+            (result.bare, BARE_FILE, "bare"),
+        ):
+            if found is not None:
+                records = {p.id: asdict(p) | {"kind": _kind(p, kind)} for p in found.pieces}
+                _polygons(found.labels, records, grid, crs, out / name)
     street = None if result.roads is None else result.roads.street_tree_ids
     with timed("analysis: writing crowns"):
         write_crowns(result.crowns, grid, crs, results_dir / CANOPY_DIR, street)

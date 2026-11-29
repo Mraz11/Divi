@@ -7,10 +7,10 @@ ground. Canopy height is the DSM minus the bare ground (DTM). Photographs only s
 where the canopy is open, so the ground under a closed canopy is always an interpolation; every
 result says how much of the area the ground was actually seen in (``ground_seen_pct``).
 
-The ground comes either from the engine (ODX's DTM, made by classifying its point cloud) or, when
-there is none, is estimated here with a morphological opening of the DSM: the lowest surface in a
-window as wide as the widest crown. That estimate is only sound where open ground occurs within
-every window; ``issues`` say when it was not.
+The ground comes from the engine (ODM's DTM, made by classifying its point cloud), corrected
+where it lies on a closed canopy, or from Dīvi's own ground (core/forest_ground.py), or from a
+ground model given from outside (core/ground_sources.py). ``ground_cells`` (a progressive
+morphological filter) finds the open ground on which Dīvi's own ground stands.
 
 Grids are north-up arrays in metres; NaN is "no data" and is never filled silently.
 """
@@ -182,11 +182,15 @@ def summarize(
     cell_m: float,
     ground_source: str,  # a kind of core.ground_sources
     green: NDArray[np.bool_] | None = None,
+    seen: NDArray[np.bool_] | None = None,
 ) -> tuple[FloatArray, CanopyStats]:
     """Canopy height model and its statistics over the cells where both grids have data.
 
     ``green`` (same grid) marks green surfaces; tall cells that are not green (roofs, vehicles)
-    are then left out of the canopy figures but kept in the height model itself.
+    are then left out of the canopy figures but kept in the height model itself. ``seen``
+    marks where the ground was seen, found without the ground model (core/forest_ground.py);
+    without it, cells where the surface meets the ground count, which a ground lying on the
+    canopy would pass.
     """
     chm = canopy_height(dsm, dtm)
     valid = ~np.isnan(chm)
@@ -198,18 +202,22 @@ def summarize(
     is_green = np.ones_like(tall) if green is None else green[valid]
     not_green = tall & ~is_green
     canopy = values[tall & is_green]
-    seen = float(np.mean(values <= GROUND_TOLERANCE_M) * 100.0)
+    seen_pct = (
+        float(np.mean(values <= GROUND_TOLERANCE_M) * 100.0)
+        if seen is None
+        else float(np.mean(seen[valid]) * 100.0)
+    )
     area = n * cell_m * cell_m
     tops = tree_tops(chm if green is None else np.where(green, chm, 0.0), cell_m)
     issues: list[Issue] = []
-    if seen < MIN_GROUND_SEEN_PCT and ground_source in ("engine", "estimated"):
+    if seen_pct < MIN_GROUND_SEEN_PCT and ground_source in ("engine", "estimated"):
         issues.append(
             Issue(
                 "warning",
                 "CH001",
-                f"the ground was seen in only {seen:.0f}% of the area: canopy heights rest on a "
-                "guessed ground; fly in leaf-off season, include open ground, or use a ground "
-                "model from LiDAR",
+                f"the ground was seen in only {seen_pct:.0f}% of the area: canopy heights rest "
+                "on a guessed ground; fly in leaf-off season, include open ground, or use a "
+                "ground model from LiDAR",
             )
         )
     if ground_source == "estimated":
@@ -217,15 +225,16 @@ def summarize(
             Issue(
                 "warning",
                 "CH002",
-                "the ground was estimated from the surface model itself (no engine ground model): "
-                "heights are approximate, check them against a few trees measured in the field",
+                "the ground was estimated from this flight's surface model itself (no engine "
+                "ground model): heights are approximate, check them against a few trees measured "
+                "in the field",
             )
         )
     stats = CanopyStats(
         cell_m=cell_m,
         area_m2=area,
         ground_source=ground_source,
-        ground_seen_pct=round(seen, 1),
+        ground_seen_pct=round(seen_pct, 1),
         canopy_cover_pct=round(canopy.size / n * 100.0, 1),
         gap_pct=round(float(np.count_nonzero(~tall)) / n * 100.0, 1),
         height_mean_m=round(float(canopy.mean()), 2) if canopy.size else 0.0,

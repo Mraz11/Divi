@@ -68,7 +68,13 @@ TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each
 FILES: dict[str, tuple[str, ...]] = {
     "ground": ("canopy/chm.tif", "odm_dem/dtm.tif", "analysis/ground_sigma.tif"),
     "trees": ("canopy/crowns.geojson", "canopy/crowns.csv", "analysis/trees.csv"),
-    "landcover": ("analysis/landcover.tif", "analysis/confidence.tif"),
+    "landcover": (
+        "analysis/landcover.tif",
+        "analysis/confidence.tif",
+        "analysis/water.geojson",
+        "analysis/bare_land.geojson",
+        "analysis/roads.geojson",
+    ),
     "buildings": ("analysis/buildings.geojson",),
     "roads": ("analysis/roads.geojson",),
     "street_shade": ("analysis/surface_summary.json",),

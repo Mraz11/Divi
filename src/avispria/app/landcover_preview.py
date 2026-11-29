@@ -25,6 +25,7 @@ from rasterio.transform import Affine
 from avispria.app.canopy_workflow import CANOPY_DIR, _colour, _onto
 from avispria.app.landcover_edits import painted, with_limits
 from avispria.app.surface_workflow import ANALYSIS_DIR, _provenance, _suns, _write_raster
+from avispria.core.cover_parts import open_water
 from avispria.core.crowns import LOW_SUN_DEG
 from avispria.core.landcover import classify, paint
 from avispria.core.profiles import Profile, profile
@@ -43,6 +44,7 @@ class Inputs:
     prof: Profile  # the profile the analysis used, before any limits set by hand
     ground_estimated: bool
     colour_trust: float
+    water: np.ndarray | None = None  # open water found from the colours
 
 
 @dataclass(frozen=True)
@@ -84,9 +86,10 @@ def inputs(results: Path) -> Inputs:
     rgb = _colour(results, height.shape, grid, crs)
     sun, _ = _suns(_provenance(results), grid, crs, height.shape)
     shadow = None
+    dsm = _onto(results / "odm_dem" / "dsm.tif", height.shape, grid, crs)
     if sun is not None:
-        dsm = _onto(results / "odm_dem" / "dsm.tif", height.shape, grid, crs)
         shadow = shadow_mask(dsm, cell, *sun)
+    water = None if rgb is None else open_water(rgb, cell, dsm) & np.isfinite(height)
     off = set(summary.get("switched_off") or ())
     base = profile(str(summary.get("profile") or "forest"))
     base = replace(base, buildings=base.buildings and "buildings" not in off)
@@ -100,6 +103,7 @@ def inputs(results: Path) -> Inputs:
         base,
         canopy.get("ground_source") == "estimated",
         0.7 if sun is not None and sun[0] < LOW_SUN_DEG else 1.0,
+        water,
     )
     with _LOCK:
         _CACHE.clear()
@@ -113,7 +117,14 @@ def look(results: Path, steps: Sequence[Mapping[str, Any]]) -> Look:
     prof = with_limits(got.prof, steps)
     cell = abs(got.grid.a)
     cover = classify(
-        got.height, cell, prof, got.rgb, got.shadow, got.ground_estimated, got.colour_trust
+        got.height,
+        cell,
+        prof,
+        got.rgb,
+        got.shadow,
+        got.ground_estimated,
+        got.colour_trust,
+        got.water,
     )
     areas = painted(steps, got.grid, got.crs, got.height.shape)
     if areas:

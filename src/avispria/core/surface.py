@@ -9,6 +9,7 @@ numbers a forester, a farmer or a town planner asks for.
        and the sun at photo time (shade.py)     ├─ crowns of trees (crowns.py)
                                                 ├─ buildings, roofs, rooftop green (buildings.py)
                                                 ├─ roads and street trees (roads.py)
+                                                ├─ water bodies and bare land (outlines)
                                                 └─ cover, green, 30/300 rules, street shade
 
 Nothing here reads or writes files: ``app/surface_workflow.py`` does that.
@@ -25,6 +26,7 @@ from numpy.typing import NDArray
 from scipy import ndimage as ndi
 
 from avispria.core.buildings import Building, describe_buildings
+from avispria.core.cover_parts import Piece, pieces
 from avispria.core.crowns import CrownReport, analyse_crowns, local_spread
 from avispria.core.landcover import (
     BUILDING,
@@ -33,7 +35,9 @@ from avispria.core.landcover import (
     PAVED,
     ROOF_GREEN,
     SHRUB,
+    SOIL,
     TREE,
+    WATER,
     LandCover,
     classify,
     paint,
@@ -53,6 +57,15 @@ from avispria.core.surface_edits import (
 FloatArray = NDArray[np.float64]
 LOW_CONFIDENCE = 60
 LOW_SUN_DEG = 25.0  # as in sun.py: below this colours and shadows mislead
+OUTLINE_MIN_M2 = 25.0  # water and bare patches smaller than this get no outline
+
+
+@dataclass(frozen=True)
+class Outlines:
+    """Pieces of one class, for their outlines: a label per cell and a record per piece."""
+
+    labels: NDArray[np.int32]
+    pieces: list[Piece]
 
 
 @dataclass(frozen=True)
@@ -64,6 +77,8 @@ class SurfaceResult:
     shadow: NDArray[np.bool_] | None  # predicted at photo time
     metrics: dict[str, Any]
     issues: list[Issue] = field(default_factory=list)
+    water: Outlines | None = None  # water bodies
+    bare: Outlines | None = None  # bare soil and sand
 
 
 def analyse_surface(
@@ -79,6 +94,7 @@ def analyse_surface(
     tree_boxes: list[tuple[int, int, int, int]] | None = None,
     painted: Sequence[tuple[NDArray[np.bool_], int]] = (),  # areas painted by hand: mask, class
     edits: SurfaceEdits | None = None,  # buildings, roads and 3-30-300 corrected by hand
+    water: NDArray[np.bool_] | None = None,  # open water found from the colours
 ) -> SurfaceResult:
     """``height`` above ground and optional ``dsm``/``rgb`` on one north-up grid of ``cell_m``.
     ``sun`` is (elevation, azimuth) at photo time; ``shade_at`` the sun to compute street shade
@@ -87,7 +103,9 @@ def analyse_surface(
     if sun is not None and dsm is not None:
         shadow = shadow_mask(dsm, cell_m, *sun)
     low_sun = sun is not None and sun[0] < LOW_SUN_DEG
-    cover = classify(height, cell_m, prof, rgb, shadow, ground_estimated, 0.7 if low_sun else 1.0)
+    cover = classify(
+        height, cell_m, prof, rgb, shadow, ground_estimated, 0.7 if low_sun else 1.0, water
+    )
     if painted:
         cover = paint(cover, painted)
     edits = edits or SurfaceEdits()
@@ -107,6 +125,14 @@ def analyse_surface(
         mask = shadow_mask(tree_surface, cell_m, *shade_at)
         street_shade = round(shaded_share(mask, roads.labels > 0) * 100, 1)
     metrics = _metrics(cover, crowns, buildings, roads, cell_m, street_shade, edits.rule)
+    water_labels, water_bodies = pieces(cover.classes == WATER, cell_m, OUTLINE_MIN_M2)
+    bare_labels, bare_patches = pieces(cover.classes == SOIL, cell_m, OUTLINE_MIN_M2)
+    metrics |= {
+        "water_bodies": len(water_bodies),
+        "water_m2": round(sum(p.area_m2 for p in water_bodies), 1),
+        "bare_patches": len(bare_patches),
+        "bare_m2": round(sum(p.area_m2 for p in bare_patches), 1),
+    }
     if by_hand is not None:
         metrics["building_edits"] = by_hand.counts
     issues: list[Issue] = []
@@ -121,7 +147,17 @@ def analyse_surface(
             )
         )
     issues.extend(crowns.issues)
-    return SurfaceResult(cover, crowns, buildings, roads, shadow, metrics, issues)
+    return SurfaceResult(
+        cover,
+        crowns,
+        buildings,
+        roads,
+        shadow,
+        metrics,
+        issues,
+        Outlines(water_labels, water_bodies),
+        Outlines(bare_labels, bare_patches),
+    )
 
 
 def _metrics(

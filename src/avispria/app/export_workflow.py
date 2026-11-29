@@ -258,35 +258,26 @@ def _trees_layer(path: Path, crs: CRS) -> Layer | None:
     return Layer("tree_tops", "POINT", points, rows, "tree tops with heights and biomass", style)
 
 
+OUTLINES = (  # file, layer, (fill, line, width), title
+    ("canopy/crowns.geojson", "crowns", ("", "#39ff14", 0.5), "tree crowns"),
+    ("analysis/buildings.geojson", "buildings", ("#7a96aa", "#3f5d72", 0.4), "building outlines"),
+    ("analysis/roads.geojson", "roads", ("#dbb241", "#765900", 0.3), "road outlines"),
+    (
+        "analysis/water.geojson",
+        "water",
+        ("#7fb8e6", "#1f5f99", 0.4),
+        "water (ponds, canals, streams)",
+    ),
+    ("analysis/bare_land.geojson", "bare_land", ("#e8c39e", "#8a5a2b", 0.3), "bare soil, sand"),
+)
+
+
 def vector_layers(results: Path, crs: CRS) -> list[Layer]:
     to_map = _to_map(crs)
-    found = [
-        _trees_layer(results / "analysis" / "trees.csv", crs),
-        _geojson_layer(
-            results / "canopy" / "crowns.geojson",
-            "crowns",
-            "POLYGON",
-            to_map,
-            vector("polygon", "", "#39ff14", 0.5),
-            "tree crowns",
-        ),
-        _geojson_layer(
-            results / "analysis" / "buildings.geojson",
-            "buildings",
-            "POLYGON",
-            to_map,
-            vector("polygon", "#7a96aa", "#3f5d72", 0.4),
-            "building outlines",
-        ),
-        _geojson_layer(
-            results / "analysis" / "roads.geojson",
-            "roads",
-            "POLYGON",
-            to_map,
-            vector("polygon", "#dbb241", "#765900", 0.3),
-            "road outlines",
-        ),
-    ]
+    found = [_trees_layer(results / "analysis" / "trees.csv", crs)]
+    for rel, name, (fill, line, width), title in OUTLINES:
+        style = vector("polygon", fill, line, width)
+        found.append(_geojson_layer(results / rel, name, "POLYGON", to_map, style, title))
     found += export_corrections.layers(results, crs)
     return [layer for layer in found if layer is not None and layer.geometries]
 

@@ -27,9 +27,18 @@ SWITCHES: tuple[Switch, ...] = (
     Switch(
         "landcover",
         "Land cover map",
-        "Classes such as paved, bare soil, grass, shrubs, tree canopy and roofs, with a "
-        "confidence map.",
-        ("cover_pct", "green_pct", "impervious_pct", "confidence_mean"),
+        "Classes such as paved, bare soil, grass, water, shrubs, tree canopy and roofs, with a "
+        "confidence map, and outlines of the water bodies and bare land.",
+        (
+            "cover_pct",
+            "green_pct",
+            "impervious_pct",
+            "confidence_mean",
+            "water_bodies",
+            "water_m2",
+            "bare_patches",
+            "bare_m2",
+        ),
     ),
     Switch(
         "buildings",

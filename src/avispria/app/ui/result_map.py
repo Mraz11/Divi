@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Dīvi contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A map of a project's results: the orthophoto underneath, one result layer over it with its
-legend and opacity, and outlines (tree crowns, buildings, roads) on top.
+legend and opacity, and outlines (tree crowns, buildings, roads, water, bare land) on top.
 
 Everything is drawn from the project's own files on this computer (``app/tiles.py``); there is no
 internet map background, so nothing leaves the computer.
@@ -38,6 +38,16 @@ VECTORS: dict[str, tuple[str, str, dict[str, Any]]] = {
         "Roads",
         "analysis/roads.geojson",
         {"color": "#9FB4C7", "weight": 1, "fillOpacity": 0.15},
+    ),
+    "water": (
+        "Water",
+        "analysis/water.geojson",
+        {"color": "#4FA3E0", "weight": 1.2, "fillOpacity": 0.25},
+    ),
+    "bare_land": (
+        "Bare land",
+        "analysis/bare_land.geojson",
+        {"color": "#D9A066", "weight": 1, "fillOpacity": 0.15},
     ),
 }
 MAX_ZOOM = 24

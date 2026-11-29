@@ -20,12 +20,25 @@ count), and how much of the area the ground was seen in.
 ## How it works, and its limits
 
 - **Canopy height = surface (DSM) minus ground (DTM).** Photos see the ground only where the canopy
-  is open; under a closed canopy the ground is interpolated from the nearest open ground. The summary
+  is open; under a closed canopy the ground is spanned from the open ground around it. The summary
   says in what share of the area the ground was seen (warning CH001 below 10%).
-- **The ground model** comes from the engine (the Standard preset now asks for it). Without one, it is
-  estimated from the surface itself with a progressive morphological filter; heights are then
-  approximate (warning CH002). For dense forest, fly in leaf-off season, include open ground in the
-  area, or use a LiDAR ground model.
+- **The ground model** comes from the engine (the Standard preset asks for it), checked against the
+  canopy. Inside a wide stand with no gap the engine takes the treetops for the ground, and canopy
+  heights there come out near 0 m (the forest then looks like grass). Dīvi finds the canopy from
+  its texture alone (leaves are rough within 2.5 m, ground and roofs are smooth), finds where the
+  ground was really seen (smooth, low, open ground and deep gaps in the leaves) and spans the
+  ground under the canopy as the smoothest surface meeting it. Where the engine's ground lies more
+  than about a metre above that, it is replaced (warning CH005 says how much). The share of the
+  area where the ground was seen is measured the same way, so a ground lying on the canopy can no
+  longer pass for "seen". Without an engine ground, Dīvi's own is used (warning CH002).
+- **Far from the open ground** the spanned ground assumes flat or evenly sloping land: right under
+  most plantations and lowland forests, wrong under a forested hill. When much of the canopy is
+  more than 50 m from seen ground, warning CH006 says so: measure a few trees in the field, or give
+  a ground model (LiDAR, survey points, or a bare-earth model such as FABDEM; Copernicus GLO-30
+  and SRTM are surface models and include much of the canopy).
+- **Beyond the photos** the engine stretches its surface model out in streaks; only the area the
+  orthophoto covers is analysed.
+- **Water** is at ground level: the 3D model over water is guesswork, so canopy height there is 0.
 - **Tall but not green.** Roofs, vehicles and dry or leafless crowns are tall but not green. An
   excess-green index from the orthophoto's colours keeps them out of the canopy figures. This is an
   RGB proxy, not a plant-health or species measure: it cannot tell a green roof from a crown.

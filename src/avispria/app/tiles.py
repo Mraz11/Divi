@@ -4,7 +4,10 @@
 
 Standard web map tiles (256 px, Web Mercator, z/x/y). Each raster is first read once at about
 2048 px on its long side; tiles for a zoomed-out view are cut from that, and only a view
-finer than it reads the file itself (GDAL reads just that corner). Land cover keeps its class
+finer than it reads the file itself: just that corner, at about the tile's detail. A big map
+gets reduced copies (overviews, adapters/overviews.py) the first time it is opened, so both
+reads take a fraction of a second instead of reading hundreds of megabytes. A map is opened by
+one request at a time; the others wait for it. Land cover keeps its class
 colours; heights, indices and heat use the same colour ramps as the exported QGIS styles,
 stretched over the 2nd to 98th percentile. Drawn tiles are kept in memory.
 
@@ -19,6 +22,7 @@ import math
 import secrets
 import threading
 from collections import OrderedDict
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -29,7 +33,10 @@ from rasterio.crs import CRS
 from rasterio.enums import Resampling
 from rasterio.transform import Affine, from_bounds
 from rasterio.warp import reproject, transform_bounds
+from rasterio.windows import Window, WindowError
+from rasterio.windows import from_bounds as window_from_bounds
 
+from avispria.adapters import overviews
 from avispria.app.figure import LayerInfo, layers
 from avispria.core.landcover import CLASSES, NO_DATA
 from avispria.core.qml import RAMPS
@@ -132,6 +139,45 @@ def _paint(source: Source, values: np.ndarray) -> np.ndarray:
     return rgba
 
 
+def _corner(
+    source: Source, bounds: tuple[float, float, float, float], tile_m: float
+) -> tuple[np.ndarray, Affine] | None:
+    """The part of the file under a tile (Web Mercator ``bounds``), read at about twice the
+    tile's detail: GDAL then reads a reduced copy (overview) where the file has one, not every
+    pixel of the corner. None where the tile misses the file."""
+    kind = source.info.kind
+    with rasterio.open(source.path) as src:
+        left, bottom, right, top = transform_bounds(MERCATOR, src.crs, *bounds)
+        pad = (right - left) * 0.1
+        whole = Window(0, 0, src.width, src.height)
+        try:
+            window = window_from_bounds(
+                left - pad, bottom - pad, right + pad, top + pad, src.transform
+            ).intersection(whole)
+        except WindowError:
+            return None
+        window = window.round_offsets().round_lengths()
+        if window.width < 1 or window.height < 1:
+            return None
+        factor = max(1.0, tile_m / source.full_res_m / 2)
+        shape = (max(1, round(window.height / factor)), max(1, round(window.width / factor)))
+        method = Resampling.nearest if kind == "classes" else Resampling.average
+        if kind == "rgb":
+            bands = [1, 2, 3, 4] if src.count >= 4 else ([1, 2, 3] if src.count >= 3 else [1] * 3)
+        else:
+            bands = [1]
+        data = src.read(bands, window=window, out_shape=(len(bands), *shape), resampling=method)
+        data = data.astype(np.float32)
+        if kind != "rgb" and src.nodata is not None:
+            data[data == src.nodata] = np.nan
+        transform = src.window_transform(window) * Affine.scale(
+            window.width / shape[1], window.height / shape[0]
+        )
+    if kind == "rgb" and len(bands) == 3:
+        data = np.concatenate([data, np.full((1, *shape), 255.0, dtype=np.float32)])
+    return data, transform
+
+
 def render(source: Source, z: int, x: int, y: int) -> bytes:
     """One tile as PNG; an empty one outside the raster."""
     west, south, east, north = tile_bounds(z, x, y)
@@ -157,23 +203,22 @@ def render(source: Source, z: int, x: int, y: int) -> bytes:
             dst_nodata=np.nan,
             resampling=method,
         )
-    else:  # zoomed in: read just this corner of the file
-        with rasterio.open(source.path) as src:
-            nodata = src.nodata
-            for i in range(bands):
-                band_no = min(i + 1, src.count)
-                if source.info.kind == "rgb" and i == 3 and src.count < 4:
-                    out[i] = 255.0
-                    continue
-                reproject(
-                    source=rasterio.band(src, band_no),
-                    destination=out[i],
-                    src_nodata=nodata,
-                    dst_transform=dst,
-                    dst_crs=MERCATOR,
-                    dst_nodata=np.nan,
-                    resampling=method,
-                )
+    else:  # zoomed in: read just this corner of the file, at about the tile's detail
+        corner = _corner(source, (west, south, east, north), tile_m)
+        if corner is None:
+            return EMPTY
+        data, transform = corner
+        reproject(
+            source=data,
+            destination=out,
+            src_transform=transform,
+            src_crs=source.crs,
+            src_nodata=np.nan,
+            dst_transform=dst,
+            dst_crs=MERCATOR,
+            dst_nodata=np.nan,
+            resampling=method,
+        )
         if source.info.kind == "rgb":
             out[3] = np.where(np.isnan(out[0]), 0.0, out[3])
     buffer = io.BytesIO()
@@ -187,6 +232,7 @@ class TileStore:
     def __init__(self, max_tiles: int = 1200) -> None:
         self.folders: dict[str, Path] = {}
         self.sources: dict[tuple[str, str, int], Source] = {}
+        self.opening: dict[tuple[str, str, int], threading.Lock] = {}  # maps being opened
         self.tiles: OrderedDict[tuple[object, ...], bytes] = OrderedDict()
         self.max_tiles = max_tiles
 
@@ -217,11 +263,21 @@ class TileStore:
         with _LOCK:
             if key in self.sources:
                 return self.sources[key]
-        made = _source(path, info)
-        with _LOCK:
-            for old in [k for k in self.sources if k[:2] == (token, layer)]:
-                del self.sources[old]  # the file changed: forget the old one
-            self.sources[key] = made
+            opening = self.opening.setdefault(key, threading.Lock())
+        # a map opens once: the browser asks for a dozen tiles at once, and each would otherwise
+        # read the whole file on its own
+        with opening:
+            with _LOCK:
+                if key in self.sources:
+                    return self.sources[key]
+            with suppress(OSError, rasterio.errors.RasterioError):
+                overviews.build(path, classes=info.kind == "classes")  # once per map, ever
+            made = _source(path, info)
+            with _LOCK:
+                for old in [k for k in self.sources if k[:2] == (token, layer)]:
+                    del self.sources[old]  # the file changed: forget the old one
+                self.sources[key] = made
+                self.opening.pop(key, None)
         return made
 
     def tile(self, token: str, layer: str, z: int, x: int, y: int) -> bytes | None:

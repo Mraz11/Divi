@@ -39,7 +39,7 @@ PROFILES: dict[ProfileName, Profile] = {
         green_threshold=0.02,
         flat_spread_m=0.15,
         building_min_m2=10.0,
-        roads=False,
+        roads=True,  # forest roads and tracks, and the roads along the forest
         buildings=True,  # forest stations, sheds: found so they are not counted as trees
     ),
     "farm": Profile(

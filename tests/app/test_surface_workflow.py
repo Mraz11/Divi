@@ -86,8 +86,14 @@ def test_the_town_from_files(tmp_path: Path) -> None:
 def test_forest_profile_and_no_sun(tmp_path: Path) -> None:
     root = town_results(tmp_path, sun=False)
     out = run_analysis(root, "forest")
-    assert "roads" not in out.result.metrics and out.result.shadow is None
-    assert not (root / "analysis" / "roads.geojson").exists()
+    assert out.result.shadow is None
+    # forests have roads and tracks too, and the pond and the soil get outlines
+    assert out.result.metrics["roads"] >= 1 and (root / "analysis" / "roads.geojson").exists()
+    water = json.loads((root / "analysis" / "water.geojson").read_text("utf-8"))["features"]
+    bare = json.loads((root / "analysis" / "bare_land.geojson").read_text("utf-8"))["features"]
+    assert len(water) == 1 and water[0]["properties"]["kind"] == "pond, lake or tank"
+    assert len(bare) >= 1 and bare[0]["properties"]["kind"] == "bare soil or sand"
+    assert out.result.metrics["water_bodies"] == 1
 
 
 def test_step_and_command(tmp_path: Path) -> None:

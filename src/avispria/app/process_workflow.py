@@ -15,7 +15,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol
 
-from avispria.adapters import system_probe
+from avispria.adapters import overviews, system_probe
 from avispria.adapters.engine import TaskOutcome, download_results, submit, wait
 from avispria.adapters.odm_local import OdmError, OdmInstall
 from avispria.adapters.photos import photo_files, scan_photos
@@ -351,6 +351,9 @@ def run_process(
         if req.clip_file is not None:
             cut_step(results_dir, req.clip_file, req.clip_buffer_m, rep.step, rep.info, rep.warn)
             save_work(req.out_dir, record, "extracted")
+        rep.step("Overviews")
+        if quick := overviews.prepare(results_dir):
+            rep.info(f"overviews of {len(quick)} map(s) made beside them: they open quickly")
         stats = read_stats(results_dir)
         if stats is not None:
             rep.step("Result quality")

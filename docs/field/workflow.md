@@ -71,6 +71,12 @@ ends, *Where the time went* lists each step and how long it took (also kept in
 the processor) and when the maps folder is on a hard disk: choose a folder on an SSD. No preset
 makes the textured 3D model: Dīvi does not use it, and it costs time.
 
+After the maps are made, *Making the maps quick to open* adds reduced copies (overviews) of the
+orthophoto and the surface and ground models beside them (`odm_orthophoto.tif.ovr` and so on;
+the maps themselves are not changed). Without them, every zoomed-out view read the whole
+orthophoto, hundreds of megabytes. Maps made before this version get them the first time they
+are opened or analysed: that first time takes a minute, then they open in a moment.
+
 If you already use WebODM, it still works: without Dīvi's
 engine, *Make maps* uses a running WebODM, and *Advanced, Engine* chooses one explicitly. ODM has no
 Mac version: on a Mac use WebODM.

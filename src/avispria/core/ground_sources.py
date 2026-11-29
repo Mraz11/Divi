@@ -11,10 +11,13 @@ good every canopy number is. The sources, best first:
 2. ``leaf-off``  a ground model from a flight when the leaves were off, or after harvest
 3. ``survey``    ground heights measured on the ground (GNSS, total station), interpolated
 4. ``engine``    the ground the engine classified from this flight's points (SMRF), good where
-                 the ground was seen (open land, towns), poor under closed canopy
-5. ``global``    a global elevation model (Copernicus GLO-30, SRTM): coarse (30 m) but not
-                 fooled by the canopy
-6. ``estimated`` Dīvi's own guess from the lowest points of this flight's surface model
+                 the ground was seen (open land, towns); under a wide closed canopy it lies on
+                 the canopy, and there Dīvi's own ground replaces it (core/forest_ground.py)
+5. ``global``    a global bare-earth model (FABDEM: Copernicus GLO-30 with forests and
+                 buildings removed): coarse (30 m) but not fooled by the canopy. GLO-30 and
+                 SRTM themselves are surface models: they include much of the canopy
+6. ``estimated`` Dīvi's own ground from this flight: where the ground was seen, spanned under
+                 the canopy (core/forest_ground.py)
 
 Under a closed canopy (the ground seen in less than ``CLOSED_CANOPY_SEEN_PCT`` of the area) a
 global model is preferred to this flight's own ground, which there is mostly the canopy.
@@ -48,8 +51,8 @@ KIND_TEXT = {
     "leaf-off": "ground model from a leaf-off or after-harvest flight",
     "survey": "ground measured on the ground and interpolated",
     "engine": "ground classified by the engine from this flight",
-    "global": "global elevation model (e.g. Copernicus GLO-30)",
-    "estimated": "estimated by Dīvi from the lowest points of this flight",
+    "global": "global bare-earth model (e.g. FABDEM)",
+    "estimated": "estimated by Dīvi from the ground seen in this flight, spanned under the canopy",
 }
 # the error of each source where it is good (1 sigma, metres): assumptions from the literature
 BASE_SIGMA_M = {
@@ -76,6 +79,9 @@ class GroundChoice:
     aligned_on_cells: int  # how many seen-ground cells the shift was measured on
     seen_pct: float  # share of the area where this flight saw the ground
     note: str
+    spanned_pct: float = 0.0  # share of the area whose ground was spanned under the canopy
+    engine_on_canopy_pct: float = 0.0  # share of the canopy where the engine's ground lay on it
+    canopy_pct: float = 0.0  # share of the area under a canopy (from its texture alone)
 
 
 def rank(available: list[str], seen_pct: float) -> list[str]:
@@ -126,6 +132,11 @@ def ground_sigma(kind: str, distance_m: FloatArray) -> FloatArray:
 
 def describe_choice(choice: GroundChoice) -> str:
     text = f"ground: {KIND_TEXT[choice.kind]} (rank {choice.rank} of {len(KINDS)})"
+    if choice.kind == "engine" and choice.spanned_pct >= 1:
+        text += (
+            f"; on {choice.spanned_pct:.0f}% of the area it lay on the canopy and was replaced "
+            "by the ground spanned from the open ground around it"
+        )
     if choice.kind in OUTSIDE_KINDS:
         if choice.aligned_on_cells >= MIN_ALIGN_CELLS:
             text += f", moved {choice.shift_m:+.2f} m to meet this flight"

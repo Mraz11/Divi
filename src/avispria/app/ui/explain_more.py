@@ -111,6 +111,16 @@ MORE: dict[str, Explanation] = {
         "The engine made no ground model, so Dīvi estimated the ground from the surface model itself; heights are approximate.",
         "Process with the Standard or Detailed preset, and check a few tree heights in the field.",
     ),
+    "CH005": _e(
+        "Engine ground on the canopy",
+        "Inside wide stands of trees with no gap, the processing engine took the treetops for the ground, so its canopy heights there were close to 0 m. Dīvi found the canopy from its texture and spanned the ground under it from the open ground around it.",
+        "Nothing to do on flat or gently sloping land. On a forested hill, give a ground model (LiDAR, survey points or a bare-earth model such as FABDEM).",
+    ),
+    "CH006": _e(
+        "Ground far from where it was seen",
+        "Much of the canopy is far from any place where the photos saw the ground, so the ground under it is spanned from the edges, assumed flat or evenly sloping. A slope or a hill under the trees would change the heights there.",
+        "Measure a few tree heights in the field and give them to Dīvi (they correct all heights), or give a ground model from LiDAR, survey points or a bare-earth model.",
+    ),
     "LC001": _e(
         "Land cover uncertain",
         "Over much of the map the land cover rests on weak evidence: colours inside shadows, colours in low sun, a ground that was estimated, or heights close to a class limit. confidence.tif shows where.",

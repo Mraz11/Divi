@@ -21,8 +21,9 @@ import numpy as np
 from numpy.typing import NDArray
 from scipy import ndimage as ndi
 
+from avispria.core.cover_parts import disc
 from avispria.core.crowns import Crown
-from avispria.core.landcover import LOW_OBJECT, PAVED, LandCover, disc
+from avispria.core.landcover import LOW_OBJECT, PAVED, LandCover
 from avispria.core.surface_edits import RoadStep
 
 ROAD_ELONGATION = 3.0

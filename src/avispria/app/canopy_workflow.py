@@ -10,7 +10,7 @@ coordinate system), ``chm_preview.png`` (a quick look) and ``canopy_summary.json
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -32,14 +32,24 @@ from avispria.core.canopy import (
     extreme,
     summarize,
 )
+from avispria.core.cover_parts import open_water
 from avispria.core.crowns import CrownReport, analyse_crowns
 from avispria.core.ground_edits import GroundMarks, apply_marks
-from avispria.core.ground_sources import KIND_TEXT, GroundChoice, describe_choice
+from avispria.core.ground_sources import (
+    KIND_TEXT,
+    OUTSIDE_KINDS,
+    GroundChoice,
+    describe_choice,
+    distance_to_seen,
+)
+from avispria.core.safety import Issue
 
 CANOPY_DIR = "canopy"
 DEFAULT_CELL_M = 0.5  # fine enough for crowns, coarse enough to smooth photogrammetric noise
 DEFAULT_EDGE_M = 5.0  # the outer rim of a surface model is seen by few photos: left out
-DEFAULT_WINDOW_M = 80.0  # wider than the widest stand with no open ground in it
+DEFAULT_WINDOW_M = 80.0  # wider than the largest building (closed canopy: forest_ground.py)
+FAR_FROM_SEEN_M = 50.0  # canopy farther than this from seen ground rests on a spanned ground
+FAR_WARN_PCT = 25.0
 
 
 class CanopyError(RuntimeError):
@@ -77,7 +87,8 @@ _onto = onto  # used by the analysis engine too
 def _colour(
     results_dir: Path, shape: tuple[int, int], transform: Affine, crs: object
 ) -> np.ndarray | None:
-    """The orthophoto's colours on the canopy grid (rows x cols x 3), or None without one."""
+    """The orthophoto's colours on the canopy grid (rows x cols x 3; NaN where the orthophoto
+    has no picture, by its alpha band), or None without one."""
     ortho = results_dir / "odm_orthophoto" / "odm_orthophoto.tif"
     if not ortho.is_file():
         return None
@@ -85,7 +96,13 @@ def _colour(
     key = (str(ortho), stamp.st_mtime_ns, stamp.st_size, shape, tuple(transform), str(crs))
     if key not in _COLOURS:  # the canopy step and the analysis both ask, on the same grid
         _COLOURS.clear()
-        _COLOURS[key] = onto_bands(ortho, shape, transform, crs, (1, 2, 3), Resampling.average)
+        with rasterio.open(ortho) as src:
+            alpha = src.count >= 4
+        bands = (1, 2, 3, 4) if alpha else (1, 2, 3)
+        found = onto_bands(ortho, shape, transform, crs, bands, Resampling.average)
+        if alpha:  # outside the photos (alpha 0) there is no colour, whatever the bands say
+            found = np.where(found[..., 3:] >= 128, found[..., :3], np.nan)
+        _COLOURS[key] = found
     return _COLOURS[key].copy()
 
 
@@ -153,21 +170,28 @@ def run_canopy(
         )
     dsm, transform, crs = _read(dsm_path, cell_m)
     cell = abs(transform.a)
+    rgb = _colour(results_dir, dsm.shape, transform, crs)
+    if rgb is not None and np.isfinite(rgb[..., 0]).any():
+        # beyond the photos the engine stretches its surface model out (streaks): left out
+        dsm = np.where(np.isfinite(rgb[..., 0]), dsm, np.nan)
     dsm = _trim_edge(dsm, cell, edge_m)
+    water = None if rgb is None else open_water(rgb, cell, dsm) & np.isfinite(dsm)
     try:
-        dtm, choice, seen = choose_ground(
-            results_dir, dsm, transform, crs, window_m, ground_file, ground_kind
+        dtm, choice, seen, canopy = choose_ground(
+            results_dir, dsm, transform, crs, window_m, ground_file, ground_kind, water
         )
     except (ValueError, OSError) as exc:
         raise CanopyError(str(exc)) from exc
     dtm, seen, marks = _ground_edits(results_dir, dsm, dtm, seen, transform, crs)
+    if water is not None:  # the surface over water is guesswork: water is at ground level
+        dtm = np.where(water, dsm, dtm)
     source = choice.kind
     try:
-        rgb = _colour(results_dir, dsm.shape, transform, crs)
         green = None if rgb is None else excess_green(*np.moveaxis(rgb, -1, 0)) > GREEN_THRESHOLD
-        chm, stats = summarize(dsm, dtm, cell, source, green)  # type: ignore[arg-type]
+        chm, stats = summarize(dsm, dtm, cell, source, green, seen)  # type: ignore[arg-type]
     except ValueError as exc:
         raise CanopyError(str(exc)) from exc
+    stats = replace(stats, issues=[*stats.issues, *_ground_issues(choice, seen, canopy, cell)])
     out = results_dir / CANOPY_DIR
     out.mkdir(parents=True, exist_ok=True)
     chm_path = out / "chm.tif"
@@ -192,12 +216,17 @@ def run_canopy(
         "ground_choice": asdict(choice),
         "edge_trimmed_m": edge_m,
         "ground_edits": None if marks is None else marks.record(),
+        "water_pct": 0.0
+        if water is None
+        else round(float(water.sum()) / max(1, int(np.isfinite(dsm).sum())) * 100, 1),
         "tree_height_threshold_m": 2.0,
         "green_index": f"excess green (2g-r-b)/(r+g+b) > {GREEN_THRESHOLD} (RGB proxy)",
     }
     if not crowns:  # the analysis engine makes them (run_analysis)
         safe_write.write_text(summary_path, json.dumps(record, indent=2))
-        grids = {"dsm": dsm, "ground": dtm, "seen": seen}
+        grids = {"dsm": dsm, "ground": dtm, "seen": seen, "canopy": canopy}
+        if water is not None:
+            grids["water"] = water
         return CanopyOutcome(
             stats, chm_path, preview_path, summary_path, ground_choice=choice, grids=grids
         )
@@ -218,8 +247,41 @@ def run_canopy(
         crowns_path,
         table_path,
         choice,
-        {"dsm": dsm, "ground": dtm, "seen": seen},
+        {"dsm": dsm, "ground": dtm, "seen": seen, "canopy": canopy}
+        | ({} if water is None else {"water": water}),
     )
+
+
+def _ground_issues(
+    choice: GroundChoice, seen: np.ndarray, canopy: np.ndarray, cell_m: float
+) -> list[Issue]:
+    """What the ground under the canopy rests on, said plainly."""
+    issues: list[Issue] = []
+    if choice.kind == "engine" and choice.spanned_pct >= 1:
+        issues.append(
+            Issue(
+                "warning",
+                "CH005",
+                f"the engine's ground lay on the canopy over {choice.engine_on_canopy_pct:.0f}% "
+                f"of the forest; on {choice.spanned_pct:.0f}% of the area Dīvi spanned the "
+                "ground from the open ground around it instead",
+            )
+        )
+    if canopy.any() and seen.any():
+        far = distance_to_seen(seen, cell_m)[canopy] > FAR_FROM_SEEN_M
+        share = float(far.mean() * 100)
+        if share >= FAR_WARN_PCT and choice.kind not in OUTSIDE_KINDS:
+            issues.append(
+                Issue(
+                    "warning",
+                    "CH006",
+                    f"{share:.0f}% of the canopy is more than {FAR_FROM_SEEN_M:.0f} m from where "
+                    "the ground was seen: its height rests on ground spanned from the edges, "
+                    "assumed flat or evenly sloping. Check a few tree heights in the field, or "
+                    "give a ground model (LiDAR, survey points, a bare-earth model)",
+                )
+            )
+    return issues
 
 
 def crowns_record(report: CrownReport) -> dict[str, object]:
