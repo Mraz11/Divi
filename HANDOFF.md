@@ -1108,3 +1108,10 @@ when only later steps change; then what the point cloud's parts show.
   that is not a resume). The fake ODM understands `--end-with`, `--rerun-from`, `--rerun-all`
   and writes OpenSfM's stats and reconstruction (`FAKE_ODM_UNPLACED` leaves photos out).
 Next: the point cloud's parts from a real run (`engine_parts`) decide the next speed step.
+
+## Patch 0093: a run stopped before its first stage (2026-11-30)
+
+`LogProgress.timeline()` zipped the stages with their ends, one more than the stages when there
+was none: a run cancelled before ODM printed its first "Running ... stage" line (a slow start on
+Windows) raised `ValueError: zip() argument 2 is longer than argument 1` instead of saying it
+was stopped (`test_a_run_can_be_stopped` failed on MD's laptop). An empty timeline now.

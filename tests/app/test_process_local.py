@@ -158,6 +158,20 @@ def test_a_run_can_be_stopped(tmp_path: Path, local: None, monkeypatch: pytest.M
     assert "## Record" not in rep.lines
 
 
+def test_a_run_stopped_before_its_first_stage_says_so(
+    tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odm = fake_install(tmp_path)
+    monkeypatch.setenv("FAKE_ODM_MODE", "hang")
+    stop = threading.Event()
+    stop.set()  # Cancel before the engine has said anything (a slow start on Windows)
+    req = ProcessRequest(
+        folder=photo_folder(tmp_path), out_dir=tmp_path / "maps", resize_mp=None, cancel=stop
+    )
+    outcome, _ = _run(req, odm)
+    assert not outcome.completed and outcome.task.status == "CANCELED"
+
+
 def _gone(pid: int, wait_s: float = 10.0) -> bool:
     end = time.monotonic() + wait_s
     while time.monotonic() < end:

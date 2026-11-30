@@ -135,6 +135,8 @@ def test_depth_maps_move_the_bar_while_openmvs_is_silent() -> None:
     clock.t += 5 * 60
     assert where.cloud_parts()[-1] == ("filtering the dense point cloud", 10 * 60.0)
     assert LogProgress(5, clock).cloud_parts() == []
+    # stopped before ODM named its first stage (a slow start, then Cancel)
+    assert LogProgress(5, clock).timeline() == []
 
 
 def test_each_stage_is_timed_and_the_longest_marked() -> None:

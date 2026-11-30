@@ -179,7 +179,10 @@ class LogProgress:
         return [(words, end - began) for (words, began), end in zip(self.inside, ends, strict=True)]
 
     def timeline(self) -> list[tuple[str, float]]:
-        """How long each stage took, in order: (words, seconds); the last up to now."""
+        """How long each stage took, in order: (words, seconds); the last up to now. Empty
+        when the run was stopped before ODM named its first stage."""
+        if not self.stages:
+            return []
         ends = [when for _, when in self.stages[1:]] + [self.clock()]
         return [(words, end - began) for (words, began), end in zip(self.stages, ends, strict=True)]
 
