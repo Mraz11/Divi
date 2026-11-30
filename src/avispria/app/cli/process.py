@@ -24,7 +24,7 @@ from avispria.core.processing import DEFAULT_RESIZE_MP, PRESETS
 from avispria.core.profiles import PROFILES
 
 
-class _ConsoleReporter:
+class ConsoleReporter:
     def __init__(self) -> None:
         self._last: tuple[int, str] | None = None
 
@@ -129,7 +129,7 @@ def resume(
 
 def _run(request: ProcessRequest) -> None:
     try:
-        outcome = run_process(request, _ConsoleReporter())
+        outcome = run_process(request, ConsoleReporter())
     except ProcessBlockedError as exc:
         typer.secho(f"\nNot started: {exc}", fg=typer.colors.RED)
         if exc.assessment is not None:

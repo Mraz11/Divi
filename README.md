@@ -239,6 +239,7 @@ Examples (on Windows write paths with backslashes):
     uv run divi doctor photos/
     uv run divi process photos/ --out results/ --preset standard
     uv run divi resume results/
+    uv run divi bench photos/ --out bench/   # overnight: which engine settings are faster here
     uv run divi pipeline
     uv run divi status results/
     uv run divi export results/

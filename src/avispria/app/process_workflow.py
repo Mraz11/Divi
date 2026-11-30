@@ -49,6 +49,7 @@ from avispria.core.processing import (
     PresetName,
     build_options,
     effective_gsd_cm,
+    tuned,
 )
 from avispria.core.quality import ReconstructionSummary
 from avispria.core.safety import Issue
@@ -106,6 +107,7 @@ class ProcessRequest:
     clip_file: Path | None = None  # cut the stitched maps to this area (KML, SHP, ...)
     clip_buffer_m: float = 0.0
     engine: EngineChoice = "auto"  # ODM on this computer, WebODM, or the first one found
+    tuning: dict[str, object] = field(default_factory=dict)  # engine options over the preset
 
 
 @dataclass(frozen=True)
@@ -271,6 +273,7 @@ def run_process(
         electronic_shutter=any(r.shutter == "Electronic" for r in records),
         gsd_cm=sent_gsd,
     )
+    opts = tuned(opts, req.tuning, info.options)
     rep.info(f"preset '{req.preset}': {PRESETS[req.preset].description}")
     for note in opts.notes:
         rep.info(note)

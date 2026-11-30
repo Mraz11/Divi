@@ -71,6 +71,22 @@ ends, *Where the time went* lists each step and how long it took (also kept in
 the processor) and when the maps folder is on a hard disk: choose a folder on an SSD. No preset
 makes the textured 3D model: Dīvi does not use it, and it costs time.
 
+**Which preset?** For canopy and trees, *standard* is enough: Dīvi measures on a 0.5 m grid, and
+standard's point cloud (from quarter-size photos) has a point about every 20 cm at 5 cm photos.
+*Detailed* makes it from half-size photos: four times the pixels, and on a 4-core laptop about
+three times the hours (a 419-photo forest survey: 4.4 h of depth maps alone).
+
+**Finding faster settings for this computer:** `divi bench <photo folder> --out <bench folder>`
+makes the maps of 80 photos from the middle of the flight again and again, one engine change at a
+time (point cloud from quarter-size photos, no second pass over the depth maps, no rolling-shutter
+correction, plain SIFT features, 10 neighbours per photo, 8,000 features per photo; more with
+`--try`). A change is kept when it saves at least a tenth of the time and the maps stay the same
+within limits held to the first run: photos placed -1 point, reprojection error +10%, canopy cover
+±1 point, trees ±3%, median tree height ±0.3 m, orthophoto area -1%. Kept changes stay in for the
+runs after them, so the last kept run is all of them together. It runs for hours (leave it
+overnight; run the same command again to continue after a stop) and writes `bench.md` and
+`bench.csv`: the table and the engine options to use.
+
 After the maps are made, *Making the maps quick to open* adds reduced copies (overviews) of the
 orthophoto and the surface and ground models beside them (`odm_orthophoto.tif.ovr` and so on;
 the maps themselves are not changed). Without them, every zoomed-out view read the whole

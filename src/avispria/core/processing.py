@@ -9,7 +9,7 @@ are sent; anything else is listed as dropped so the provenance stays truthful.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 PresetName = Literal["fast", "standard", "detailed"]
@@ -124,6 +124,23 @@ def build_options(
     options = {k: v for k, v in wanted.items() if k in supported}
     dropped = [k for k in wanted if k not in supported]
     return ProcessingOptions(preset, options, dropped, notes)
+
+
+def tuned(
+    opts: ProcessingOptions, changes: dict[str, object], supported: frozenset[str]
+) -> ProcessingOptions:
+    """``opts`` with engine options changed for one run (``divi bench``); what the engine does
+    not take is listed as dropped, and the changes are noted."""
+    if not changes:
+        return opts
+    options, dropped = dict(opts.options), list(opts.dropped)
+    for name, value in changes.items():
+        if name in supported:
+            options[name] = value
+        else:
+            dropped.append(name)
+    said = ", ".join(f"{k} {'off' if v is False else v}" for k, v in changes.items())
+    return replace(opts, options=options, dropped=dropped, notes=[*opts.notes, f"changed: {said}"])
 
 
 def plan_resize(width: int, height: int, max_mp: float | None) -> tuple[int, int] | None:

@@ -32,7 +32,7 @@ from avispria.adapters.resize import resize_photo
 WORK_FILE = "divi_work.json"
 SETTINGS = (
     "preset", "recursive", "resize_mp", "keep_repeats", "profile", "url", "name", "trees",
-    "clip_file", "clip_buffer_m", "engine",
+    "clip_file", "clip_buffer_m", "engine", "tuning",
 )  # fmt: skip
 STEPS = ("started", "uploaded", "processed", "downloaded", "extracted", "done")
 STEP_TEXT = {

@@ -7,6 +7,7 @@ Each submodule registers its commands on the shared Typer ``app``.
 
 from avispria.app.cli import (  # noqa: F401  (register commands)
     analyse,
+    bench,
     canopy,
     capture,
     doctor,

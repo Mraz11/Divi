@@ -1020,3 +1020,23 @@ meanwhile, so it looked broken.
 - Colour indices and the vegetation mask: no data beyond the photos (the black rim counted as
   data in tgi and the mask; the mask's share is now of the photographed area). The mask is
   titled "Green vegetation (1) from the colours, the rest (0)", greens, 0-1.
+
+## Patch 0089: `divi bench`, which engine settings are faster here (2026-11-30)
+
+MD's 419-photo forest survey took ~6.5 h with `detailed` (depth maps 4.4 h, camera placement
+1.4 h of which rolling-shutter 27 min). Step 1 of the CPU plan: measure before changing presets.
+- `core/bench.py`: `CHANGES` (cloud-medium, skip-geometric, no-rolling-shutter, sift,
+  neighbours-10, features-8000), `MORE` (triangulation, gapfill-1, only with `--try`), `Limits`,
+  `Measure`, `judge(base, run, before)` (held to the baseline, time against the run before:
+  kept changes accumulate, so the last kept run is all of them together), `table`.
+- `app/bench.py`: `pick_photos` (nearest the median position, capture order kept; middle of the
+  capture order without positions), `place` (hard links, else copies), `measure` (provenance:
+  engine time, steps, placed photos, reprojection; canopy summary: cover, trees; crown
+  outlines: median height; orthophoto area by its alpha), `run_once` (resumable through
+  `bench_result.json`), `run_bench` -> `bench.md`, `bench.csv`. Heavy analyses switched off.
+- `ProcessRequest.tuning` + `core.processing.tuned`: engine options laid over the preset for
+  one run (unsupported ones listed as dropped, the change noted); saved with the job settings.
+- CLI `divi bench FOLDER --out OUT [--photos 80] [--preset detailed] [--try a,b] [-r]
+  [--profile forest]`. `ConsoleReporter` (was `_ConsoleReporter`) is shared.
+Next (0090): presets from MD's bench table; cameras first (`end-with opensfm`) with a check
+before the long part; `rerun-from` when only later steps change.
