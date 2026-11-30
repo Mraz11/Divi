@@ -172,6 +172,37 @@ def test_a_run_stopped_before_its_first_stage_says_so(
     assert not outcome.completed and outcome.task.status == "CANCELED"
 
 
+def test_a_job_waits_while_another_makes_maps_on_this_computer(
+    tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from avispria.adapters import engine_lock
+
+    odm = fake_install(tmp_path)
+    monkeypatch.setattr(engine_lock, "POLL_S", 0.05)
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        (tmp_path / "engine.lock").write_text(
+            json.dumps(
+                {"pid": other.pid, "started": psutil.Process(other.pid).create_time(),
+                 "folder": str(tmp_path / "bench"), "since": time.time()}
+            ),
+            encoding="utf-8",
+        )  # fmt: skip
+        stop = threading.Event()
+        threading.Timer(1.0, stop.set).start()
+        req = ProcessRequest(
+            folder=photo_folder(tmp_path), out_dir=tmp_path / "maps", resize_mp=None, cancel=stop
+        )
+        outcome, rep = _run(req, odm)
+    finally:
+        other.kill()
+        other.wait()
+    assert not outcome.completed and outcome.task.status == "CANCELED"
+    assert any(line.startswith("another map-making job is running") for line in rep.lines)
+    assert (0.0, "waiting for the other map-making job to finish") in rep.done
+    assert not (tmp_path / "maps" / "results" / "fake_odm_runs.txt").exists()  # never started
+
+
 def _gone(pid: int, wait_s: float = 10.0) -> bool:
     end = time.monotonic() + wait_s
     while time.monotonic() < end:

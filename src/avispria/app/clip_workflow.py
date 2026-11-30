@@ -98,6 +98,24 @@ def clip_results(results_dir: Path, mask_file: Path, buffer_m: float = 0.0) -> C
     return ClipOutcome(cut, area_m2, notes)
 
 
+PROJECT_RECORD = "divi_project.json"  # Dīvi's project record: never an area
+
+
+def area_problem(path: Path, buffer_m: float = 0.0) -> str:
+    """Why ``path`` cannot be the area the maps are cut to ('' when it can): checked before a
+    job starts, so hours of map-making do not end with maps that were not cut."""
+    if path.name.lower() == PROJECT_RECORD:
+        return (
+            f"{path.name} is Dīvi's project record, not a map of your area: choose a KML, KMZ, "
+            "shapefile or GeoJSON with the outline of the area"
+        )
+    try:
+        area_from_file(path, buffer_m)
+    except AreaFileError as exc:
+        return f"{path.name} cannot be used as the area: {exc}"
+    return ""
+
+
 def cut_step(
     results_dir: Path,
     mask_file: Path,

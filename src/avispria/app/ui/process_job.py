@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from avispria.adapters.area_file import SUFFIXES as AREA_SUFFIXES
+from avispria.app.clip_workflow import area_problem
 from avispria.app.doctor import DoctorReport, run_doctor
 from avispria.app.inventory_workflow import TreeInputs
 from avispria.app.process_work import WorkError, load_work
@@ -141,6 +142,8 @@ def _clip_file(text: str) -> Path | None:
         raise ProcessFormError(
             f"Cut by a {', '.join(AREA_SUFFIXES)} file, not {path.suffix or 'this file'}."
         )
+    if problem := area_problem(path):
+        raise ProcessFormError(f"The area to cut the maps by: {problem}.")
     return path
 
 

@@ -200,9 +200,9 @@ def run_once(req: ProcessRequest, rep: Reporter, find_local: Callable[[], Any] |
     with the same settings is read back."""
     kept = req.out_dir / RESULT_FILE
     if kept.is_file():
-        why = stale(req)
+        found = Measure.from_record(_json(kept))
+        why = stale(req) if found.completed else "it did not finish the last time"
         if not why:
-            found = Measure.from_record(_json(kept))
             rep.info(f"measured before: {found.seconds / 60:.0f} min")
             return found
         rep.warn(f"made again: {why}")

@@ -12,6 +12,7 @@ import typer
 from avispria.adapters.engine import EngineError
 from avispria.adapters.odm_progress import engine_times
 from avispria.app.cli._base import app
+from avispria.app.clip_workflow import area_problem
 from avispria.app.process_local import CameraCheck
 from avispria.app.process_work import WorkError
 from avispria.app.process_workflow import (
@@ -100,6 +101,8 @@ def process(
         raise typer.BadParameter(f"unknown preset {preset!r}; choose {', '.join(PRESETS)}")
     if profile not in PROFILES:
         raise typer.BadParameter(f"unknown profile {profile!r}; choose {', '.join(PROFILES)}")
+    if clip is not None and (problem := area_problem(clip, clip_buffer)):
+        raise typer.BadParameter(problem)
     request = ProcessRequest(
         folder=folder,
         out_dir=out,

@@ -39,3 +39,11 @@ def no_engine_on_this_computer(monkeypatch: pytest.MonkeyPatch) -> None:
     from avispria.app import process_engines
 
     monkeypatch.setattr(process_engines, "find_odm", lambda: None)
+
+
+@pytest.fixture(autouse=True)
+def engine_lock_of_its_own(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Each test holds the engine in its own folder, never the computer's (``~/Divi``)."""
+    from avispria.app import process_engines
+
+    monkeypatch.setattr(process_engines, "engine_lock_file", lambda: tmp_path / "engine.lock")

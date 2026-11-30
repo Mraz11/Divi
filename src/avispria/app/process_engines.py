@@ -23,7 +23,7 @@ from typing import Literal
 
 import psutil
 
-from avispria.adapters import odm_local, proc_tree
+from avispria.adapters import engine_lock, odm_local, proc_tree
 from avispria.adapters.engine import EngineInfo, TaskOutcome, connect, describe
 from avispria.adapters.odm_install import PINNED
 from avispria.adapters.odm_local import OdmInstall
@@ -33,6 +33,7 @@ from avispria.app.surface_workflow import ANALYSIS_DIR
 
 EngineChoice = Literal["auto", "odm", "webodm"]
 RESULTS = "results"
+LOCK_FILE = "engine.lock"
 
 
 class NoEngine(RuntimeError):
@@ -105,6 +106,11 @@ def choose(
     return Engine(describe(node), node=node)
 
 
+def engine_lock_file() -> Path:
+    """The lock that keeps map-making to one job at a time on this computer."""
+    return app_home() / LOCK_FILE
+
+
 def run_local(
     odm: OdmInstall,
     out_dir: Path,
@@ -115,7 +121,32 @@ def run_local(
     should_cancel: Callable[[], bool] | None,
 ) -> TaskOutcome:
     """Make the maps with ODM in ``out_dir/results``; a run there before continues (what it must
-    make again is in ``options``: app/process_local.py)."""
+    make again is in ``options``: app/process_local.py). While another job makes maps on this
+    computer, this one waits for it (adapters/engine_lock.py)."""
+
+    def waiting(other: engine_lock.Holder) -> None:
+        info(
+            f"another map-making job is running on this computer ({other.describe()}): this one "
+            "waits until it is done, as two at once take twice as long each and can run out of "
+            "memory"
+        )
+        progress(0.0, "waiting for the other map-making job to finish")
+
+    with engine_lock.one_at_a_time(engine_lock_file(), out_dir, waiting, should_cancel) as free:
+        if not free:
+            return TaskOutcome("", False, "CANCELED", "stopped while waiting", 0.0, [])
+        return _run_local(odm, out_dir, photos, options, progress, info, should_cancel)
+
+
+def _run_local(
+    odm: OdmInstall,
+    out_dir: Path,
+    photos: Sequence[Path],
+    options: dict[str, object],
+    progress: Callable[[float, str], None],
+    info: Callable[[str], None],
+    should_cancel: Callable[[], bool] | None,
+) -> TaskOutcome:
     project = out_dir / RESULTS
     left = 0 if odm.root is None else proc_tree.stop_leftovers(out_dir, odm.root)
     if left:  # Dīvi makes one set of maps at a time: these were left by an earlier start

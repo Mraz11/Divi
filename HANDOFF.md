@@ -1115,3 +1115,19 @@ Next: the point cloud's parts from a real run (`engine_parts`) decide the next s
 was none: a run cancelled before ODM printed its first "Running ... stage" line (a slow start on
 Windows) raised `ValueError: zip() argument 2 is longer than argument 1` instead of saying it
 was stopped (`test_a_run_can_be_stopped` failed on MD's laptop). An empty timeline now.
+
+## Patch 0094: one map-making job at a time; the cut area checked first (2026-12-01)
+
+MD ran the bench re-run in a terminal (22:50) and the full survey in Dīvi (23:36) at once: both
+at half speed, the bench's numbers worthless. And the survey's "Area to cut by" was
+`divi_project.json` (no area: the maps would have come out uncut after hours, with a warning).
+- `adapters/engine_lock.py`: `one_at_a_time(lock, folder, waiting, should_cancel)` around the
+  local engine (`process_engines.run_local` -> `_run_local`); the lock is
+  `engine_lock_file()` = `~/Divi/engine.lock` (pid, the program's start time, folder, since),
+  taken with `O_EXCL`; a holder whose program is gone or whose start time differs (a reused
+  number) is taken over. Waiting is said once (`info` + progress "waiting for the other
+  map-making job to finish"); Cancel while waiting gives CANCELED. Tests get their own lock
+  (autouse fixture in tests/conftest.py).
+- `clip_workflow.area_problem`: the project record by name, or `area_from_file` failing; used by
+  `build_request` (UI) and `divi process --clip`.
+- Bench: a stored run that did not finish is made again ("it did not finish the last time").

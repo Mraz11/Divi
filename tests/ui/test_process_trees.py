@@ -71,7 +71,12 @@ async def test_the_tree_inputs_are_on_the_screen(user: User, tmp_path: Path) -> 
 def test_the_area_to_cut_by_is_checked(tmp_path: Path) -> None:
     base = form(tmp_path)
     kml = tmp_path / "a.kml"
-    kml.write_text("<kml/>", encoding="utf-8")
+    kml.write_text(
+        '<kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><Polygon><outerBoundaryIs>'
+        "<LinearRing><coordinates>91.779,22.282 91.781,22.282 91.781,22.284 91.779,22.284 "
+        "91.779,22.282</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></kml>",
+        encoding="utf-8",
+    )
     request = build_request(replace(base, clip_file=str(kml), clip_buffer_m=5))
     assert request.clip_file == kml and request.clip_buffer_m == 5
     assert build_request(base).clip_file is None
@@ -81,6 +86,15 @@ def test_the_area_to_cut_by_is_checked(tmp_path: Path) -> None:
     txt.write_text("x", encoding="utf-8")
     with pytest.raises(ProcessFormError, match="Cut by a"):
         build_request(replace(base, clip_file=str(txt)))
+    # checked before hours of map-making, not after them
+    empty = tmp_path / "empty.kml"
+    empty.write_text("<kml/>", encoding="utf-8")
+    with pytest.raises(ProcessFormError, match=r"empty\.kml cannot be used as the area"):
+        build_request(replace(base, clip_file=str(empty)))
+    record = tmp_path / "divi_project.json"
+    record.write_text('{"name": "PRF", "format": 1}', encoding="utf-8")
+    with pytest.raises(ProcessFormError, match="Dīvi's project record, not a map of your area"):
+        build_request(replace(base, clip_file=str(record)))
 
 
 async def test_the_cut_inputs_are_on_the_screen(user: User) -> None:

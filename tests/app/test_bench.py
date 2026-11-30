@@ -225,12 +225,12 @@ def test_real_runs_with_the_engine_on_this_computer(
     log.write_text("[WARNING] Detect features already done: x exists\n", "utf-8")
     assert bench.continued(out / "baseline") and "went on from a run" in bench.stale(other)
     assert not bench.continued(tmp_path / "nowhere")
-    stopped = bench.run_once(
-        ProcessRequest(folder=out / "photos", out_dir=tmp_path / "none", engine="odm"),
-        Reporter(),
-        lambda: None,
-    )
+    unfinished = ProcessRequest(folder=out / "photos", out_dir=tmp_path / "none", engine="odm")
+    stopped = bench.run_once(unfinished, Reporter(), lambda: None)
     assert not stopped.completed and stopped.error
+    again_said = Reporter()
+    bench.run_once(unfinished, again_said, lambda: None)  # a run that did not finish: again
+    assert "! made again: it did not finish the last time" in again_said.lines
 
 
 def test_a_folder_that_cannot_be_emptied(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

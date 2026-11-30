@@ -70,3 +70,19 @@ def test_the_clip_command(tmp_path: Path) -> None:
     assert runner.invoke(app, ["clip", str(root), str(far)]).exit_code == 1
     result = runner.invoke(app, ["clip", str(root), "--undo"])
     assert "put back: 3" in result.output
+
+
+def test_the_area_is_checked_before_a_job(tmp_path: Path) -> None:
+    from avispria.app.clip_workflow import area_problem
+
+    assert area_problem(area_file(tmp_path, (10, 20), (10, 20), "kml")) == ""
+    record = tmp_path / "divi_project.json"
+    record.write_text("{}", encoding="utf-8")
+    assert "project record" in area_problem(record)
+    nothing = tmp_path / "none.geojson"
+    nothing.write_text('{"type": "FeatureCollection", "features": []}', encoding="utf-8")
+    assert area_problem(nothing).startswith("none.geojson cannot be used as the area")
+    done = runner.invoke(
+        app, ["process", str(tmp_path), "--out", str(tmp_path / "o"), "--clip", str(record)]
+    )
+    assert done.exit_code != 0 and "project record" in done.output

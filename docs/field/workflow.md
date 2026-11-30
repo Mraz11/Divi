@@ -60,6 +60,12 @@ how far it lies from the photos' GPS. A flight that did not line up (photos not 
 place, the photos split into separate models) is seen before the long part. *Continue: make the
 maps* (or `divi resume <maps folder>`) goes on from there; the camera positions are kept.
 
+**One map-making job at a time.** Two jobs at once share the processor (each takes about twice
+as long, and a bench then measures nothing true) and add up their memory. A job that finds
+another making maps on this computer (a `divi bench` in a terminal, a second Dīvi) says so and
+waits until it is done; Cancel stops the waiting. The area to cut the maps by is checked before
+a job starts, so hours of map-making do not end with maps that could not be cut.
+
 **Maps made again in the same folder.** ODM skips every step whose result it finds, even when the
 step before it was made again with other settings, so a folder could hold new maps from old
 parts. Before each run Dīvi notes what it sends (`results/divi_engine.json`) and compares it with
