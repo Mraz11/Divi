@@ -129,6 +129,7 @@ def test_changes_are_kept_one_after_another_and_written_up(tmp_path: Path) -> No
     assert "no: did not finish: out of memory" in text
     rows = (out / "bench.csv").read_text("utf-8").splitlines()
     assert rows[0].startswith("run,kept,minutes") and len(rows) == 7  # the baseline and 5 runs
+    assert "\r" not in bench._csv(outcome.rows)  # no blank line between rows on Windows
 
 
 def test_nothing_kept_and_a_baseline_that_fails(tmp_path: Path) -> None:

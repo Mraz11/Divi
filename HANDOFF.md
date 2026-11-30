@@ -1040,3 +1040,10 @@ MD's 419-photo forest survey took ~6.5 h with `detailed` (depth maps 4.4 h, came
   [--profile forest]`. `ConsoleReporter` (was `_ConsoleReporter`) is shared.
 Next (0090): presets from MD's bench table; cameras first (`end-with opensfm`) with a check
 before the long part; `rerun-from` when only later steps change.
+
+## Patch 0090: the bench table without blank lines on Windows (2026-11-30)
+
+`app/bench._csv` wrote `\r\n` line ends and the text write turned them into `\r\r\n` on
+Windows: a blank line after every row, and the bench test failed there. Now
+`lineterminator="\n"`, as `capture_workflow` and `wpml/sheet` already do.
+Next (0091): presets from the bench table; cameras first; `rerun-from`.

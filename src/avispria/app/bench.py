@@ -166,7 +166,7 @@ def _changes(tries: list[str] | None) -> list[Change]:
 
 def _csv(rows: list[tuple[str, Measure, Verdict | None]]) -> str:
     out = io.StringIO()
-    writer = csv.writer(out)
+    writer = csv.writer(out, lineterminator="\n")  # the file write adds "\r" on Windows
     writer.writerow(
         ["run", "kept", "minutes", "saved_pct", "photos_placed_pct", "reprojection_px",
          "canopy_cover_pct", "trees", "tree_height_m", "orthophoto_ha", "problems"]
