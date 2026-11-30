@@ -237,3 +237,35 @@ async def test_a_path_pasted_with_quotes_is_cleaned_and_used(user: User, tmp_pat
     set_text(user, "photos-input", f'"{folder}"')
     await eventually(lambda: value_of(user, "photos-input") == str(folder))
     await eventually(lambda: value_of(user, "out-input") == next_to(folder))
+
+
+async def test_the_camera_positions_are_checked_first_then_the_maps_made(
+    user: User, machine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import sys
+
+    from avispria.adapters.odm_local import DOCKER_OPTIONS, OdmInstall
+    from avispria.app import process_engines
+
+    root = tmp_path / "ODM-3.6.2"
+    (root / "opendm").mkdir(parents=True)
+    (root / "opendm" / "config.py").write_text(
+        "\n".join(f"parser.add_argument('--{name}', default=None)" for name in DOCKER_OPTIONS),
+        encoding="utf-8",
+    )
+    fake = Path(__file__).resolve().parents[1] / "fakes" / "fake_odm.py"
+    odm = OdmInstall("native", "3.6.2", root, (sys.executable, str(fake)))
+    monkeypatch.setattr(process_engines, "find_odm", lambda: odm)
+    folder = survey_photos(tmp_path)
+    machine(1)  # Dīvi's own engine: no WebODM is asked
+    await user.open("/process")
+    set_text(user, "photos-input", str(folder))
+    user.find(marker="cameras-first-switch").click()
+    user.find(marker="start-button").click()
+    await user.should_see("Camera positions found: check them", retries=LONG)
+    await user.should_see("Every photo was placed")
+    out = Path(next_to(folder))
+    assert not (out / "results" / "odm_orthophoto").exists()
+    user.find(marker="continue-maps").click()
+    await user.should_see("Maps are ready", retries=LONG)
+    assert (out / "results" / "odm_orthophoto" / "odm_orthophoto.tif").is_file()

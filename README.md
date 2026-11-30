@@ -238,6 +238,7 @@ Examples (on Windows write paths with backslashes):
     uv run divi qa photos/ --recursive
     uv run divi doctor photos/
     uv run divi process photos/ --out results/ --preset standard
+    uv run divi process photos/ --out results/ --cameras-first   # check the cameras, then:
     uv run divi resume results/
     uv run divi bench photos/ --out bench/   # overnight: which engine settings are faster here
     uv run divi pipeline

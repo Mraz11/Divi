@@ -1086,3 +1086,25 @@ the combined test: all six measures within the limits of detailed.
   processor, from the start.
 Next (0092): cameras first (`end-with opensfm`) with a check before the long part; `rerun-from`
 when only later steps change; then what the point cloud's parts show.
+
+## Patch 0092: the camera positions first; maps made again are made anew (2026-11-30)
+
+- Cameras first (local ODM only): `ProcessRequest.cameras_first` (not in `SETTINGS`, so a
+  continued job goes on to the maps), the switch `cameras-first-switch` under the presets,
+  `divi process --cameras-first`. `app/process_local.make_here` (the local branch moved out of
+  `process_workflow`, which was at 400 lines) adds `end-with opensfm`; `run_local` does not tidy
+  after an early stop; the job step `cameras` (between `uploaded` and `processed`); the outcome
+  has `status == "CAMERAS"`, `completed == False` and `ProcessOutcome.cameras` (`CameraCheck`:
+  `summarize_reconstruction` of `opensfm/stats/stats.json`, the photos missing from the shots of
+  `opensfm/reconstruction.json`). Provenance: `reconstruction` from the cameras, `cameras:
+  {not_placed}`. The screen shows the verdict "Camera positions found: check them", the photos
+  not placed and *Continue: make the maps* (`continue-maps`, a resume of the folder).
+- Remaking maps in a folder (`core/rerun.py`): ODM skips any step whose output exists, also after
+  an earlier step was redone, so a second run with other settings mixed new and old maps
+  silently. `results/divi_engine.json` (options sent, photo names) is written before each run;
+  `rerun()` gives nothing (same photos and settings of a stopped run), `rerun-from <stage>` (the
+  first step a changed setting reaches, `STAGE_OF`; unknown settings count as the first step) or
+  `rerun-all` (other photos, camera settings, a finished and tidied run, or an unrecorded run
+  that is not a resume). The fake ODM understands `--end-with`, `--rerun-from`, `--rerun-all`
+  and writes OpenSfM's stats and reconstruction (`FAKE_ODM_UNPLACED` leaves photos out).
+Next: the point cloud's parts from a real run (`engine_parts`) decide the next speed step.

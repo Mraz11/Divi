@@ -114,7 +114,8 @@ def run_local(
     info: Callable[[str], None],
     should_cancel: Callable[[], bool] | None,
 ) -> TaskOutcome:
-    """Make the maps with ODM in ``out_dir/results``; a run there before continues."""
+    """Make the maps with ODM in ``out_dir/results``; a run there before continues (what it must
+    make again is in ``options``: app/process_local.py)."""
     project = out_dir / RESULTS
     left = 0 if odm.root is None else proc_tree.stop_leftovers(out_dir, odm.root)
     if left:  # Dīvi makes one set of maps at a time: these were left by an earlier start
@@ -130,7 +131,7 @@ def run_local(
         log_file=project / "task_output.txt",
         photos=len(photos),
     )
-    if outcome.completed:
+    if outcome.completed and "end-with" not in options:  # stopped early: it goes on later
         odm_local.tidy(project)
     return outcome
 

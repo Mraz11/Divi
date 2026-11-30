@@ -34,10 +34,12 @@ SETTINGS = (
     "preset", "recursive", "resize_mp", "keep_repeats", "profile", "url", "name", "trees",
     "clip_file", "clip_buffer_m", "engine", "tuning",
 )  # fmt: skip
-STEPS = ("started", "uploaded", "processed", "downloaded", "extracted", "done")
+STEPS = ("started", "uploaded", "cameras", "processed", "downloaded", "extracted", "done")
 STEP_TEXT = {
     "started": "the photos were checked; they were not all sent to the engine yet",
     "uploaded": "the photos were sent to the engine; processing had not finished",
+    "cameras": "the camera positions were found, for a check; the point cloud and the maps were "
+    "not made yet",
     "processed": "the engine finished; the results were not downloaded yet",
     "downloaded": "the results were downloaded; they were not unpacked yet",
     "extracted": "the results were unpacked; the quality check and analysis had not finished",

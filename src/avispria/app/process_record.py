@@ -59,6 +59,7 @@ def write_provenance(
     system: SystemSpec,
     assessment: Assessment,
     reconstruction: ReconstructionSummary | None,
+    cameras: dict[str, object] | None = None,  # the camera check, when it stopped after it
     canopy: CanopyStats | None = None,
     qa: CaptureReport,
     qa_issues: Sequence[Issue],
@@ -95,6 +96,7 @@ def write_provenance(
         else asdict(reconstruction)
         | {"points_per_m2": reconstruction.points_per_m2, "gsd_ratio": reconstruction.gsd_ratio},
         "canopy": None if canopy is None else asdict(canopy),
+        "cameras": cameras,
         "photos_left_out": sorted(left_out),
         "sun": sun_record(sun),
         "analysis_profile": profile,

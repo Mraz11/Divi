@@ -121,6 +121,14 @@ def process_verdict(provenance: Mapping[str, Any]) -> Verdict:
                 "caution", "Maps are ready, with notes", f"{len(issues)} point(s) below."
             )
         return Verdict("good", "Maps are ready", "No problems found in the 3D reconstruction.")
+    if status == "CAMERAS":
+        issues = (provenance.get("reconstruction") or {}).get("issues") or []
+        return Verdict(
+            "caution" if issues else "good",
+            "Camera positions found: check them",
+            "Then continue to make the point cloud and the maps"
+            + (f" ({len(issues)} point(s) below to look at first)." if issues else "."),
+        )
     if status == "CANCELED":
         return Verdict("caution", "Stopped", "Processing was cancelled; nothing was downloaded.")
     return Verdict("problem", "Processing did not finish", str(provenance.get("error") or status))

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import psutil
@@ -263,3 +264,102 @@ def test_depth_maps_move_the_bar_and_every_stage_is_timed(
     # the log on disk is complete as it is written
     log = (tmp_path / "maps" / "results" / "task_output.txt").read_text(encoding="utf-8")
     assert "Running openmvs stage" in log
+
+
+def test_the_camera_positions_first_then_the_maps(
+    tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odm = fake_install(tmp_path)
+    out = tmp_path / "maps"
+    monkeypatch.setenv("FAKE_ODM_UNPLACED", "DJI_0005.JPG")
+    req = ProcessRequest(
+        folder=photo_folder(tmp_path), out_dir=out, resize_mp=None, cameras_first=True
+    )
+    outcome, rep = _run(req, odm)
+    assert not outcome.completed and outcome.task.status == "CAMERAS"
+    check = outcome.cameras
+    assert check is not None and check.not_placed == ["DJI_0005.JPG"]
+    assert check.summary.photos_total is not None and check.summary.reprojection_px is not None
+    assert "## Camera positions" in rep.lines and "## Analysis" not in rep.lines
+    results = out / "results"
+    assert (results / "opensfm" / "reconstruction.json").is_file()  # kept for what comes next
+    assert not (results / "odm_orthophoto").exists()
+    assert load_work(out).step == "cameras"
+    provenance = json.loads(outcome.provenance_path.read_text(encoding="utf-8"))
+    assert provenance["status"] == "CAMERAS"
+    assert provenance["cameras"] == {"not_placed": ["DJI_0005.JPG"]}
+    assert provenance["reconstruction"]["photos_total"] == check.summary.photos_total
+    # continued: the maps, from the camera positions found
+    again, rep = _run(request_from_work(out), odm)
+    assert again.completed and again.cameras is None and load_work(out).step == "done"
+    runs = (results / "fake_odm_runs.txt").read_text(encoding="utf-8").splitlines()
+    assert "--end-with opensfm" in runs[0] and "--end-with" not in runs[1]
+    assert "rerun" not in runs[1]  # the same settings: the engine goes on where it stopped
+    log = (results / "task_output.txt").read_text(encoding="utf-8")
+    assert "opensfm stage already done, skipping" in log
+    assert (results / "odm_orthophoto" / "odm_orthophoto.tif").is_file()
+
+
+def test_maps_made_again_in_the_same_folder_are_made_anew(
+    tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odm = fake_install(tmp_path)
+    out = tmp_path / "maps"
+    photos = photo_folder(tmp_path)
+    monkeypatch.setenv("FAKE_ODM_MODE", "fail")  # stops while colouring the surface
+    req = ProcessRequest(folder=photos, out_dir=out, resize_mp=None)
+    stopped, _ = _run(req, odm)
+    assert not stopped.completed
+    monkeypatch.setenv("FAKE_ODM_MODE", "complete")
+    # other settings of the surface models: from there on, the camera positions are kept
+    changed, rep = _run(replace(req, tuning={"dem-gapfill-steps": 1}), odm)
+    assert changed.completed
+    runs = (out / "results" / "fake_odm_runs.txt").read_text(encoding="utf-8").splitlines()
+    assert "--rerun-from odm_dem" in runs[1]
+    assert any("from the surface and ground models on" in line for line in rep.lines)
+    # a finished run, made again: everything anew
+    _run(req, odm)
+    runs = (out / "results" / "fake_odm_runs.txt").read_text(encoding="utf-8").splitlines()
+    assert "--rerun-all" in runs[2]
+    engine = json.loads((out / "results" / "divi_engine.json").read_text(encoding="utf-8"))
+    assert engine["photos"] == [f"DJI_{i:04d}.JPG" for i in range(6)]
+    assert "dem-gapfill-steps" not in engine["options"]
+
+
+def test_the_camera_check_reads_what_there_is(tmp_path: Path) -> None:
+    from avispria.app.process_local import camera_check, earlier_run, placed_photos
+
+    project = tmp_path / "results"
+    assert earlier_run(project) is None and placed_photos(project) is None
+    (project / "opensfm").mkdir(parents=True)
+    (project / "opensfm" / "reconstruction.json").write_text(
+        json.dumps([{"shots": {"a.jpg": {}}}, {"shots": {"b.jpg": {}}}, "junk"]), encoding="utf-8"
+    )
+    check = camera_check(project, ["a.jpg", "b.jpg", "c.jpg"], None)  # no statistics: counted
+    assert check.not_placed == ["c.jpg"]
+    assert (check.summary.photos_placed, check.summary.photos_total) == (2, 3)
+    assert any(i.code == "RQ001" for i in check.summary.issues)
+    earlier = earlier_run(project)
+    assert earlier is not None and earlier.options is None and not earlier.finished
+
+
+def test_the_command_checks_the_cameras_first(
+    tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typer.testing import CliRunner
+
+    from avispria.app.cli import app
+
+    odm = fake_install(tmp_path)
+    monkeypatch.setattr(process_engines, "find_odm", lambda: odm)
+    monkeypatch.setenv("FAKE_ODM_UNPLACED", ",".join(f"DJI_{i:04d}.JPG" for i in range(1, 6)))
+    out = tmp_path / "maps"
+    done = CliRunner().invoke(
+        app,
+        ["process", str(photo_folder(tmp_path)), "--out", str(out), "--cameras-first",
+         "--full-resolution"],
+    )  # fmt: skip
+    assert done.exit_code == 0, done.output
+    assert "The camera positions are found: check them" in done.output
+    assert "not placed: DJI_0001.JPG, DJI_0002.JPG" in done.output
+    assert f'divi resume "{out}"' in done.output

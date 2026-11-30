@@ -22,7 +22,11 @@ from avispria.app.ui.pages.analysis_switches import SwitchSection
 from avispria.app.ui.pages.plan_form_parts import select_fit
 from avispria.app.ui.pages.process_engine import ENGINES, EngineSection
 from avispria.app.ui.pages.process_progress import ProgressPanel
-from avispria.app.ui.pages.process_results import show_feasibility, show_result
+from avispria.app.ui.pages.process_results import (
+    show_camera_check,
+    show_feasibility,
+    show_result,
+)
 from avispria.app.ui.pages.process_resume import ResumeSection, resume_later
 from avispria.app.ui.pages.process_trees import ClipSection, TreeSection
 from avispria.app.ui.process_job import (
@@ -92,6 +96,10 @@ async def process_page() -> None:
             )
             suggested["out"] = out.value
             preset = ui.radio(PRESET_TEXT, value="standard").mark("preset-radio")
+            cameras_first = ui.switch(
+                "Check the camera positions first, then continue (Dīvi's own engine): a flight "
+                "that did not line up is seen in a fifth to a third of the time"
+            ).mark("cameras-first-switch")
             with (
                 ui.expansion("Advanced", icon="tune").classes("w-full border"),
                 ui.column().classes("gap-2 p-2"),
@@ -162,6 +170,7 @@ async def process_page() -> None:
                 recursive=recursive,
                 out=out,
                 preset=preset,
+                cameras_first=cameras_first,
                 size=size,
                 force=force,
                 repeats=repeats,
@@ -215,6 +224,7 @@ async def process_page() -> None:
             trees=replace(trees_part.inputs(), off=switch_part.off()),
             clip_file=clip_part.values()[0],
             clip_buffer_m=clip_part.values()[1],
+            cameras_first=bool(cameras_first.value),
         )
 
     async def check() -> None:
@@ -294,7 +304,8 @@ async def process_page() -> None:
         out_dir = job.out_dir
         done = outcome.ok and outcome.value is not None and outcome.value.outcome is not None
         completed = done and outcome.value.outcome.completed  # type: ignore[union-attr]
-        panel.finish(ok=bool(completed))
+        checking = done and outcome.value.outcome.cameras is not None  # type: ignore[union-attr]
+        panel.finish(ok=bool(completed or checking))
         if not outcome.ok or outcome.value is None:
             _problem(result_box, outcome.error or "The job did not finish.")
             resume_later(result_box, out_dir)
@@ -302,8 +313,17 @@ async def process_page() -> None:
         if completed or work_file(out_dir).is_file():
             STATE.maps_folder = str(out_dir)  # a stopped job too: the project knows where it is
         show_result(result_box, outcome.value, out_dir)
-        if not completed:
+        if checking:
+            show_camera_check(result_box, outcome.value.provenance or {}, lambda: go_on(out_dir))
+        elif not completed:
             resume_later(result_box, out_dir)
+
+    async def go_on(out_dir: Path) -> None:
+        """From the camera check on to the maps."""
+        progress_box.clear()
+        result_box.clear()
+        token = engine_token.value or ""
+        await go(out_dir, execute_resume, str(out_dir), token, bool(force.value))
 
     def stop() -> None:
         job = live_job.running()

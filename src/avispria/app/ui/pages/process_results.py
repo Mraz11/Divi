@@ -4,7 +4,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from pathlib import Path
+from typing import Any
 
 from nicegui import ui
 
@@ -26,6 +28,8 @@ from avispria.app.ui.views_results import key_outputs, process_tiles, process_ve
 from avispria.app.ui.widgets import issue_cards, status_rows, tile_row, verdict_banner
 from avispria.core.feasibility import Assessment, gb
 from avispria.core.safety import Issue
+
+MAX_NAMES = 30  # photos not placed, named one by one
 
 
 def show_options(assessment: Assessment) -> None:
@@ -112,7 +116,7 @@ def show_result(box: ui.column, result: ProcessJobResult, out_dir: Path) -> None
             ui.label("Things to look at").classes("text-lg font-bold")
             issue_cards(explain_issues(issues))
         log = provenance.get("log_tail") or []
-        if log and provenance.get("status") not in ("COMPLETED", "CANCELED"):
+        if log and provenance.get("status") not in ("COMPLETED", "CANCELED", "CAMERAS"):
             with ui.expansion("What the engine said (last lines)", icon="terminal").classes(
                 "w-full border"
             ):
@@ -144,3 +148,31 @@ def show_result(box: ui.column, result: ProcessJobResult, out_dir: Path) -> None
             ui.label("A record of exactly what was done is in divi_provenance.json.").classes(
                 "text-sm av-muted"
             )
+
+
+def show_camera_check(
+    box: ui.column,
+    provenance: dict[str, Any],
+    on_continue: Callable[[], Awaitable[None]],
+) -> None:
+    """After the camera positions: the photos not placed, and the way on to the maps."""
+    missing = (provenance.get("cameras") or {}).get("not_placed") or []
+    with box, ui.card().classes("w-full av-accent-bar").mark("camera-check"):
+        if missing:
+            ui.label(f"{len(missing)} photo(s) not placed").classes("font-bold")
+            ui.label(
+                ", ".join(missing[:MAX_NAMES]) + (" ..." if len(missing) > MAX_NAMES else "")
+            ).classes("text-sm break-all")
+            ui.label(
+                "They are left out of the maps. A few at the edges or blurred ones are usual; "
+                "many in one place leave a hole: fly that part again before going on."
+            ).classes("text-sm av-muted")
+        else:
+            ui.label("Every photo was placed").classes("font-bold")
+        ui.label(
+            "Continue makes the point cloud and the maps from these camera positions (the long "
+            "part). You can also continue later: 'Continue a job that stopped' at the top."
+        ).classes("text-sm")
+        ui.button("Continue: make the maps", icon="play_arrow", on_click=on_continue).props(
+            "no-caps"
+        ).mark("continue-maps")

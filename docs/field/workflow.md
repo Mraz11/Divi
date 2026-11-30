@@ -53,6 +53,21 @@ not need to be installed or running. The photos go to `results/images` in the ma
 the maps next to them, and its log is `results/task_output.txt`. A job that stopped continues where it
 stopped (ODM skips the stages it finished).
 
+**Check the camera positions first** (a switch under the presets; `divi process --cameras-first`):
+the engine stops after finding where each photo was taken (a fifth to a third of the run), and Dīvi
+shows how many photos were placed and which were not, how well the 3D model fits the photos and
+how far it lies from the photos' GPS. A flight that did not line up (photos not placed in one
+place, the photos split into separate models) is seen before the long part. *Continue: make the
+maps* (or `divi resume <maps folder>`) goes on from there; the camera positions are kept.
+
+**Maps made again in the same folder.** ODM skips every step whose result it finds, even when the
+step before it was made again with other settings, so a folder could hold new maps from old
+parts. Before each run Dīvi notes what it sends (`results/divi_engine.json`) and compares it with
+the run before: the same photos and settings of a run that stopped part-way go on where it
+stopped; other settings of a later step make that step and those after it again, keeping the
+camera positions (`--rerun-from`); other photos, other camera settings or a finished run make
+everything again (`--rerun-all`; a finished run keeps no working files to build on).
+
 The first long step, *matching the photos and finding the camera positions*, can take an hour for
 400 photos on a laptop. Dīvi shows what it is doing inside it (features found in each photo, photo
 pairs matched, photos placed) and, once it can tell, the time left; any other long step shows how

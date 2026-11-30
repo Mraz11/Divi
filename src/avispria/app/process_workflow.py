@@ -24,6 +24,7 @@ from avispria.app.capture_workflow import camera_chooser
 from avispria.app.clip_workflow import cut_step
 from avispria.app.inventory_workflow import TreeInputs
 from avispria.app.process_engines import EngineChoice, NoEngine, analysis_files
+from avispria.app.process_local import CameraCheck, make_here
 from avispria.app.process_record import sun_record, write_provenance
 from avispria.app.process_work import (
     SETTINGS,
@@ -108,6 +109,8 @@ class ProcessRequest:
     clip_buffer_m: float = 0.0
     engine: EngineChoice = "auto"  # ODM on this computer, WebODM, or the first one found
     tuning: dict[str, object] = field(default_factory=dict)  # engine options over the preset
+    cameras_first: bool = False  # stop after the camera positions, for a check (not kept: a job
+    # continued after the check goes on to the maps)
 
 
 @dataclass(frozen=True)
@@ -117,6 +120,7 @@ class ProcessOutcome:
     zip_path: Path | None
     results_dir: Path | None
     provenance_path: Path
+    cameras: CameraCheck | None = None  # stopped after the camera positions, for a check
 
 
 def _label(path: Path, req: ProcessRequest) -> str:
@@ -289,27 +293,16 @@ def run_process(
         else follow_task(node, record, rep.info, rep.warn, opts.options)
     )
     outcome = TaskOutcome(record.task_uuid or "", True, "COMPLETED", "", 0.0, [])
+    cameras: CameraCheck | None = None
+    if req.cameras_first and not engine.local:
+        rep.warn("the camera check comes first only with Dīvi's own engine: WebODM makes it all")
     if engine.odm is not None and not record.reached("downloaded"):
-        to_send = files
-        if req.resize_mp is not None:
-            rep.step("Preparing photos")
-            to_send = prepare_photos(files, req.folder, upload_dir, req.resize_mp, rep.info)
-        rep.step("Processing")
         try:
-            outcome = process_engines.run_local(
-                engine.odm,
-                req.out_dir,
-                to_send,
-                opts.options,
-                rep.progress,
-                rep.info,
-                None if req.cancel is None else req.cancel.is_set,
+            outcome, cameras = make_here(
+                engine.odm, req, record, files, opts.options, rep, upload_dir, sent_gsd
             )
         except (NoEngine, OdmError) as exc:
             raise ProcessBlockedError(str(exc)) from None
-        if outcome.completed:
-            save_work(req.out_dir, record, "downloaded")  # the maps are where Dīvi reads them
-            shutil.rmtree(upload_dir, ignore_errors=True)
     elif task is None and not record.reached("downloaded"):
         to_send = files
         if req.resize_mp is not None:
@@ -386,7 +379,8 @@ def run_process(
         opts=opts,
         system=system,
         assessment=assessment,
-        reconstruction=reconstruction,
+        reconstruction=reconstruction if cameras is None else cameras.summary,
+        cameras=None if cameras is None else cameras.record(),
         canopy=canopy,
         qa=qa,
         qa_issues=qa_issues,
@@ -397,4 +391,6 @@ def run_process(
         profile=req.profile,
         checksums=outcome.completed,
     )
-    return ProcessOutcome(outcome.completed, outcome, zip_or_none, results_dir, provenance_path)
+    return ProcessOutcome(
+        outcome.completed, outcome, zip_or_none, results_dir, provenance_path, cameras
+    )

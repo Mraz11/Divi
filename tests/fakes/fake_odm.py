@@ -8,14 +8,17 @@ program of its own, as ODM does, then waits to be stopped; the program's number 
 Manager). With ``FAKE_ODM_DEPTH_S`` set it writes OpenMVS's depth maps, one every that many
 seconds, as the real one does while silent. Each run appends its arguments to
 ``<project>/fake_odm_runs.txt``; a run in a folder where an earlier one stopped skips the
-finished stages, as ODM does. Inside the opensfm stage it
-writes OpenSfM's own lines (features per photo, the photo pairs, the reconstruction).
+finished stages, as ODM does, unless ``--rerun-all`` or ``--rerun-from`` says otherwise;
+``--end-with`` stops after that stage. Inside the opensfm stage it writes OpenSfM's own lines
+(features per photo, the photo pairs, the reconstruction) and files (``stats/stats.json``,
+``reconstruction.json`` with every photo but those named in ``FAKE_ODM_UNPLACED``).
 """
 
 from __future__ import annotations
 
 import argparse
 import itertools
+import json
 import os
 import signal
 import subprocess
@@ -90,17 +93,32 @@ def main() -> int:
     if not photos:
         print("[ERROR]   No images found", flush=True)
         return 1
+    control = argparse.ArgumentParser()
+    control.add_argument("--end-with")
+    control.add_argument("--rerun-from")
+    control.add_argument("--rerun-all", action="store_true")
+    how, _ = control.parse_known_args(rest)
     done = project / "fake_done.txt"
     finished = set(done.read_text(encoding="utf-8").split()) if done.is_file() else set()
+    if how.rerun_all:
+        finished = set()
+    elif how.rerun_from:
+        finished -= set(STAGES[STAGES.index(how.rerun_from) :])
+    done.write_text("".join(f"{s}\n" for s in STAGES if s in finished), encoding="utf-8")
     for stage in STAGES:
         if stage in finished:
             print(f"[INFO]    {stage} stage already done, skipping", flush=True)
             continue
         print(f"[INFO]    Running {stage} stage", flush=True)
         if stage == "opensfm":
-            (project / "opensfm").mkdir(exist_ok=True)
+            (project / "opensfm" / "stats").mkdir(parents=True, exist_ok=True)
             opensfm_lines(project, [p.name for p in photos])
-            (project / "opensfm" / "reconstruction.json").write_text("[]", encoding="utf-8")
+            unplaced = set(os.environ.get("FAKE_ODM_UNPLACED", "").split(","))
+            shots = {p.name: {} for p in photos if p.name not in unplaced}
+            (project / "opensfm" / "reconstruction.json").write_text(
+                json.dumps([{"shots": shots, "points": {}}]), encoding="utf-8"
+            )
+            (project / "opensfm" / "stats" / "stats.json").write_bytes(STATS.read_bytes())
         if stage == "mvs_texturing" and mode == "fail":
             print(
                 "[ERROR]   Whoops! You ran out of memory! Add more RAM to your computer", flush=True
@@ -123,6 +141,9 @@ def main() -> int:
         with done.open("a", encoding="utf-8") as handle:
             handle.write(stage + "\n")
         print(f"[INFO]    Finished {stage} stage", flush=True)
+        if stage == how.end_with:
+            print("[INFO]    ODM app finished - now", flush=True)
+            return 0
     for rel, data in (
         ("odm_orthophoto/odm_orthophoto.tif", b"fake orthophoto"),
         ("odm_georeferencing/odm_georeferenced_model.laz", b"fake laz"),

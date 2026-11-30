@@ -62,6 +62,7 @@ class ProcessForm:
     trees: TreeInputs = field(default_factory=TreeInputs)  # optional inputs of the inventory
     clip_file: str = ""  # cut the stitched maps to this area; empty: not cut
     clip_buffer_m: float = 0.0
+    cameras_first: bool = False  # stop after the camera positions, for a check
 
 
 @dataclass(frozen=True)
@@ -126,6 +127,7 @@ def build_request(form: ProcessForm, cancel: threading.Event | None = None) -> P
         trees=_check_trees(form.trees),
         clip_file=_clip_file(form.clip_file),
         clip_buffer_m=max(0.0, float(form.clip_buffer_m or 0.0)),
+        cameras_first=form.cameras_first,
     )
 
 

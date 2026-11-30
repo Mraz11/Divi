@@ -12,6 +12,7 @@ import typer
 from avispria.adapters.engine import EngineError
 from avispria.adapters.odm_progress import engine_times
 from avispria.app.cli._base import app
+from avispria.app.process_local import CameraCheck
 from avispria.app.process_work import WorkError
 from avispria.app.process_workflow import (
     ProcessBlockedError,
@@ -19,9 +20,12 @@ from avispria.app.process_workflow import (
     request_from_work,
     run_process,
 )
+from avispria.app.result_quality import report_quality
 from avispria.core.feasibility import gb
 from avispria.core.processing import DEFAULT_RESIZE_MP, PRESETS
 from avispria.core.profiles import PROFILES
+
+MAX_NAMES = 20  # photos not placed, named one by one
 
 
 class ConsoleReporter:
@@ -81,6 +85,13 @@ def process(
     engine: Annotated[
         str, typer.Option(help="auto (Dīvi's engine if installed, else WebODM), odm or webodm")
     ] = "auto",
+    cameras_first: Annotated[
+        bool,
+        typer.Option(
+            help="Stop after the camera positions, to check them before the long part; then "
+            "`divi resume` makes the maps (Dīvi's own engine)"
+        ),
+    ] = False,
 ) -> None:
     """Check and process a photo folder into maps, with a provenance record."""
     if engine not in ("auto", "odm", "webodm"):
@@ -104,6 +115,7 @@ def process(
         clip_file=clip,
         clip_buffer_m=clip_buffer,
         engine=engine,  # type: ignore[arg-type]
+        cameras_first=cameras_first,
     )
     _run(request)
 
@@ -143,6 +155,9 @@ def _run(request: ProcessRequest) -> None:
         typer.secho(f"\nEngine problem: {exc}", fg=typer.colors.RED)
         raise typer.Exit(1) from exc
     _times(outcome.task.timeline)
+    if outcome.cameras is not None:
+        _cameras(outcome.cameras, request.out_dir)
+        return
     if not outcome.completed:
         typer.secho(
             f"\nProcessing {outcome.task.status.lower()}: {outcome.task.error}", fg=typer.colors.RED
@@ -170,3 +185,18 @@ def _times(timeline: tuple[tuple[str, float], ...]) -> None:
         typer.secho("\nWhere the time went", bold=True)
         for step, took, longest in rows:
             typer.echo(f"  {took:>14}  {step}{'  (the longest)' if longest else ''}")
+
+
+def _cameras(check: CameraCheck, out_dir: Path) -> None:
+    """The camera positions, then how to go on."""
+    typer.secho("\nThe camera positions are found: check them", bold=True)
+    report_quality(check.summary, lambda t: typer.echo(f"  {t}"), _warn)
+    if check.not_placed:
+        shown = ", ".join(check.not_placed[:MAX_NAMES])
+        more = len(check.not_placed) - MAX_NAMES
+        typer.echo(f"  not placed: {shown}{f' and {more} more' if more > 0 else ''}")
+    typer.echo(f'\nTo make the point cloud and the maps:  divi resume "{out_dir}"')
+
+
+def _warn(text: str) -> None:
+    typer.secho(f"  ! {text}", fg=typer.colors.YELLOW)
