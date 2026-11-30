@@ -256,6 +256,10 @@ def test_depth_maps_move_the_bar_and_every_stage_is_timed(
     provenance = json.loads(outcome.provenance_path.read_text(encoding="utf-8"))
     recorded = {s["step"] for s in provenance["engine_steps"]}
     assert {"reading the photos", "building the dense point cloud"} <= recorded
+    # inside the point cloud step: the depth maps, their merging, the filtering
+    parts = [s["step"] for s in provenance["engine_parts"]]
+    assert parts[0] == "making depth maps" and parts[-1] == "filtering the dense point cloud"
+    assert dict(outcome.task.parts)["making depth maps"] > 0
     # the log on disk is complete as it is written
     log = (tmp_path / "maps" / "results" / "task_output.txt").read_text(encoding="utf-8")
     assert "Running openmvs stage" in log

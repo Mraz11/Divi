@@ -356,12 +356,12 @@ def run(
         if proc.stdout is not None:
             proc.stdout.close()
     seconds = time.time() - started
-    steps = tuple(where.timeline())
+    steps, parts = tuple(where.timeline()), tuple(where.cloud_parts())
     if cancelled:
-        return TaskOutcome("", False, "CANCELED", "stopped", seconds, tail, steps)
+        return TaskOutcome("", False, "CANCELED", "stopped", seconds, tail, steps, parts)
     if code == 0:
         progress(100.0, "finished")
-        return TaskOutcome("", True, "COMPLETED", "", seconds, tail, steps)
+        return TaskOutcome("", True, "COMPLETED", "", seconds, tail, steps, parts)
     error = f"ODM stopped (exit code {code})"
     if code in ENDED_FROM_OUTSIDE and not any("[ERROR]" in line for line in tail):
         error = (
@@ -369,7 +369,9 @@ def run(
             "are ended in the Task Manager. The work done so far is kept: continue the job to go "
             "on from where it stopped"
         )
-    return TaskOutcome("", False, "FAILED", explain_failure(error, tail), seconds, tail, steps)
+    return TaskOutcome(
+        "", False, "FAILED", explain_failure(error, tail), seconds, tail, steps, parts
+    )
 
 
 def tidy(project: Path) -> None:

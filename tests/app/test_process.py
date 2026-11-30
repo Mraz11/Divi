@@ -62,7 +62,8 @@ def test_process_end_to_end(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
         "skip-3dmodel": True,
         "rolling-shutter": True,
     }
-    assert "left out: dtm, auto-boundary, dem-resolution" in result.output  # fake engine lacks them
+    # the fake engine lacks them
+    assert "left out: dtm, pc-skip-geometric, auto-boundary, dem-resolution" in result.output
     prov = json.loads((out / "divi_provenance.json").read_text())
     native_gsd = prov["capture_qa"]["stats"]["gsd_cm_median"]
     # photos were halved (0.48 -> 0.12 MP), so the uploaded GSD is twice the native one

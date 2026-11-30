@@ -23,9 +23,9 @@ class Preset:
     description: str
     options: dict[str, object]
     outputs: tuple[str, ...]
-    # surface-model cell size as a multiple of the GSD, matching the point density the
-    # preset's pc-quality produces (each quality step halves the depth-map resolution);
-    # None: the preset makes no surface model
+    # surface-model cell size as a multiple of the GSD; None: the preset makes no surface model.
+    # Twice the GSD for a medium or a high point cloud: ODM spaced the points about 8 cm apart
+    # in both at 5.8 cm photos, and `divi bench` found Dīvi's numbers the same with either.
     dem_gsd_factor: float | None = None
 
 
@@ -39,23 +39,27 @@ PRESETS: dict[str, Preset] = {
     "standard": Preset(
         "standard",
         "Orthophoto, surface and ground models (DSM, DTM: canopy height) and a point cloud at "
-        "medium density. No textured 3D model: Dīvi does not use it, and texturing it takes the "
-        "most memory.",
+        "medium density, its depth maps refined once. No textured 3D model: Dīvi does not use "
+        "it, and texturing it takes the most memory.",
         {
             "dsm": True,
             "dtm": True,
             "pc-quality": "medium",
+            # one pass over the depth maps, not two: 29% less point-cloud time on a forest
+            # survey, canopy cover, trees and heights within the bench's limits (`divi bench`)
+            "pc-skip-geometric": True,
             "feature-quality": "high",
             "auto-boundary": True,
             "skip-3dmodel": True,
         },
         ("orthophoto", "dsm", "dtm", "point cloud"),
-        dem_gsd_factor=4.0,  # pc-quality medium
+        dem_gsd_factor=2.0,
     ),
     "detailed": Preset(
         "detailed",
-        "A denser point cloud, for finer canopy heights: slower, more memory. Like standard, no "
-        "textured 3D model: Dīvi does not use it.",
+        "A denser point cloud, its depth maps refined twice: about 40% slower than standard and "
+        "more memory, for the densest cloud (Dīvi's canopy and tree numbers come out the same). "
+        "Like standard, no textured 3D model: Dīvi does not use it.",
         {
             "dsm": True,
             "dtm": True,
@@ -65,7 +69,7 @@ PRESETS: dict[str, Preset] = {
             "skip-3dmodel": True,
         },
         ("orthophoto", "dsm", "dtm", "point cloud"),
-        dem_gsd_factor=2.0,  # pc-quality high
+        dem_gsd_factor=2.0,
     ),
 }
 

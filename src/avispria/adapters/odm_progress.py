@@ -9,7 +9,9 @@ the reconstruction. The dense point cloud takes longer still and OpenMVS writes 
 makes its depth maps, merges and filters them, so those are followed in their folder
 (``depth_map_counts``). From how fast a
 count grows, the time left is estimated. A step without counts says how long it has been
-running, so a long step never looks stuck. ``timeline`` says how long each stage took.
+running, so a long step never looks stuck. ``timeline`` says how long each stage took, and
+``cloud_parts`` how long the depth maps, their merging and the filtering took inside the point
+cloud step.
 """
 
 from __future__ import annotations
@@ -59,6 +61,7 @@ DEPTH_MAPS = (25.0, 46.0, "making depth maps", "photos")
 MERGING = (46.0, 46.0, "merging the depth maps into the point cloud")
 FILTERING = (48.0, 48.0, "filtering the dense point cloud")  # after it, ODM's next stage
 UNDISTORTED = ("opensfm", "undistorted")
+CLOUD_PARTS = (DEPTH_MAPS[2], MERGING[2], FILTERING[2])
 
 
 def _count(folder: Path, prefix: str, suffix: str) -> int:
@@ -111,9 +114,12 @@ class LogProgress:
         self.part = Part(0.0, 0.0, "starting", since=clock())
         self.stage = ""
         self.stages: list[tuple[str, float]] = []  # (words, when it began)
+        self.inside: list[tuple[str, float]] = []  # parts of the point cloud step, likewise
 
     def _begin(self, start: float, end: float, words: str, unit: str = "", total: int = 0) -> None:
         self.part = Part(start, end, words, unit, total, 0, self.clock())
+        if words in CLOUD_PARTS:
+            self.inside.append((words, self.part.since))
 
     def feed(self, line: str) -> bool:
         """Read one line; whether the step changed (a new stage or command)."""
@@ -161,6 +167,16 @@ class LogProgress:
             self.part.base = done
         self.part.done, self.part.total = done, total
         return began
+
+    def cloud_parts(self) -> list[tuple[str, float]]:
+        """Inside the point cloud step, as its folder showed it: (words, seconds) of the depth
+        maps, their merging and the filtering; the last up to the next stage (or now)."""
+        if not self.inside:
+            return []
+        last = self.inside[-1][1]
+        after = [when for _, when in self.stages if when > last]
+        ends = [when for _, when in self.inside[1:]] + [after[0] if after else self.clock()]
+        return [(words, end - began) for (words, began), end in zip(self.inside, ends, strict=True)]
 
     def timeline(self) -> list[tuple[str, float]]:
         """How long each stage took, in order: (words, seconds); the last up to now."""

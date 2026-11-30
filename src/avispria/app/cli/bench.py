@@ -17,6 +17,10 @@ from avispria.core.processing import PRESETS
 from avispria.core.profiles import PROFILES
 
 
+def _keys(text: str | None) -> list[str] | None:
+    return [k.strip() for k in text.split(",") if k.strip()] if text else None
+
+
 @app.command()
 def bench(
     folder: Annotated[Path, typer.Argument(exists=True, file_okay=False, help="Photo folder")],
@@ -35,17 +39,25 @@ def bench(
             f"{','.join(c.key for c in CHANGES)}; also: {','.join(BY_KEY)})",
         ),
     ] = None,
+    base: Annotated[
+        str | None,
+        typer.Option(
+            help="Changes taken as given, comma-separated: part of the reference, so the other "
+            "changes are tried on top of them (e.g. cloud-medium)",
+        ),
+    ] = None,
     recursive: Annotated[bool, typer.Option("--recursive", "-r")] = False,
     profile: Annotated[
         str, typer.Option(help=f"What was mapped: {', '.join(PROFILES)}")
     ] = "forest",
 ) -> None:
-    """Make the maps of one block of photos again and again, one engine change at a time, and
-    keep the changes that save time without changing what Dīvi measures. Runs for hours; if it
-    is stopped, the same command continues where it was."""
+    """Make the maps of one block of photos again and again, one engine change at a time on top
+    of the preset, and keep the changes that save time without changing what Dīvi measures; the
+    kept ones are then tried together. Runs for hours; if it is stopped, the same command
+    continues where it was."""
     if preset not in PRESETS:
         raise typer.BadParameter(f"unknown preset {preset!r}; choose {', '.join(PRESETS)}")
-    tries = [k.strip() for k in try_.split(",") if k.strip()] if try_ else None
+    tries = _keys(try_)
     try:
         outcome = run_bench(
             folder,
@@ -54,6 +66,7 @@ def bench(
             photos=photos,
             preset=preset,  # type: ignore[arg-type]
             tries=tries,
+            base=_keys(base),
             recursive=recursive,
             profile=profile,
         )

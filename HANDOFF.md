@@ -1047,3 +1047,42 @@ before the long part; `rerun-from` when only later steps change.
 Windows: a blank line after every row, and the bench test failed there. Now
 `lineterminator="\n"`, as `capture_workflow` and `wpml/sheet` already do.
 Next (0091): presets from the bench table; cameras first; `rerun-from`.
+
+## Patch 0091: the bench judged fairly; standard is the measured winner (2026-11-30)
+
+MD's first bench (80 photos, `detailed`, the 4-core laptop): the run with
+`pc-quality medium` was stopped part-way and started again, so ODM skipped the camera step and
+part of the depth maps and the bench recorded 24 min (really about 59). Every later change was
+timed against those 24 min and read as slower ("saves only -90%"). ODM's own stage times
+(`results/benchmark.txt`) per run, all with `pc-quality medium` except the first:
+
+| Run | Cameras | Point cloud | Total |
+|---|---|---|---|
+| detailed (high) | 11.8 min | 41.3 min | 64 min |
+| medium + skip-geometric | 10.3 | 26.4 | 46 |
+| medium + no rolling shutter | 7.2 | 36.9 | 53 |
+| medium + sift | 6.0 | 28.7 | 44 (orthophoto -1.4%: out) |
+| medium + 10 neighbours | 9.6 | 37.2 | 57 |
+| medium + 8,000 features | 8.7 | 36.7 | 55 |
+
+The point cloud barely depends on the depth-map size here (41 -> 37 min at a quarter of the
+pixels); one refinement instead of two saves 29% of it. The medium + skip-geometric run is itself
+the combined test: all six measures within the limits of detailed.
+- `standard` = `pc-quality medium` + `pc-skip-geometric`, surface model at 2x GSD (was 4x): exactly
+  that run. `detailed` unchanged (texts: about 40% slower, the same canopy numbers).
+- Bench (`app/bench.py`; writing in `app/bench_report.py`): each change on its own on top of
+  the reference, timed against the reference (one bad run misjudges only itself), then the kept
+  ones together (`together/`; if out of limits, the biggest saver alone). `--base` takes
+  changes as given (reference folder `baseline+<keys>`). A run starts from an emptied folder.
+  A result is reused only with the same preset, options and photo folder (`divi_work.json`) and
+  when its engine log shows no continued work (`continued`: "already done", "not rerunning").
+  "took 90% longer" instead of "saves only -90%". Columns for the camera and point cloud
+  steps; a second table inside the point cloud.
+- `LogProgress.cloud_parts` -> `TaskOutcome.parts` -> provenance `engine_parts`: depth maps,
+  merging, filtering. Needed to see what the 37 min of point cloud are.
+- `MORE` gains `no-gpu` (only with `--try`): ODM logged "CUDA drivers detected" (on Windows it
+  only looks for `nvcuda.dll`) and ran OpenMVS with `--cuda-device -1`; whether a card did the
+  depth maps is not known (the earlier probe saw Intel Iris Xe). `--no-gpu` makes it `-2`, the
+  processor, from the start.
+Next (0092): cameras first (`end-with opensfm`) with a check before the long part; `rerun-from`
+when only later steps change; then what the point cloud's parts show.

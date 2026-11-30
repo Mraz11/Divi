@@ -83,6 +83,7 @@ def write_provenance(
         "engine": asdict(info) | {"options": sorted(info.options)},
         "task": {"uuid": outcome.uuid, "processing_s": outcome.processing_s, "name": name},
         "engine_steps": [{"step": w, "seconds": round(s)} for w, s in outcome.timeline],
+        "engine_parts": [{"step": w, "seconds": round(s)} for w, s in outcome.parts],
         "preset": preset,
         "options_sent": opts.options,
         "options_dropped": opts.dropped,

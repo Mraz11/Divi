@@ -85,6 +85,8 @@ class TaskOutcome:
     log_tail: list[str]
     # how long each of the engine's stages took: (what it did, seconds), when known
     timeline: tuple[tuple[str, float], ...] = ()
+    # inside the point cloud stage: depth maps, merging, filtering (seconds), when known
+    parts: tuple[tuple[str, float], ...] = ()
 
 
 def submit(

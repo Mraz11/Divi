@@ -125,6 +125,16 @@ def test_depth_maps_move_the_bar_while_openmvs_is_silent() -> None:
     clock.t += 10 * 60
     assert where.now() == (48, "filtering the dense point cloud (10 min so far)")
     assert not where.depth_maps(419, 419, merged=True)
+    # how long each part took: the filtering up to now, then up to the next stage
+    assert where.cloud_parts() == [
+        ("making depth maps", 30 * 60.0),
+        ("merging the depth maps into the point cloud", 67 * 60.0),
+        ("filtering the dense point cloud", 10 * 60.0),
+    ]
+    where.feed("[INFO]    Running odm_filterpoints stage")
+    clock.t += 5 * 60
+    assert where.cloud_parts()[-1] == ("filtering the dense point cloud", 10 * 60.0)
+    assert LogProgress(5, clock).cloud_parts() == []
 
 
 def test_each_stage_is_timed_and_the_longest_marked() -> None:

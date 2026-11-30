@@ -71,21 +71,32 @@ ends, *Where the time went* lists each step and how long it took (also kept in
 the processor) and when the maps folder is on a hard disk: choose a folder on an SSD. No preset
 makes the textured 3D model: Dīvi does not use it, and it costs time.
 
-**Which preset?** For canopy and trees, *standard* is enough: Dīvi measures on a 0.5 m grid, and
-standard's point cloud (from quarter-size photos) has a point about every 20 cm at 5 cm photos.
-*Detailed* makes it from half-size photos: four times the pixels, and on a 4-core laptop about
-three times the hours (a 419-photo forest survey: 4.4 h of depth maps alone).
+**Which preset?** For canopy and trees, *standard*: a medium-density point cloud whose depth
+maps are refined once. On 80 photos of a forest survey (a 4-core laptop) it took 46 min where
+*detailed* took 64, and canopy cover, trees, tree heights and the orthophoto stayed within the
+bench's limits (below). *Detailed* makes the point cloud from larger depth maps and refines them
+twice: the densest cloud, about 40% slower. The size of the depth maps mattered less than
+expected there: at a quarter of the pixels the point cloud took 37 min instead of 41; refining
+once instead of twice brought it to 26.
 
 **Finding faster settings for this computer:** `divi bench <photo folder> --out <bench folder>`
-makes the maps of 80 photos from the middle of the flight again and again, one engine change at a
-time (point cloud from quarter-size photos, no second pass over the depth maps, no rolling-shutter
-correction, plain SIFT features, 10 neighbours per photo, 8,000 features per photo; more with
-`--try`). A change is kept when it saves at least a tenth of the time and the maps stay the same
-within limits held to the first run: photos placed -1 point, reprojection error +10%, canopy cover
-±1 point, trees ±3%, median tree height ±0.3 m, orthophoto area -1%. Kept changes stay in for the
-runs after them, so the last kept run is all of them together. It runs for hours (leave it
-overnight; run the same command again to continue after a stop) and writes `bench.md` and
-`bench.csv`: the table and the engine options to use.
+makes the maps of 80 photos from the middle of the flight with the preset (the reference,
+*detailed* unless `--preset` says otherwise), then again with one engine change at a time on top
+of it (point cloud from quarter-size photos, no second pass over the depth maps, no
+rolling-shutter correction, plain SIFT features, 10 neighbours per photo, 8,000 features per
+photo; more with `--try`: cameras placed all at once, one gap-filling pass, depth maps on the
+processor only). A change is kept when it saves at least a tenth of the reference's
+time and the maps stay within limits held to the reference: photos placed -1 point, reprojection
+error +10%, canopy cover ±1 point, trees ±3%, median tree height ±0.3 m, orthophoto area -1%. The
+changes kept are then run together, held to the same limits (if together they are not, only the
+one that saved the most is kept). `--base cloud-medium` takes a change as given: it becomes part
+of the reference and the others are tried on top of it. Each run starts from an empty folder; a
+finished run is not made again while its preset, options and photos are the same, so the same
+command continues after a stop (a run stopped part-way is made again from the start: the engine
+would skip what it had done, and the time would be only that of the rest). It runs for hours:
+leave it overnight. `bench.md` and `bench.csv` hold the table (with the time of the camera
+positions and of the point cloud, and inside the point cloud the depth maps, their merging and
+the filtering) and the engine options to use.
 
 After the maps are made, *Making the maps quick to open* adds reduced copies (overviews) of the
 orthophoto and the surface and ground models beside them (`odm_orthophoto.tif.ovr` and so on;

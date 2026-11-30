@@ -10,6 +10,7 @@ ALL = frozenset(
         "dtm",
         "fast-orthophoto",
         "pc-quality",
+        "pc-skip-geometric",
         "feature-quality",
         "auto-boundary",
         "rolling-shutter",
@@ -24,6 +25,7 @@ def test_standard_preset_for_electronic_shutter() -> None:
         "dsm": True,
         "dtm": True,  # the ground model: canopy height needs it
         "pc-quality": "medium",
+        "pc-skip-geometric": True,  # one pass over the depth maps (divi bench)
         "feature-quality": "high",
         "auto-boundary": True,
         "skip-3dmodel": True,  # the textured 3D model is not used, and takes the most memory
@@ -73,9 +75,10 @@ def test_output_resolution_follows_the_photos_gsd() -> None:
     supported = ALL | {"orthophoto-resolution", "dem-resolution"}
     p = build_options("standard", supported, electronic_shutter=False, gsd_cm=1.89)
     assert p.options["orthophoto-resolution"] == pytest.approx(1.9)  # rounded up to 0.1 cm
-    assert p.options["dem-resolution"] == pytest.approx(7.6)  # medium point cloud: ~4x GSD
+    assert p.options["dem-resolution"] == pytest.approx(3.8)  # 2x GSD
     detailed = build_options("detailed", supported, electronic_shutter=False, gsd_cm=1.89)
-    assert detailed.options["dem-resolution"] == pytest.approx(3.8)  # high: ~2x GSD
+    assert detailed.options["dem-resolution"] == pytest.approx(3.8)
+    assert p.options["pc-skip-geometric"] is True and "pc-skip-geometric" not in detailed.options
     fast = build_options("fast", supported, electronic_shutter=False, gsd_cm=1.89)
     assert fast.options["orthophoto-resolution"] == pytest.approx(1.9)
     assert "dem-resolution" not in fast.options  # no surface model in fast

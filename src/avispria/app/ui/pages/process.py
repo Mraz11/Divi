@@ -42,7 +42,7 @@ from avispria.core.profiles import PROFILES
 PRESET_TEXT = {
     "fast": "Fast: the map only, quickest and needs the least memory",
     "standard": "Standard: the map, a surface model and a point cloud (recommended)",
-    "detailed": "Detailed: adds a terrain model and a denser point cloud (slower)",
+    "detailed": "Detailed: a denser point cloud (about 40% slower; the same canopy numbers)",
 }
 
 
