@@ -23,7 +23,7 @@ from typing import Literal
 
 import psutil
 
-from avispria.adapters import engine_lock, odm_local, proc_tree
+from avispria.adapters import engine_lock, odm_local, overviews, proc_tree
 from avispria.adapters.engine import EngineInfo, TaskOutcome, connect, describe
 from avispria.adapters.odm_install import PINNED
 from avispria.adapters.odm_local import OdmInstall
@@ -164,6 +164,7 @@ def _run_local(
     )
     if outcome.completed and "end-with" not in options:  # stopped early: it goes on later
         odm_local.tidy(project)
+    overviews.forget_stale(project)  # maps the engine made again keep no old reduced copies
     return outcome
 
 

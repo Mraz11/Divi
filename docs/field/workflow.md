@@ -99,6 +99,13 @@ bench's limits (below). *Detailed* makes the point cloud from larger depth maps 
 twice: the densest cloud, about 40% slower. The size of the depth maps mattered less than
 expected there: at a quarter of the pixels the point cloud took 37 min instead of 41; refining
 once instead of twice brought it to 26.
+On the whole survey (419 photos, 130 ha) *standard* took 4.3 hours where *detailed* took 6.8,
+and the numbers held: 6,828 tree crowns (6,906), median crown height 9.45 m (9.42), canopy 46.0
+ha (45.8), the same 60 buildings. Its time: the camera positions 79 min; the point cloud 2.4
+hours, nearly all of it the depth maps (2.2 hours; merging them 3 min, filtering 15 min); the
+rest 34 min. ODM never makes depth maps smaller than 640 pixels across, which *standard* already
+is, so a lower point-cloud quality would not be faster. `divi doctor` names the graphics cards:
+ODM's depth maps can use an NVIDIA card (CUDA), never another.
 
 **Finding faster settings for this computer:** `divi bench <photo folder> --out <bench folder>`
 makes the maps of 80 photos from the middle of the flight with the preset (the reference,

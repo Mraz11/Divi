@@ -47,6 +47,7 @@ class SystemSpec:
     disk_free_gb: float
     on_battery: bool | None = None  # None: no battery, or it cannot be told
     maps_drive: str | None = None  # "hdd", "ssd", or None when it cannot be told
+    graphics: tuple[str, ...] = ()  # graphics cards (names), when they can be told
 
 
 @dataclass(frozen=True)

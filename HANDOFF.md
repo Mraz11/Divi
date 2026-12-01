@@ -1131,3 +1131,31 @@ at half speed, the bench's numbers worthless. And the survey's "Area to cut by" 
 - `clip_workflow.area_problem`: the project record by name, or `area_from_file` failing; used by
   `build_request` (UI) and `divi process --clip`.
 - Bench: a stored run that did not finish is made again ("it did not finish the last time").
+
+## Patch 0095: old overviews no longer show; the graphics cards are named (2026-12-01)
+
+MD's full survey on `standard` with cameras first (`engine_parts` for the first time), against
+the `detailed` run of 2026-11-29 (old `map_stats.json`):
+
+| | detailed | standard |
+|---|---|---|
+| Camera positions | 85 min | 79 min |
+| Point cloud | 4.38 h | 2.45 h: depth maps 2.16 h, merging 2.5 min, filtering 15 min |
+| The rest | 1.0 h (with the 3D model) | 34 min |
+| Total | 6.8 h | 4.3 h |
+| Crowns, median height, largest | 6,906, 9.42 m, 3,865 m2 | 6,828, 9.45 m, 2,819 m2 |
+| Canopy, buildings, water bodies | 45.8 ha, 60, 13 | 46.0 ha, 60, 15 |
+
+Camera check: 419 of 419 placed, one model, 1.10 px, 2.2 m from the GPS. The DensifyPointCloud
+command has `--min-resolution 640`: medium's 504 px is already raised to 640, so `pc-quality
+low` cannot save anything; the depth maps are the lever left (graphics card or fewer photos).
+- Stale overviews: `results/analysis/landcover.tif.ovr` from 2026-11-29 sat beside the
+  landcover.tif made today, and GDAL takes `<map>.ovr` for any map of that name: every
+  zoomed-out view, report figure and reduced-size read showed the old map. Now
+  `safe_write.swap_in` drops `<map>.ovr` when it replaces a .tif; `overviews.forget/
+  forget_stale` remove overviews older than their map (or of a map that is gone), in `build`,
+  `prepare`, `figure._read` and after every local engine run (ODM rewrites maps on
+  `rerun-from`); `build` stamps the new `.ovr` with `os.utime`.
+- `SystemSpec.graphics` (`adapters/graphics.cards`: `Win32_VideoController` names on Windows,
+  `nvidia-smi` anywhere; cached), in the provenance, `divi doctor` and the computer rows.
+- UI editor tests: `APPLY` 300 s (Apply re-runs every analysis; MD's check ran during a survey).

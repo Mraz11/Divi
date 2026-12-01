@@ -408,3 +408,16 @@ def test_the_command_checks_the_cameras_first(
     assert "The camera positions are found: check them" in done.output
     assert "not placed: DJI_0001.JPG, DJI_0002.JPG" in done.output
     assert f'divi resume "{out}"' in done.output
+
+
+def test_maps_the_engine_makes_again_lose_their_old_overviews(tmp_path: Path, local: None) -> None:
+    odm = fake_install(tmp_path)
+    old = tmp_path / "maps" / "results" / "odm_dem" / "dsm.tif.ovr"
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"made from an earlier surface model")
+    os.utime(old, (1.0e9, 1.0e9))
+    outcome, _ = _run(
+        ProcessRequest(folder=photo_folder(tmp_path), out_dir=tmp_path / "maps", resize_mp=None),
+        odm,
+    )
+    assert outcome.completed and not old.exists()

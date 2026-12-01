@@ -117,6 +117,18 @@ def system_rows(report: DoctorReport) -> list[StatusRow]:
             "A job needs roughly 8 times the size of its photos.",
         ),
     ]
+    if s.graphics:
+        nvidia = any("nvidia" in c.lower() for c in s.graphics)
+        rows.append(
+            StatusRow(
+                "Graphics",
+                ", ".join(s.graphics),
+                "good",
+                "The engine can make the depth maps on the NVIDIA card (CUDA)."
+                if nvidia
+                else "No NVIDIA card: the engine makes the depth maps on the processor.",
+            )
+        )
     if s.maps_drive is not None:
         hdd = s.maps_drive == "hdd"
         rows.append(

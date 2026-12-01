@@ -94,3 +94,43 @@ def test_a_failure_leaves_no_half_made_overviews(
     with pytest.raises(rasterio.errors.RasterioIOError):
         overviews.build(ortho)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["o.tif"]
+
+
+def test_overviews_of_an_earlier_map_are_not_shown(tmp_path: Path) -> None:
+    """A map made again under the same name (an analysis run again, the maps cut) loses the
+    reduced copies of the old one, which would show it whenever it is seen zoomed out."""
+    results = tmp_path / "results"
+    cover = _map(results / "analysis" / "landcover.tif", 2400, count=1)
+    assert overviews.build(cover, classes=True)
+    assert not overviews.stale(cover) and not overviews.forget(cover)
+    later = cover.stat().st_mtime + 60
+    os.utime(cover, (later, later))  # the analysis wrote the map again
+    assert overviews.stale(cover)
+    assert overviews.forget_stale(results) == [cover]
+    assert not overviews.beside(cover).exists()
+    assert overviews.build(cover, classes=True)  # made again, for the new map
+    with rasterio.open(cover) as src:
+        assert src.overviews(1)
+    # left behind by a map that is gone; and one made again behind Dīvi's back
+    orphan = results / "odm_dem" / "dtm.tif.ovr"
+    orphan.parent.mkdir(parents=True)
+    orphan.write_bytes(b"x")
+    os.utime(cover, (later + 60, later + 60))
+    assert overviews.forget_stale(results) == [results / "odm_dem" / "dtm.tif",
+                                               results / "analysis" / "landcover.tif"]  # fmt: skip
+    assert not overviews.forget(results / "nothing.tif")
+
+
+def test_a_map_saved_again_drops_its_old_overviews(tmp_path: Path) -> None:
+    from avispria.adapters.safe_write import saving
+
+    chm = _map(tmp_path / "chm.tif", 2400, count=1)
+    assert overviews.build(chm)
+    with saving(chm) as part:
+        part.write_bytes(chm.read_bytes())
+    assert not overviews.beside(chm).exists()
+    note = tmp_path / "notes.txt"
+    overviews.beside(note).write_bytes(b"x")
+    with saving(note) as part:
+        part.write_text("y", encoding="utf-8")
+    assert overviews.beside(note).exists()  # only maps have reduced copies

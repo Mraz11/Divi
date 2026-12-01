@@ -12,11 +12,19 @@ makes them once, after the maps are made (or the first time an older map is open
   way leaves no broken overviews behind;
 * halving the size at each level down to about 512 pixels, averaged (land cover classes: the
   nearest class, never a blend).
+
+Overviews belong to the map they were made from. A map made again under the same name (an
+analysis run again, land cover corrected, the maps cut, the engine making a step again) would
+otherwise show the old map whenever it is seen zoomed out, and the report and the analyses that
+read it at reduced size would use the old one too. So overviews older than their map are
+removed (``forget``): when Dīvi saves a map (adapters/safe_write.py), after each engine run, and
+before overviews are made or a map is read at reduced size.
 """
 
 from __future__ import annotations
 
 import os
+from collections.abc import Iterable
 from contextlib import suppress
 from pathlib import Path
 
@@ -30,6 +38,43 @@ BIG_MAPS = (
     "odm_dem/dsm.tif",
     "odm_dem/dtm.tif",
 )
+
+
+MAP_FOLDERS = ("odm_orthophoto", "odm_dem", "analysis", "canopy")  # where maps with overviews are
+
+
+def beside(path: Path) -> Path:
+    """Where ``path``'s overviews are kept."""
+    return path.with_name(path.name + ".ovr")
+
+
+def stale(path: Path) -> bool:
+    """Overviews beside ``path`` made from an earlier map of that name (or of no map any more)."""
+    ovr = beside(path)
+    try:
+        made = ovr.stat().st_mtime
+    except OSError:
+        return False
+    try:
+        return made < path.stat().st_mtime
+    except OSError:
+        return True  # the map is gone
+
+
+def forget(path: Path) -> bool:
+    """Remove ``path``'s overviews if they belong to an earlier map; True if removed."""
+    if not stale(path):
+        return False
+    with suppress(OSError):
+        beside(path).unlink()
+        return True
+    return False
+
+
+def forget_stale(results: Path, folders: Iterable[str] = MAP_FOLDERS) -> list[Path]:
+    """Remove every overview in a results folder that belongs to an earlier map; the maps."""
+    found = [o for d in folders for o in sorted((results / d).rglob("*.ovr"))]
+    return [o.with_suffix("") for o in found if forget(o.with_suffix(""))]
 
 
 def levels(width: int, height: int) -> list[int]:
@@ -49,9 +94,10 @@ def needs_overviews(path: Path) -> bool:
 
 def build(path: Path, *, classes: bool = False) -> bool:
     """Make ``path``'s overviews beside it (``path.ovr``); True if they were made now."""
+    forget(path)
     if not path.is_file() or not needs_overviews(path):
         return False
-    final = path.with_name(path.name + ".ovr")
+    final = beside(path)
     work = path.with_name(f".{path.stem}.building{path.suffix}")
     for leftover in (work, work.with_name(work.name + ".ovr")):
         with suppress(OSError):
@@ -79,6 +125,7 @@ def build(path: Path, *, classes: bool = False) -> bool:
             dst.build_overviews(factors, method)
         if target == work:
             os.replace(work.with_name(work.name + ".ovr"), final)
+        os.utime(final)  # made now: newer than the map it was made from
         return True
     except (OSError, rasterio.errors.RasterioError):
         with suppress(OSError):
@@ -93,6 +140,7 @@ def build(path: Path, *, classes: bool = False) -> bool:
 def prepare(results: Path) -> list[Path]:
     """Overviews for the big maps of a results folder that have none; the maps done now. A map
     that cannot be done is left as it is (it still opens, only slowly)."""
+    forget_stale(results)
     done = []
     for rel in BIG_MAPS:
         path = results / rel

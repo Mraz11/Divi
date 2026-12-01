@@ -62,13 +62,20 @@ def _drop(path: Path) -> None:
         path.unlink(missing_ok=True)
 
 
+MAPS = (".tif", ".tiff")
+
+
 def swap_in(part: Path, path: Path, wait_s: float | None = None) -> Path:
-    """Put the finished ``part`` in place of ``path``; the part is removed if that fails."""
+    """Put the finished ``part`` in place of ``path``; the part is removed if that fails. A map's
+    reduced copies (``<map>.ovr``, adapters/overviews.py) were made from the map it replaces:
+    they go with it."""
     try:
         patiently(lambda: os.replace(part, path), path, wait_s)
     except BaseException:
         _drop(part)
         raise
+    if path.suffix.lower() in MAPS:
+        _drop(path.with_name(path.name + ".ovr"))
     return path
 
 

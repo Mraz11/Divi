@@ -27,6 +27,7 @@ from matplotlib.patches import Patch, Rectangle
 from pyproj import Transformer
 from rasterio.enums import Resampling
 
+from avispria.adapters import overviews
 from avispria.adapters.safe_write import saving
 from avispria.app.corrections import lines_of
 from avispria.core.figure_spec import (
@@ -110,6 +111,7 @@ def layers(results: Path) -> dict[str, LayerInfo]:
 
 def _read(path: Path, kind: str, long_px: int) -> tuple[np.ndarray, Any, Any]:
     """The raster at about ``long_px`` on its long side, its bounds and its CRS."""
+    overviews.forget(path)  # reduced copies of an earlier map of this name would show it
     with rasterio.open(path) as src:
         scale = max(1.0, max(src.width, src.height) / max(long_px, 1))
         shape = (max(1, round(src.height / scale)), max(1, round(src.width / scale)))

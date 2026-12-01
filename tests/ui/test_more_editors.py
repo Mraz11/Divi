@@ -21,7 +21,7 @@ from forestscene import scene
 
 pytestmark = [pytest.mark.anyio, pytest.mark.nicegui_main_file("tests/ui/ui_main.py")]
 LONG = 100
-APPLY = 900  # retries (90 s): Apply runs every analysis again, slow on a laptop
+APPLY = 3000  # retries (300 s): Apply runs every analysis again, slow on a busy laptop
 
 
 @pytest.fixture

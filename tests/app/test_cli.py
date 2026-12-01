@@ -261,7 +261,7 @@ def _fake_doctor(monkeypatch: pytest.MonkeyPatch, ram: float, webodm: bool) -> N
     from avispria.app import doctor as doctor_module
     from avispria.core.feasibility import SystemSpec
 
-    spec = SystemSpec("Windows 11", 8, ram, ram * 0.6, 4.0, 300.0)
+    spec = SystemSpec("Windows 11", 8, ram, ram * 0.6, 4.0, 300.0, graphics=("Intel Iris Xe",))
     engines = [
         EngineStatus(
             "WebODM", "http://localhost:8000/", webodm, "HTTP 200" if webodm else "not running"
@@ -279,6 +279,7 @@ def test_doctor_without_photos(monkeypatch: pytest.MonkeyPatch) -> None:
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0, result.output
     assert "16.0 GB total" in result.output
+    assert "Graphics   Intel Iris Xe (depth maps on the processor)" in result.output
     assert "webodm.org/download" in result.output and "--webodm-url" in result.output
 
 

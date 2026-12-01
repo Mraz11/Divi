@@ -20,6 +20,7 @@ from pathlib import Path
 
 import psutil
 
+from avispria.adapters import graphics
 from avispria.core.feasibility import SystemSpec
 
 GB = 1024**3
@@ -66,6 +67,7 @@ def probe_system(workdir: Path) -> SystemSpec:
         disk_free_gb=shutil.disk_usage(target).free / GB,
         on_battery=on_battery(),
         maps_drive=drive_kind(Path(target)),
+        graphics=graphics.cards(),
     )
 
 
