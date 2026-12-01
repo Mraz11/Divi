@@ -11,6 +11,7 @@ PHOTOS = ["DJI_0001.JPG", "DJI_0002.JPG"]
 def test_the_first_step_a_change_reaches() -> None:
     assert first_changed(OPTIONS, dict(OPTIONS)) is None
     assert first_changed(OPTIONS, OPTIONS | {"end-with": "opensfm"}) is None  # how, not what
+    assert first_changed(OPTIONS, OPTIONS | {"no-gpu": True}) is None  # the same maps
     assert first_changed(OPTIONS, OPTIONS | {"dem-resolution": 5.8}) == "odm_dem"
     both = OPTIONS | {"dem-resolution": 5.8, "pc-quality": "high"}
     assert first_changed(OPTIONS, both) == "openmvs"

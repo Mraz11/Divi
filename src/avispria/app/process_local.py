@@ -44,6 +44,7 @@ MAX_JSON_BYTES = 500 * 1024 * 1024
 # what ODM writes in the folder, before and after its working files are removed
 WORKING = ("opensfm", "odm_filterpoints", "odm_meshing", "odm_texturing_25d")
 MAPS = ("odm_georeferencing", "odm_dem", "odm_orthophoto", "odm_report")
+GAVE_UP = "Falling back to CPU"  # ODM, when OpenMVS failed on the graphics card
 
 
 class Reporter(Protocol):
@@ -121,6 +122,15 @@ def camera_check(project: Path, photos: Sequence[str], gsd_cm: float | None) -> 
     return CameraCheck(summary, not_placed)
 
 
+def _gave_up_on_card(project: Path) -> bool:
+    """Whether ODM tried the graphics card for the depth maps and went back to the processor."""
+    try:
+        with (project / "task_output.txt").open(encoding="utf-8", errors="replace") as log:
+            return any(GAVE_UP in line for line in log)
+    except OSError:
+        return False
+
+
 def make_here(
     odm: OdmInstall,
     req: ProcessRequest,
@@ -161,6 +171,12 @@ def make_here(
         rep.info,
         None if req.cancel is None else req.cancel.is_set,
     )
+    if _gave_up_on_card(project):
+        rep.warn(
+            "the NVIDIA card could not make the depth maps (its driver may be too old, or it "
+            "has too little memory): the processor made them, more slowly. Update the NVIDIA "
+            "driver for the next run."
+        )
     if not outcome.completed:
         return outcome, None
     if first:

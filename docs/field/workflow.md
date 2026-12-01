@@ -104,8 +104,16 @@ and the numbers held: 6,828 tree crowns (6,906), median crown height 9.45 m (9.4
 ha (45.8), the same 60 buildings. Its time: the camera positions 79 min; the point cloud 2.4
 hours, nearly all of it the depth maps (2.2 hours; merging them 3 min, filtering 15 min); the
 rest 34 min. ODM never makes depth maps smaller than 640 pixels across, which *standard* already
-is, so a lower point-cloud quality would not be faster. `divi doctor` names the graphics cards:
-ODM's depth maps can use an NVIDIA card (CUDA), never another.
+is, so a lower point-cloud quality would not be faster.
+
+**Graphics cards.** ODM makes the depth maps on a graphics card only through CUDA, so only on an
+NVIDIA card; an Intel or AMD card cannot help, and the processor makes them. ODM asks for an
+NVIDIA card whenever it finds NVIDIA's driver file, card or not, so Dīvi names the cards (`divi
+doctor`, the computer check, every run's `divi_provenance.json`) and decides: no NVIDIA card,
+the processor from the start (`--no-gpu`); an NVIDIA card, ODM uses it. If the card gives up
+(an old driver, too little memory), ODM goes back to the processor and Dīvi says so: update the
+driver. On a computer with an NVIDIA card, `divi bench --try no-gpu` measures what the card
+saves.
 
 **Finding faster settings for this computer:** `divi bench <photo folder> --out <bench folder>`
 makes the maps of 80 photos from the middle of the flight with the preset (the reference,

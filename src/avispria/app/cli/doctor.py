@@ -31,7 +31,7 @@ def _print_doctor(r: DoctorReport, workdir: Path) -> None:
     typer.echo(f"  Disk       {s.disk_free_gb:.0f} GB free at {workdir}")
     if s.graphics:
         nvidia = any("nvidia" in c.lower() for c in s.graphics)
-        where = "depth maps can use the NVIDIA card" if nvidia else "depth maps on the processor"
+        where = "depth maps on the NVIDIA card" if nvidia else "depth maps on the processor"
         typer.echo(f"  Graphics   {', '.join(s.graphics)} ({where})")
     odm = next((e for e in r.engines if e.name == "ODM" and e.reachable), None)
     webodm = next((e for e in r.engines if e.name == "WebODM" and e.reachable), None)

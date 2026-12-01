@@ -1,5 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Dīvi contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from dataclasses import replace
+
 import pytest
 
 from avispria.core.processing import PRESETS, build_options, plan_resize
@@ -101,3 +103,22 @@ def test_effective_gsd_after_resizing() -> None:
 def test_no_preset_makes_the_textured_3d_model() -> None:
     for name in ("standard", "detailed"):
         assert build_options(name, ALL, electronic_shutter=False).options["skip-3dmodel"] is True
+
+
+def test_the_depth_maps_go_where_the_engine_can_make_them() -> None:
+    from avispria.core.processing import for_graphics
+
+    supported = ALL | {"no-gpu"}
+    opts = build_options("standard", supported, electronic_shutter=False)
+    assert for_graphics(opts, (), supported) is opts  # cards not known: ODM decides
+    intel = for_graphics(opts, ("Intel(R) Iris(R) Xe Graphics",), supported)
+    assert intel.options["no-gpu"] is True
+    assert "the processor makes the depth maps" in intel.notes[-1]
+    amd = for_graphics(opts, ("AMD Radeon(TM) Graphics",), supported)
+    assert amd.options["no-gpu"] is True
+    card = for_graphics(opts, ("Intel(R) UHD Graphics", "NVIDIA GeForce RTX 3050"), supported)
+    assert "no-gpu" not in card.options
+    assert card.notes[-1] == "depth maps on the graphics card (NVIDIA GeForce RTX 3050)"
+    assert for_graphics(opts, ("Intel(R) UHD Graphics",), ALL) is opts  # an engine without it
+    chosen = replace(opts, options={**opts.options, "no-gpu": False})  # divi bench chose
+    assert for_graphics(chosen, ("Intel(R) UHD Graphics",), supported) is chosen

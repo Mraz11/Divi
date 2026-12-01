@@ -38,7 +38,8 @@ STAGES = (
     "odm_report",
     "odm_postprocess",
 )
-CONTROL = ("end-with", "rerun", "rerun-all", "rerun-from")  # how to run, not what to make
+# how to run, not what to make: a change of these makes nothing again
+CONTROL = ("end-with", "rerun", "rerun-all", "rerun-from", "no-gpu", "max-concurrency")
 # the first step each setting changes (when unsure, the earlier one); a setting not listed here
 # changes the camera positions or everything: the whole run is made again
 STAGE_OF: dict[str, str] = {

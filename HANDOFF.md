@@ -1159,3 +1159,17 @@ low` cannot save anything; the depth maps are the lever left (graphics card or f
 - `SystemSpec.graphics` (`adapters/graphics.cards`: `Win32_VideoController` names on Windows,
   `nvidia-smi` anywhere; cached), in the provenance, `divi doctor` and the computer rows.
 - UI editor tests: `APPLY` 300 s (Apply re-runs every analysis; MD's check ran during a survey).
+
+## Patch 0096: the depth maps where the engine can make them (2026-12-01)
+
+MD's laptop has no NVIDIA card (Intel Iris Xe); other users will have every kind. ODM makes depth
+maps on a card only through CUDA, and asks for one whenever `nvcuda.dll` exists.
+- `core/processing.for_graphics(opts, cards, supported)`, for the local engine only (a WebODM
+  elsewhere has its own cards): cards known and none NVIDIA -> `no-gpu` and a note; an NVIDIA
+  card -> a note naming it; cards unknown, or `no-gpu` already chosen (`divi bench --try
+  no-gpu`) -> unchanged.
+- `core/rerun.CONTROL` gains `no-gpu`, `max-concurrency`: they change how, not what, so a job
+  continued after this patch (its record has no `no-gpu`) is not made again.
+- `process_local`: "Falling back to CPU" in the engine log (OpenMVS failed on the card) -> a
+  warning to update the NVIDIA driver. The fake ODM prints it with `FAKE_ODM_GPU_FAILS`.
+- `process_workflow.py` is at 399 lines: the next addition there needs a split first.

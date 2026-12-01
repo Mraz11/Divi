@@ -421,3 +421,37 @@ def test_maps_the_engine_makes_again_lose_their_old_overviews(tmp_path: Path, lo
         odm,
     )
     assert outcome.completed and not old.exists()
+
+
+def test_the_processor_makes_the_depth_maps_without_an_nvidia_card(
+    tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odm = fake_install(tmp_path)
+    intel = replace(BIG_PC, graphics=("Intel(R) Iris(R) Xe Graphics",))
+    monkeypatch.setattr(process_workflow.system_probe, "probe_system", lambda path: intel)
+    req = ProcessRequest(folder=photo_folder(tmp_path), out_dir=tmp_path / "maps", resize_mp=None)
+    outcome, rep = _run(req, odm)
+    assert outcome.completed
+    runs = (tmp_path / "maps" / "results" / "fake_odm_runs.txt").read_text(encoding="utf-8")
+    assert "--no-gpu" in runs
+    assert any("no NVIDIA card (Intel(R) Iris(R) Xe Graphics)" in line for line in rep.lines)
+    provenance = json.loads(outcome.provenance_path.read_text(encoding="utf-8"))
+    assert provenance["system"]["graphics"] == ["Intel(R) Iris(R) Xe Graphics"]
+
+
+def test_an_nvidia_card_that_gives_up_is_said(
+    tmp_path: Path, local: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    odm = fake_install(tmp_path)
+    card = replace(BIG_PC, graphics=("NVIDIA GeForce MX450",))
+    monkeypatch.setattr(process_workflow.system_probe, "probe_system", lambda path: card)
+    monkeypatch.setenv("FAKE_ODM_GPU_FAILS", "1")
+    req = ProcessRequest(folder=photo_folder(tmp_path), out_dir=tmp_path / "maps", resize_mp=None)
+    outcome, rep = _run(req, odm)
+    assert outcome.completed
+    assert "--no-gpu" not in (tmp_path / "maps" / "results" / "fake_odm_runs.txt").read_text(
+        encoding="utf-8"
+    )
+    assert any(
+        line.startswith("! the NVIDIA card could not make the depth maps") for line in rep.lines
+    )

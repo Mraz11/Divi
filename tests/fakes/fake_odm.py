@@ -110,6 +110,12 @@ def main() -> int:
             print(f"[INFO]    {stage} stage already done, skipping", flush=True)
             continue
         print(f"[INFO]    Running {stage} stage", flush=True)
+        if stage == "openmvs" and os.environ.get("FAKE_ODM_GPU_FAILS"):
+            print(
+                "[WARNING] OpenMVS failed with GPU, is your graphics card driver up to date? "
+                "Falling back to CPU.",
+                flush=True,
+            )
         if stage == "opensfm":
             (project / "opensfm" / "stats").mkdir(parents=True, exist_ok=True)
             opensfm_lines(project, [p.name for p in photos])

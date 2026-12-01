@@ -50,6 +50,7 @@ from avispria.core.processing import (
     PresetName,
     build_options,
     effective_gsd_cm,
+    for_graphics,
     tuned,
 )
 from avispria.core.quality import ReconstructionSummary
@@ -278,6 +279,8 @@ def run_process(
         gsd_cm=sent_gsd,
     )
     opts = tuned(opts, req.tuning, info.options)
+    if engine.local:  # the cards of this computer: a WebODM elsewhere has its own
+        opts = for_graphics(opts, system.graphics, info.options)
     rep.info(f"preset '{req.preset}': {PRESETS[req.preset].description}")
     for note in opts.notes:
         rep.info(note)

@@ -9,6 +9,7 @@ are sent; anything else is listed as dropped so the provenance stays truthful.
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
@@ -145,6 +146,34 @@ def tuned(
             dropped.append(name)
     said = ", ".join(f"{k} {'off' if v is False else v}" for k, v in changes.items())
     return replace(opts, options=options, dropped=dropped, notes=[*opts.notes, f"changed: {said}"])
+
+
+def nvidia(cards: Sequence[str]) -> bool:
+    return any("nvidia" in card.lower() for card in cards)
+
+
+def for_graphics(
+    opts: ProcessingOptions, cards: Sequence[str], supported: frozenset[str]
+) -> ProcessingOptions:
+    """``opts`` for this computer's graphics cards. ODM makes the depth maps on a graphics card
+    only through CUDA, so only on an NVIDIA card, and it asks for one whenever it finds NVIDIA's
+    driver file, card or not. With the cards known and none of them NVIDIA (Intel, AMD), the
+    processor makes them from the start (``no-gpu``); with an NVIDIA card, ODM uses it. Cards
+    not known, or ``no-gpu`` already chosen (``divi bench``): ODM decides as it does."""
+    if not cards or "no-gpu" not in supported or "no-gpu" in opts.options:
+        return opts
+    if nvidia(cards):
+        card = next(c for c in cards if "nvidia" in c.lower())
+        return replace(opts, notes=[*opts.notes, f"depth maps on the graphics card ({card})"])
+    return replace(
+        opts,
+        options={**opts.options, "no-gpu": True},
+        notes=[
+            *opts.notes,
+            f"no NVIDIA card ({', '.join(cards)}): the engine uses only NVIDIA cards, so the "
+            "processor makes the depth maps",
+        ],
+    )
 
 
 def plan_resize(width: int, height: int, max_mp: float | None) -> tuple[int, int] | None:

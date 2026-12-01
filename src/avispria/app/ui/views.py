@@ -124,9 +124,11 @@ def system_rows(report: DoctorReport) -> list[StatusRow]:
                 "Graphics",
                 ", ".join(s.graphics),
                 "good",
-                "The engine can make the depth maps on the NVIDIA card (CUDA)."
+                "The engine makes the depth maps on the NVIDIA card (CUDA): keep its driver up "
+                "to date."
                 if nvidia
-                else "No NVIDIA card: the engine makes the depth maps on the processor.",
+                else "The engine makes depth maps only on NVIDIA cards: here the processor makes "
+                "them.",
             )
         )
     if s.maps_drive is not None:

@@ -129,7 +129,7 @@ def test_the_graphics_cards_say_where_the_depth_maps_are_made() -> None:
     assert "Graphics" not in {r.label for r in system_rows(base)}  # not known: not shown
     intel = replace(base, system=replace(base.system, graphics=("Intel(R) Iris(R) Xe Graphics",)))
     row = {r.label: r for r in system_rows(intel)}["Graphics"]
-    assert row.value == "Intel(R) Iris(R) Xe Graphics" and "on the processor" in row.hint
+    assert row.value == "Intel(R) Iris(R) Xe Graphics" and "the processor makes them" in row.hint
     both = ("Intel(R) Iris(R) Xe Graphics", "NVIDIA GeForce MX450")
     row = {
         r.label: r for r in system_rows(replace(base, system=replace(base.system, graphics=both)))
