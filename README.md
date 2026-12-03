@@ -250,6 +250,7 @@ Examples (on Windows write paths with backslashes):
     uv run divi clip results/results study_area.kml --buffer 10
     uv run divi analyse results/results --field-heights trees.csv --reference glo30.tif
     uv run divi canopy results/results
+    uv run divi labels export results/ --reference checked_areas.kml   # training data for BrODi
 
 Photos from a drone other than DJI usually record only a height above sea level, not the height above
 the ground. On a flat site tell `qa` where the ground is (`--ground-elev 463.7`, in metres above sea

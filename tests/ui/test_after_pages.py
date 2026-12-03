@@ -280,3 +280,25 @@ async def test_each_analysis_has_its_own_page(user: User, maps: Path) -> None:
     await user.should_see("There is no such analysis.")
     user.find(marker="all-analyses").click()
     await user.should_see("Check first", retries=100)
+
+
+async def test_the_export_screen_writes_training_data_for_brodi(
+    user: User, maps: Path, tmp_path: Path
+) -> None:
+    from avispria.app.surface_workflow import run_analysis
+
+    STATE.maps_folder = str(maps)
+    await user.open("/export")
+    await user.should_see("Training data for BrODi")
+    user.find(marker="labels-button").click()  # nothing measured yet
+    await user.should_see("No training data was written: no canopy height", retries=300)
+    run_analysis(maps / "results", "forest")
+    set_text(user, "labels-reference-input", str(tmp_path / "nowhere.kml"))
+    user.find(marker="labels-button").click()
+    await user.should_see("The file of checked areas is not there", retries=100)
+    set_text(user, "labels-reference-input", str(area_file(tmp_path, (0, 100), (0, 100), "kml")))
+    user.find(marker="labels-button").click()
+    await user.should_see("Tiles: 3 train, 0 val, 1 test", retries=600)
+    await user.should_see("tile(s) are private")
+    user.find(marker="labels-open")
+    assert (maps / "brodi_labels" / "test.json").is_file()

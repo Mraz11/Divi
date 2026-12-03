@@ -14,6 +14,7 @@ from avispria.app.cli import (  # noqa: F401  (register commands)
     engine,
     files,
     gui,
+    labels,
     phone,
     plan,
     process,

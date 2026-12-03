@@ -1173,3 +1173,33 @@ maps on a card only through CUDA, and asks for one whenever `nvcuda.dll` exists.
 - `process_local`: "Falling back to CPU" in the engine log (OpenMVS failed on the card) -> a
   warning to update the NVIDIA driver. The fake ODM prints it with `FAKE_ODM_GPU_FAILS`.
 - `process_workflow.py` is at 399 lines: the next addition there needs a split first.
+
+## Patch 0097: training data for BrODi (phase 1 of its plan) (2026-12-03)
+
+MD decided (2026-12-03): BrODi is paid, split by size: Nano and Tiny free (the advertisement,
+field use), Small, Medium, Large paid (office use). Plan: project doc `claude/brodi-plan.md`.
+Phase 1 is Dīvi work only: labels from Dīvi's results and corrections, and the test set.
+- `core/labels.py` (pure): BrODi's categories (ids fixed: 1 tree, 2 building; 3-11 areas),
+  `FROM_LANDCOVER` (Dīvi's codes; low objects, ground of unknown colour and no data say
+  nothing; cropland never from rules), `split_of` (test = checked; val = one 4x4 block in ten),
+  `LICENCES` (private, brodi, cc-by-4.0; `SHAREABLE` excludes private), `check()` (categories,
+  split marks, a tile in two splits, licence, divi fields, labelled classes, annotations: image,
+  thing category, labelled for it, source, outline and top within the tile; warnings: no test
+  tiles, private tiles).
+- `app/labels_sources.py`: trees (tops from `analysis/trees.geojson` with `source`; crowns from
+  `canopy/crowns.geojson` simplified by 25 cm, the crown containing an auto or edited top; an
+  added tree gets a circle of its crown size, `outline: estimated`; no inventory: the crowns
+  with their own tops), buildings (`analysis/buildings.geojson`, `rule`), `results_of`.
+- `app/labels_export.py`: tiles of 512 px at 10 cm from the orthophoto's top-left (maps kept
+  open; stale overviews forgotten first), skipped below half a picture (alpha, or the
+  orthophoto's bounds for 3-band ones); JPEG q95 4:4:4, 16-bit height PNG (cm, 65535 none) from
+  `canopy/chm.tif` (50 cm), 8-bit semantic PNG (roads from `roads.geojson` over paved or bare
+  ground); things clipped to the tile (`cut`), tree top as keypoint (visibility 0 off the tile);
+  reference areas -> test, all `hand`, `checked` = every rule class; painted land cover ->
+  `semantic_hand_pct`. Replaces an earlier export in the folder, refuses a folder with other
+  files. About 0.6 min for 130 ha on a 9 ha random stand-in here.
+- `divi labels export <maps> [--out] [--site] [--licence] [--reference]`, `divi labels check`.
+  Export page: card `labels-card` (licence select, reference file, `labels-button`); job
+  `after_job.run_labels_job` writes to `<maps>/brodi_labels`. Docs: `docs/field/brodi-labels.md`.
+Next in phase 1: scoring Dīvi's rules against the test tiles (crown precision/recall at IoU 0.5,
+tree-top F1 within 1.5 m, IoU per area class) as the baseline BrODi must beat.

@@ -1,0 +1,102 @@
+# SPDX-FileCopyrightText: 2026 Dīvi contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""``divi labels``: training data for BrODi from a project's maps (app/labels_export.py)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+from avispria.adapters.area_file import AreaFileError
+from avispria.app.cli._base import app
+from avispria.app.labels_export import LABELS_DIR, LabelsError, export_labels
+from avispria.app.labels_sources import results_of
+from avispria.core import labels as L
+
+labels = typer.Typer(
+    help="Training data for BrODi, Dīvi's own model: tiles and labels as COCO JSON.",
+    no_args_is_help=True,
+)
+app.add_typer(labels, name="labels")
+
+
+def _fail(message: str) -> typer.Exit:
+    typer.secho(message, fg=typer.colors.RED)
+    return typer.Exit(1)
+
+
+def _print(problems: list[L.Problem]) -> None:
+    for p in problems:
+        colour = typer.colors.RED if p.level == "error" else typer.colors.YELLOW
+        typer.secho(f"  {p.level}: {p.text}", fg=colour)
+
+
+@labels.command("export")
+def export(
+    maps: Annotated[
+        Path, typer.Argument(exists=True, file_okay=False, help="Maps folder (or its results)")
+    ],
+    out: Annotated[
+        Path | None, typer.Option(help=f"Folder for the labels (default: <maps>/{LABELS_DIR})")
+    ] = None,
+    site: Annotated[str | None, typer.Option(help="Site name in the tile names")] = None,
+    licence: Annotated[
+        str, typer.Option(help=f"Who may use the tiles: {', '.join(L.LICENCES)}")
+    ] = "private",
+    reference: Annotated[
+        Path | None,
+        typer.Option(
+            exists=True,
+            dir_okay=False,
+            help="The areas you checked in full by hand (KML, KMZ, shapefile, GeoJSON): "
+            "the test set, never trained on",
+        ),
+    ] = None,
+) -> None:
+    """Cut the maps into 10 cm tiles with their trees, buildings and areas as COCO JSON."""
+    results = results_of(maps)
+    folder = results.parent
+    target = out or folder / LABELS_DIR
+    try:
+        done = export_labels(
+            results,
+            target,
+            site=site or folder.name,
+            licence=licence,
+            reference=reference,
+            progress=lambda text: typer.echo(f"  {text}"),
+        )
+    except (LabelsError, AreaFileError) as exc:
+        raise _fail(str(exc)) from exc
+    typer.secho(f"Training data in {done.out}", bold=True)
+    typer.echo("  tiles: " + ", ".join(f"{n} {s}" for s, n in done.tiles.items()))
+    for name, found in done.things.items():
+        said = ", ".join(f"{n} {src}" for src, n in sorted(found.items())) or "none"
+        typer.echo(f"  {name} outlines: {said}")
+    _print(done.problems)
+
+
+@labels.command("check")
+def check(
+    folder: Annotated[Path, typer.Argument(exists=True, file_okay=False, help="Labels folder")],
+) -> None:
+    """Check a labels folder: categories, licences, splits, outlines within their tiles."""
+    found = {}
+    for split in L.SPLITS:
+        path = folder / f"{split}.json"
+        if path.is_file():
+            try:
+                found[split] = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError as exc:
+                raise _fail(f"{path.name} could not be read: {exc}") from exc
+    if not found:
+        raise _fail(f"no train.json, val.json or test.json in {folder}")
+    problems = L.check(found)
+    errors = [p for p in problems if p.level == "error"]
+    typer.secho("Labels: " + ("not usable" if errors else "usable"), bold=True)
+    _print(problems)
+    if errors:
+        raise typer.Exit(1)

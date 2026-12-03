@@ -17,6 +17,7 @@ from typing import Any
 
 from rasterio.errors import RasterioIOError
 
+from avispria.adapters.area_file import AreaFileError
 from avispria.app.canopy_workflow import CanopyError
 from avispria.app.clip_workflow import ClipError, ClipOutcome, clip_results, restore_uncut
 from avispria.app.engines import runner
@@ -24,6 +25,7 @@ from avispria.app.export_rasters import ExportError
 from avispria.app.export_workflow import ExportOptions, ExportOutcome
 from avispria.app.inventory_files import InventoryError
 from avispria.app.inventory_workflow import TreeInputs
+from avispria.app.labels_export import LABELS_DIR, LabelsError, LabelsOutcome, export_labels
 from avispria.app.paths import provenance_file
 from avispria.app.report_workflow import ReportError
 from avispria.app.ui import projects
@@ -155,3 +157,18 @@ def run_export_job(folder_text: str, options: ExportOptions) -> ExportOutcome:
         raise AfterError(f"Nothing was exported: {exc}") from None
     projects.stamp("export", f"{len(outcome.files)} files")
     return outcome
+
+
+def run_labels_job(folder_text: str, licence: str, reference_text: str) -> LabelsOutcome:
+    """Training data for BrODi from the maps in a folder (app/labels_export.py)."""
+    folder = maps_folder(folder_text)
+    reference = Path(reference_text.strip()).expanduser() if reference_text.strip() else None
+    if reference is not None and not reference.is_file():
+        raise AfterError(f"The file of checked areas is not there: {reference}")
+    try:
+        return export_labels(
+            folder / "results", folder / LABELS_DIR, site=folder.name, licence=licence,
+            reference=reference,
+        )  # fmt: skip
+    except (LabelsError, AreaFileError) as exc:
+        raise AfterError(f"No training data was written: {exc}") from None

@@ -8,13 +8,16 @@ from pathlib import Path
 
 from nicegui import ui
 
+from avispria.adapters.area_file import SUFFIXES as AREA_SUFFIXES
 from avispria.app.export_workflow import EXPORT_DIR, ExportOptions
-from avispria.app.ui.after_job import run_export_job
+from avispria.app.labels_export import LABELS_DIR
+from avispria.app.ui.after_job import run_export_job, run_labels_job
 from avispria.app.ui.files import open_in_file_manager
 from avispria.app.ui.jobs import run_job
 from avispria.app.ui.layout import frame
 from avispria.app.ui.state import STATE
 from avispria.app.ui.widgets import PathField
+from avispria.core import labels as L
 
 FOLDER_HINT = "The folder that 'Make maps' saved to. It has a 'results' folder inside."
 PARTS = (
@@ -45,6 +48,14 @@ ABOUT = (
 )
 
 
+LABELS_ABOUT = (
+    "Cuts these maps into 10 cm tiles with their trees, buildings and areas, as COCO JSON, for "
+    "training and testing BrODi, Dīvi's own model: Dīvi's results with every correction you made "
+    f"in its editors. Written to the '{LABELS_DIR}' folder inside the maps folder; nothing leaves "
+    "this computer."
+)
+
+
 async def export_page() -> None:
     with frame("Export"):
         ui.label(ABOUT).classes("text-base")
@@ -70,6 +81,7 @@ async def export_page() -> None:
                     ).classes("text-sm av-muted")
         button = ui.button("Export", icon="output").props("no-caps size=lg").mark("export-button")
         box = ui.column().classes("w-full gap-2").mark("export-result")
+        labels_card(folder)
 
     async def export() -> None:
         options = ExportOptions(**{key: bool(s.value) for key, s in switches.items()})
@@ -106,3 +118,63 @@ async def export_page() -> None:
             ).props("no-caps").mark("export-open")
 
     button.on_click(export)
+
+
+def labels_card(folder: PathField) -> None:
+    """Training data for BrODi, Dīvi's own model: tiles and labels from these maps."""
+    with ui.card().classes("w-full gap-2").mark("labels-card"):
+        ui.label("Training data for BrODi").classes("font-bold")
+        ui.label(LABELS_ABOUT).classes("text-sm av-muted")
+        licence = (
+            ui.select(dict(L.LICENCES), value="private", label="Who may use these tiles")
+            .props("outlined dense")
+            .classes("w-full")
+            .mark("labels-licence")
+        )
+        reference = PathField(
+            "Areas you checked in full by hand (optional)",
+            directory=False,
+            suffixes=AREA_SUFFIXES,
+            marker="labels-reference",
+            hint="A KML, KMZ, shapefile or GeoJSON of the areas where you corrected every tree, "
+            "building and area in Dīvi's editors: they become the test set, never trained on.",
+        )
+        button = (
+            ui.button("Write training data", icon="table_rows")
+            .props("no-caps")
+            .mark("labels-button")
+        )
+        box = ui.column().classes("w-full gap-1").mark("labels-result")
+
+    async def write() -> None:
+        box.clear()
+        with box, ui.row().classes("items-center gap-2"):
+            ui.spinner(size="sm")
+            ui.label("Cutting the maps into tiles...")
+        button.disable()
+        outcome = await run_job(run_labels_job, folder.value, licence.value, reference.value)
+        button.enable()
+        box.clear()
+        with box:
+            if not outcome.ok or outcome.value is None:
+                ui.label(outcome.error or "No training data was written.").classes(
+                    "av-problem-text font-medium"
+                ).mark("labels-problem")
+                return
+            done = outcome.value
+            ui.label("Tiles: " + ", ".join(f"{n} {s}" for s, n in done.tiles.items())).classes(
+                "font-medium"
+            ).mark("labels-tiles")
+            for name, found in done.things.items():
+                said = ", ".join(f"{n} {src}" for src, n in sorted(found.items())) or "none"
+                ui.label(f"{name.capitalize()} outlines: {said}").classes("text-sm")
+            for problem in done.problems:
+                ui.label(f"{problem.level}: {problem.text}").classes("text-sm av-muted")
+            ui.button(
+                "Open the folder",
+                icon="folder_open",
+                color="secondary",
+                on_click=lambda: open_in_file_manager(done.out),
+            ).props("no-caps").mark("labels-open")
+
+    button.on_click(write)
