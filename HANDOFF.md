@@ -1203,3 +1203,12 @@ Phase 1 is Dīvi work only: labels from Dīvi's results and corrections, and the
   `after_job.run_labels_job` writes to `<maps>/brodi_labels`. Docs: `docs/field/brodi-labels.md`.
 Next in phase 1: scoring Dīvi's rules against the test tiles (crown precision/recall at IoU 0.5,
 tree-top F1 within 1.5 m, IoU per area class) as the baseline BrODi must beat.
+
+## Patch 0098: filelock 4.3.3 for the weekly security check (2026-12-08)
+
+The weekly Security run (Monday, `schedule`; nobody ran anything) failed on 2026-12-07: 30
+advisories published for filelock 4.2.4, all fixed in 4.3.0 or earlier. Dīvi does not use
+filelock; it comes with the `trees` extra (deepforest: torch, huggingface-hub) and with the dev
+tools (pre-commit: virtualenv). `uv lock --upgrade-package filelock` (4.3.3); nothing else moves.
+pip-audit on the new lock, as the workflow runs it: no known vulnerabilities. The run on GitHub
+passes once main has this lock (a push that changes `uv.lock` runs it again).
