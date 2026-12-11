@@ -1212,3 +1212,28 @@ filelock; it comes with the `trees` extra (deepforest: torch, huggingface-hub) a
 tools (pre-commit: virtualenv). `uv lock --upgrade-package filelock` (4.3.3); nothing else moves.
 pip-audit on the new lock, as the workflow runs it: no known vulnerabilities. The run on GitHub
 passes once main has this lock (a push that changes `uv.lock` runs it again).
+
+## Patch 0099: the automatic analysis scored where a person checked it (2026-12-11)
+
+Phase 1 of the BrODi plan, part 2: the baseline BrODi must beat, and an accuracy assessment of
+the maps. `divi labels score MAPS --reference checked.kml [--crowns drawn.gpkg]` and **Score the
+automatic analysis** on the BrODi card write `scores.json` and `scores.md` beside the labels.
+Scored at map level inside the reference areas (not per tile: no edge effects at tile borders):
+
+- `core/scores.py` (pure): tops paired closest first within 1.5 m (scipy KD-trees), crowns at
+  IoU 0.5 (shapely STRtree), areas by a confusion matrix (IoU, user's and producer's accuracy,
+  overall, mean IoU); only what lies inside counts (a top inside paired to a tree just outside
+  is neither right nor wrong).
+- `app/labels_score.py`: tops of `canopy/crowns.csv` (automatic, never corrected) against
+  `analysis/trees.geojson` (corrected); heights against those measured in the field; crowns only
+  against crowns drawn by hand (Dīvi has no crown-outline editor); land cover before against
+  after the corrections. Refuses a part whose corrections were changed after the last analysis
+  (SHA-256 of the edit files against `analysis/corrections.json`); warns where nothing was
+  corrected inside the checked areas (a perfect score by construction).
+- The analysis now keeps `analysis/landcover_automatic.tif` (the classes before painting and
+  building corrections; `SurfaceResult.automatic`), removed when nothing was corrected. Maps
+  painted before this patch need one more analysis run before their areas can be scored.
+- Fixed from 0097: the labels read `height_corrected_m`/`crown_diameter_m` from `trees.geojson`,
+  which has `height_m`/`diameter_m`: trees carried no values and added trees got the 3 m circle.
+- `process_local.Reporter` declares `warn` (0096 called it; only mypy on app/ saw it).
+Next: MD corrects about 20 ha in the editors, then scores them; the scores go into the plan.

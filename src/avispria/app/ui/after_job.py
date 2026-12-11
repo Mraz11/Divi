@@ -26,6 +26,7 @@ from avispria.app.export_workflow import ExportOptions, ExportOutcome
 from avispria.app.inventory_files import InventoryError
 from avispria.app.inventory_workflow import TreeInputs
 from avispria.app.labels_export import LABELS_DIR, LabelsError, LabelsOutcome, export_labels
+from avispria.app.labels_score import ScoreError, ScoreOutcome, score_rules
 from avispria.app.paths import provenance_file
 from avispria.app.report_workflow import ReportError
 from avispria.app.ui import projects
@@ -172,3 +173,24 @@ def run_labels_job(folder_text: str, licence: str, reference_text: str) -> Label
         )  # fmt: skip
     except (LabelsError, AreaFileError) as exc:
         raise AfterError(f"No training data was written: {exc}") from None
+
+
+def _file(text: str, what: str) -> Path | None:
+    path = Path(text.strip()).expanduser() if text.strip() else None
+    if path is not None and not path.is_file():
+        raise AfterError(f"The file of {what} is not there: {path}")
+    return path
+
+
+def run_score_job(folder_text: str, reference_text: str, crowns_text: str) -> ScoreOutcome:
+    """Dīvi's automatic analysis scored in the areas checked by hand (app/labels_score.py)."""
+    folder = maps_folder(folder_text)
+    reference = _file(reference_text, "checked areas")
+    if reference is None:
+        raise AfterError("Choose the file of the areas you checked in full by hand first.")
+    crowns = _file(crowns_text, "crowns drawn by hand")
+    try:
+        return score_rules(folder / "results", folder / LABELS_DIR, reference=reference,
+                           crowns=crowns)  # fmt: skip
+    except (ScoreError, AreaFileError) as exc:
+        raise AfterError(f"Nothing was scored: {exc}") from None

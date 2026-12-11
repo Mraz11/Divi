@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Dīvi contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""``divi labels``: training data for BrODi from a project's maps (app/labels_export.py)."""
+"""``divi labels``: training data for BrODi from a project's maps (app/labels_export.py), and
+the scores of Dīvi's automatic analysis in the areas checked by hand (app/labels_score.py)."""
 
 from __future__ import annotations
 
@@ -13,8 +14,10 @@ import typer
 from avispria.adapters.area_file import AreaFileError
 from avispria.app.cli._base import app
 from avispria.app.labels_export import LABELS_DIR, LabelsError, export_labels
+from avispria.app.labels_score import SCORES_JSON, ScoreError, score_rules
 from avispria.app.labels_sources import results_of
 from avispria.core import labels as L
+from avispria.core.scores import as_markdown
 
 labels = typer.Typer(
     help="Training data for BrODi, Dīvi's own model: tiles and labels as COCO JSON.",
@@ -100,3 +103,41 @@ def check(
     _print(problems)
     if errors:
         raise typer.Exit(1)
+
+
+@labels.command("score")
+def score(
+    maps: Annotated[
+        Path, typer.Argument(exists=True, file_okay=False, help="Maps folder (or its results)")
+    ],
+    reference: Annotated[
+        Path,
+        typer.Option(
+            exists=True,
+            dir_okay=False,
+            help="The areas you checked in full by hand (KML, KMZ, shapefile, GeoJSON)",
+        ),
+    ],
+    crowns: Annotated[
+        Path | None,
+        typer.Option(
+            exists=True,
+            dir_okay=False,
+            help="Crowns you drew by hand, every one inside the checked areas (to score outlines)",
+        ),
+    ] = None,
+    out: Annotated[
+        Path | None, typer.Option(help=f"Folder for the scores (default: <maps>/{LABELS_DIR})")
+    ] = None,
+) -> None:
+    """Score Dīvi's automatic analysis in the areas you checked by hand: the baseline BrODi
+    must beat, and the accuracy of these maps."""
+    results = results_of(maps)
+    target = out or results.parent / LABELS_DIR
+    try:
+        done = score_rules(results, target, reference=reference, crowns=crowns)
+    except (ScoreError, AreaFileError) as exc:
+        raise _fail(str(exc)) from exc
+    typer.echo(as_markdown(done.scores))
+    _print(done.problems)
+    typer.secho(f"Scores in {target / SCORES_JSON}", bold=True)

@@ -79,6 +79,7 @@ class SurfaceResult:
     issues: list[Issue] = field(default_factory=list)
     water: Outlines | None = None  # water bodies
     bare: Outlines | None = None  # bare soil and sand
+    automatic: NDArray[np.uint8] | None = None  # the classes before the hand corrections (if any)
 
 
 def analyse_surface(
@@ -106,6 +107,7 @@ def analyse_surface(
     cover = classify(
         height, cell_m, prof, rgb, shadow, ground_estimated, 0.7 if low_sun else 1.0, water
     )
+    first = cover
     if painted:
         cover = paint(cover, painted)
     edits = edits or SurfaceEdits()
@@ -157,6 +159,7 @@ def analyse_surface(
         issues,
         Outlines(water_labels, water_bodies),
         Outlines(bare_labels, bare_patches),
+        None if cover is first else first.classes,
     )
 
 

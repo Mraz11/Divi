@@ -65,6 +65,7 @@ from avispria.core.version import __version__
 LABELS_DIR = "brodi_labels"
 MIN_VALID = 0.5  # tiles with less of the orthophoto than this are left out
 PARTS = ("images", "height", "semantic")
+SCORES = ("scores.json", "scores.md")  # app/labels_score.py, written beside the labels
 
 
 class LabelsError(ValueError):
@@ -149,7 +150,7 @@ def _clean(out: Path) -> None:
     """An earlier export in ``out`` is replaced; a folder holding anything else is not used."""
     if not out.exists():
         return
-    known = {*PARTS, *(f"{s}.json" for s in L.SPLITS), "README.txt"}
+    known = {*PARTS, *(f"{s}.json" for s in L.SPLITS), "README.txt", *SCORES}  # scores stay
     others = [p.name for p in out.iterdir() if p.name not in known]
     if others:
         raise LabelsError(

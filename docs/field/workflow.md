@@ -221,7 +221,8 @@ Mac version: on a Mac use WebODM.
 - **Export** saves everything for QGIS and other programs: one GeoTIFF per band with its
   name, unit and style, and a GeoPackage of editable layers (see `export/README.txt`). Its
   *Training data for BrODi* card cuts the maps into labelled tiles for Dīvi's own model, your
-  corrections included (see [brodi-labels.md](brodi-labels.md)).
+  corrections included, and scores the automatic analysis in the areas you checked by hand
+  (see [brodi-labels.md](brodi-labels.md)).
 - **Map images** makes figures for papers and posters: choose the layer, the size in millimetres,
   the resolution and the format, add a title, legend, north arrow, scale bar and grid, look at the
   preview, then save (to `export/figures/`).

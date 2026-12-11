@@ -22,7 +22,8 @@ One label format only: COCO JSON, readable by CVAT, Label Studio and pycocotools
 object on each tile says where it lies (CRS, transform, pixel size), its height and area files,
 the classes it is labelled for, which a person checked, its licence and its split; on each tree
 or building, `source` is `hand` (added, moved or given values by hand, or in a checked area) or
-`rule` (Dīvi's analyses, good but not checked), with the values Dīvi measured.
+`rule` (Dīvi's analyses, good but not checked), with the values Dīvi measured (`height_m`,
+`height_measured` when measured in the field, `crown_diameter_m`, `dbh_cm`, `species`).
 
 Categories (their ids never change): 1 tree, 2 building (things); 3 road, 4 paved, 5 water,
 6 cropland, 7 grass, 8 shrub, 9 bare soil, 10 green roof, 11 other tall (areas). Dīvi does not
@@ -44,3 +45,23 @@ Each tile carries its licence: **private** (the default: for your own use, not t
 **shared with Dīvi for training BrODi** (commercial use allowed: BrODi is a paid model, with its
 smallest size free), or **CC BY 4.0**. `divi labels check <folder>` checks a labels folder
 (categories, licences, splits, outlines within their tiles) and says which tiles may be shared.
+
+## Scoring Dīvi's own analysis
+
+**Score the automatic analysis** on the same card (or `divi labels score <maps folder>
+--reference checked_areas.kml`) compares what Dīvi's rules found with what you corrected, in the
+areas you checked in full. It is the baseline BrODi must beat, and an accuracy assessment of the
+maps for a report or a paper. It writes `scores.json` and `scores.md` (tables) beside the labels.
+
+| Scored | How |
+|---|---|
+| Tree tops | A top found is right when a corrected tree's top is within 1.5 m (closest pairs first, each top once): right, wrong, missed; precision, recall, F1. Heights against those measured in the field: mean error and bias |
+| Crowns | Only with a file of crowns you drew by hand (`--crowns`; draw **every** crown in the checked areas, in QGIS for example): a crown found is right when it overlaps a drawn one by half of their joint area (IoU 0.5) |
+| Areas | Cell by cell, the land cover before your corrections against after them, as BrODi's categories: per class the IoU, the user's and the producer's accuracy; overall accuracy and mean IoU. Roads are not scored (they are outlines) |
+
+A score is only as good as the checking: everything wrong inside the checked areas must be
+corrected, and the corrections applied (**Apply the corrections** runs the analysis again). The
+land cover before the corrections is kept by the analysis from this version on, so after
+painting areas run the analysis once more before scoring. Class limits you set by hand count as
+part of the rules. Inside an area nobody corrected anything, the score is perfect by
+construction: Dīvi says so.

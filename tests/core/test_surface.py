@@ -116,3 +116,15 @@ def test_bad_grid() -> None:
         lc.classify(np.zeros((5, 5)), 0.0, URBAN)
     empty = lc.classify(np.full((5, 5), np.nan), 0.5, URBAN)
     assert empty.shares() == {} and int(empty.confidence.max()) == 0
+
+
+def test_the_automatic_land_cover_is_kept_beside_the_painted_one() -> None:
+    s = city()
+    plain = analyse_surface(s.height, CELL, URBAN, rgb=s.rgb)
+    assert plain.automatic is None  # nothing corrected: the land cover is the automatic one
+    mask = np.zeros(s.height.shape, dtype=bool)
+    mask[:10, :10] = True
+    painted = analyse_surface(s.height, CELL, URBAN, rgb=s.rgb, painted=[(mask, lc.WATER)])
+    assert painted.automatic is not None
+    assert (painted.cover.classes[mask] == lc.WATER).all()
+    assert np.array_equal(painted.automatic, plain.cover.classes)

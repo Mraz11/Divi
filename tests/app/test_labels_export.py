@@ -43,7 +43,7 @@ def test_the_maps_become_tiles_with_their_labels(analysed: Path, tmp_path: Path)
         {
             "type": "Feature",
             "geometry": {"type": "Point", "coordinates": lonlat(180, 180)},
-            "properties": {"id": 100_000, "source": "added", "crown_diameter_m": 4.0},
+            "properties": {"id": 100_000, "source": "added", "height_m": 6.0, "diameter_m": 4.0},
         }
     )
     (analysed / "analysis" / "trees.geojson").write_text(json.dumps(trees), "utf-8")
@@ -87,6 +87,10 @@ def test_the_maps_become_tiles_with_their_labels(analysed: Path, tmp_path: Path)
     assert L.BY_NAME["tree"] in semantic and L.BY_NAME["road"] in semantic
     added = [a for a in data["annotations"] if a["divi"]["source"] == "hand"]
     assert added[0]["divi"]["outline"] == "estimated" and added[0]["num_keypoints"] == 1
+    assert added[0]["divi"]["height_m"] == 6.0 and added[0]["divi"]["crown_diameter_m"] == 4.0
+    assert 11 < added[0]["area"] * L.GSD_M**2 < 13  # a circle of 4 m across, not 3
+    rules = [a["divi"] for a in data["annotations"] if a["divi"]["source"] == "rule"]
+    assert all(r["height_m"] > 0 and r["crown_diameter_m"] > 0 for r in rules if "height_m" in r)
     assert all(len(a["keypoints"]) == 3 for a in data["annotations"] if a["category_id"] == 1)
     readme = (out / "README.txt").read_text("utf-8")
     assert "Tiles: 4 train, 0 val, 0 test" in readme and "Tree outlines:" in readme

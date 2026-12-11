@@ -18,6 +18,13 @@ from shapely.strtree import STRtree
 
 CHM_GSD_M = 0.5  # Dīvi's canopy height model and crowns are made on this grid
 DEFAULT_CROWN_M = 3.0  # a tree added by hand with no crown size: a 3 m circle around its top
+VALUES = {  # label value: property of analysis/trees.geojson
+    "height_m": "height_m",
+    "height_measured": "height_measured",
+    "crown_diameter_m": "diameter_m",
+    "dbh_cm": "dbh_cm",
+    "species": "species",
+}
 
 
 @dataclass
@@ -89,12 +96,12 @@ def trees(results: Path, to_map: Transformer) -> list[Outline]:
                     outline = crowns[int(k)][0]
                     break
         values = {
-            k: p.get(k)
-            for k in ("height_corrected_m", "crown_diameter_m", "dbh_cm", "species")
+            name: p.get(k)  # trees.geojson as tree_list.write_layer writes it
+            for name, k in VALUES.items()
             if p.get(k) not in (None, "")
         }
         if outline is None:
-            outline = _circle(x, y, p.get("crown_diameter_m"))
+            outline = _circle(x, y, p.get("diameter_m"))
             values["outline"] = "estimated"
         found.append(Outline("tree", outline, source, values, (x, y)))
     return found

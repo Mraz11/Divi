@@ -302,3 +302,27 @@ async def test_the_export_screen_writes_training_data_for_brodi(
     await user.should_see("tile(s) are private")
     user.find(marker="labels-open")
     assert (maps / "brodi_labels" / "test.json").is_file()
+
+
+async def test_the_export_screen_scores_the_automatic_analysis(
+    user: User, maps: Path, tmp_path: Path
+) -> None:
+    from avispria.app.surface_workflow import run_analysis
+
+    STATE.maps_folder = str(maps)
+    await user.open("/export")
+    user.find(marker="labels-score-button").click()
+    await user.should_see("Choose the file of the areas you checked", retries=100)
+    set_text(user, "labels-reference-input", str(area_file(tmp_path, (0, 100), (0, 200), "kml")))
+    set_text(user, "labels-crowns-input", str(tmp_path / "nowhere.geojson"))
+    user.find(marker="labels-score-button").click()
+    await user.should_see("The file of crowns drawn by hand is not there", retries=100)
+    set_text(user, "labels-crowns-input", "")
+    user.find(marker="labels-score-button").click()
+    await user.should_see("Nothing was scored: no land cover", retries=300)
+    run_analysis(maps / "results", "forest")
+    user.find(marker="labels-score-button").click()
+    await user.should_see("Tree tops: F1 1.00 (6 right, 0 wrong, 0 missed)", retries=600)
+    await user.should_see("Areas: 100.0% right, mean IoU 1.00")
+    await user.should_see("no tree was corrected in the checked areas")
+    assert (maps / "brodi_labels" / "scores.md").is_file()

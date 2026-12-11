@@ -64,6 +64,7 @@ from avispria.core.surface import SurfaceResult, analyse_surface
 
 ANALYSIS_DIR = "analysis"
 WATER_FILE, BARE_FILE = "water.geojson", "bare_land.geojson"
+AUTOMATIC_FILE = "landcover_automatic.tif"  # before the corrections, for scoring (labels_score)
 RECTANGLE_FILL = 0.75  # a roof filling this much of its enclosing rectangle is drawn as it
 SLIVER_M2 = 1.0  # a piece of a roof smaller than this, cut off from the rest, is left out
 STREAM_ELONGATION = 5.0  # water this many times longer than wide: a canal, stream or river
@@ -256,6 +257,10 @@ def run_analysis(
     if on("landcover", off):
         _write_raster(landcover, result.cover.classes, grid, crs, colours=True)
         _write_raster(out / "confidence.tif", result.cover.confidence, grid, crs, colours=False)
+        if result.automatic is None:  # nothing corrected: landcover.tif is the automatic one
+            (out / AUTOMATIC_FILE).unlink(missing_ok=True)
+        else:
+            _write_raster(out / AUTOMATIC_FILE, result.automatic, grid, crs, colours=True)
         palette = np.array([CLASSES[k][1] for k in sorted(CLASSES)], dtype=np.uint8)
         with saving(preview) as part:
             Image.fromarray(palette[result.cover.classes]).save(part)

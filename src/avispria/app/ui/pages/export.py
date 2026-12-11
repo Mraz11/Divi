@@ -11,7 +11,8 @@ from nicegui import ui
 from avispria.adapters.area_file import SUFFIXES as AREA_SUFFIXES
 from avispria.app.export_workflow import EXPORT_DIR, ExportOptions
 from avispria.app.labels_export import LABELS_DIR
-from avispria.app.ui.after_job import run_export_job, run_labels_job
+from avispria.app.labels_score import summary
+from avispria.app.ui.after_job import run_export_job, run_labels_job, run_score_job
 from avispria.app.ui.files import open_in_file_manager
 from avispria.app.ui.jobs import run_job
 from avispria.app.ui.layout import frame
@@ -53,6 +54,11 @@ LABELS_ABOUT = (
     "training and testing BrODi, Dīvi's own model: Dīvi's results with every correction you made "
     f"in its editors. Written to the '{LABELS_DIR}' folder inside the maps folder; nothing leaves "
     "this computer."
+)
+
+SCORE_ABOUT = (
+    "Scores Dīvi's automatic analysis in the areas you checked: what you corrected there is what "
+    "it got wrong. The baseline BrODi must beat, and the accuracy of these maps for a report."
 )
 
 
@@ -145,6 +151,21 @@ def labels_card(folder: PathField) -> None:
             .mark("labels-button")
         )
         box = ui.column().classes("w-full gap-1").mark("labels-result")
+        ui.label(SCORE_ABOUT).classes("text-sm av-muted")
+        crowns = PathField(
+            "Crowns you drew by hand (optional)",
+            directory=False,
+            suffixes=AREA_SUFFIXES,
+            marker="labels-crowns",
+            hint="To score the crown outlines too: every crown inside the checked areas, drawn "
+            "in QGIS for example.",
+        )
+        scoring = (
+            ui.button("Score the automatic analysis", icon="fact_check", color="secondary")
+            .props("no-caps")
+            .mark("labels-score-button")
+        )
+        scored = ui.column().classes("w-full gap-1").mark("labels-score-result")
 
     async def write() -> None:
         box.clear()
@@ -178,3 +199,27 @@ def labels_card(folder: PathField) -> None:
             ).props("no-caps").mark("labels-open")
 
     button.on_click(write)
+
+    async def score() -> None:
+        scored.clear()
+        with scored, ui.row().classes("items-center gap-2"):
+            ui.spinner(size="sm")
+            ui.label("Comparing the analysis with your corrections...")
+        scoring.disable()
+        outcome = await run_job(run_score_job, folder.value, reference.value, crowns.value)
+        scoring.enable()
+        scored.clear()
+        with scored:
+            if not outcome.ok or outcome.value is None:
+                ui.label(outcome.error or "Nothing was scored.").classes(
+                    "av-problem-text font-medium"
+                ).mark("labels-score-problem")
+                return
+            done = outcome.value
+            for line in summary(done.scores) or ["Nothing could be scored here."]:
+                ui.label(line).classes("font-medium").mark("labels-score-line")
+            for problem in done.problems:
+                ui.label(f"{problem.level}: {problem.text}").classes("text-sm av-muted")
+            ui.label(f"Tables in {done.out / 'scores.md'}").classes("text-sm")
+
+    scoring.on_click(score)
