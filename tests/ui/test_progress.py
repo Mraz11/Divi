@@ -12,7 +12,7 @@ def test_a_new_project_starts_with_the_sample_mission_and_nothing_is_done() -> N
     p = current_progress()
     assert p == Progress(False, 0, 0, False)
     action = next_action(p)
-    assert action.step == 0 and "sample mission" in action.title and action.path == ""
+    assert action.step == 0 and "sample mission" in action.title and action.path == "/setup"
     assert not any(step_done(n, p) for n in range(1, 8))
 
 

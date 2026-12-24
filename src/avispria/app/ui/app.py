@@ -22,6 +22,7 @@ from avispria.app.ui.pages.phone import phone_page
 from avispria.app.ui.pages.plan import plan_page
 from avispria.app.ui.pages.process import process_page
 from avispria.app.ui.pages.report import report_page
+from avispria.app.ui.pages.setup import setup_page
 from avispria.app.ui.state import STATE
 from avispria.app.ui.tile_route import install_tiles
 
@@ -45,6 +46,7 @@ def register_pages(maps_only: bool = False) -> None:
     ui.page("/export")(export_page)
     ui.page("/figure")(figure_page)
     ui.page("/report")(report_page)
+    ui.page("/setup")(setup_page)
     if maps_only:
         ui.page("/")(process_page)
         return

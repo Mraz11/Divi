@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Dīvi contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The way through a project: the screens of the engines, in order, defined once.
+"""The way through a project: three phases and their screens, in order, defined once.
 
-The engines come from ``core/pipeline.py``. Each has one screen, except Mission, which has two
-(send the missions, then fly). The top bar, the Start page and every screen use this list, so a
-person always knows where they are, can go back, and sees what comes next.
+A project goes **before the flight** (plan, send the missions to DJI Fly), **flight** (the
+checklist at the site) and **after the flight** (check the photos, make maps, analyse, export,
+map images, report). The top bar shows the phases; each screen shows the steps of its own phase
+only. The engines behind the screens come from ``core/pipeline.py``.
 """
 
 from __future__ import annotations
@@ -16,7 +17,14 @@ from nicegui import ui
 from avispria.app.project import ProjectError, default_root
 from avispria.app.ui import projects
 from avispria.app.ui.progress import new_project
-from avispria.core.pipeline import AFTER_FLIGHT, ENGINES, TOTAL, engine
+from avispria.core.pipeline import AFTER_FLIGHT
+
+PHASES = {"before": "Before the flight", "flight": "Flight", "after": "After the flight"}
+PHASE_WHAT = {
+    "before": "Plan what to capture and put the missions into DJI Fly.",
+    "flight": "At the site: check the aircraft and the missions, then fly them in DJI Fly.",
+    "after": "Check the photos, make the maps, analyse them, and save what you need.",
+}
 
 
 @dataclass(frozen=True)
@@ -27,6 +35,7 @@ class Step:
     icon: str
     what: str  # what you do here, in one sentence
     engine: str  # key of the engine it belongs to
+    phase: str  # before | flight | after
 
 
 STEPS = (
@@ -37,6 +46,7 @@ STEPS = (
         "edit_location_alt",
         "Choose what you want to capture, mark the place, and get missions for DJI Fly.",
         "plan",
+        "before",
     ),
     Step(
         2,
@@ -45,6 +55,7 @@ STEPS = (
         "send",
         "Put the missions into DJI Fly on your phone, over a USB cable or Wi-Fi.",
         "mission",
+        "before",
     ),
     Step(
         2,
@@ -53,6 +64,7 @@ STEPS = (
         "flight_takeoff",
         "Check the aircraft and the missions in DJI Fly, then fly. Nothing to do on the computer.",
         "mission",
+        "flight",
     ),
     Step(
         3,
@@ -61,6 +73,7 @@ STEPS = (
         "photo_library",
         "Copy the photos to this computer and see whether they overlap enough.",
         "photos",
+        "after",
     ),
     Step(
         4,
@@ -69,6 +82,7 @@ STEPS = (
         "map",
         "Turn the photos into a map or a 3D model on this computer (OpenDroneMap).",
         "reconstruct",
+        "after",
     ),
     Step(
         5,
@@ -77,6 +91,7 @@ STEPS = (
         "fact_check",
         "See every analysis on a map, check it, and cut the maps to your study area.",
         "analyse",
+        "after",
     ),
     Step(
         6,
@@ -85,6 +100,7 @@ STEPS = (
         "output",
         "Save the maps and measurements as files for QGIS and other programs: one file per band.",
         "export",
+        "after",
     ),
     Step(
         6,
@@ -93,6 +109,7 @@ STEPS = (
         "image",
         "Make map images for papers and posters: size, resolution, legend, north arrow, scale.",
         "export",
+        "after",
     ),
     Step(
         7,
@@ -101,9 +118,10 @@ STEPS = (
         "description",
         "Make one report of the project: results with ranges, maps, methods, and how to cite.",
         "report",
+        "after",
     ),
 )
-START = ("Start", "/")
+START = ("Home", "/")
 
 
 def step_for(title: str) -> Step | None:
@@ -111,7 +129,17 @@ def step_for(title: str) -> Step | None:
 
 
 def nav_label(step: Step) -> str:
-    return f"{step.number}. {step.title}"
+    return step.title
+
+
+def phase_steps(phase: str, maps_only: bool = False) -> tuple[Step, ...]:
+    return tuple(s for s in screens(maps_only) if s.phase == phase)
+
+
+def place(step: Step, maps_only: bool = False) -> str:
+    """Where a screen stands: 'Before the flight, step 1 of 2'."""
+    steps = phase_steps(step.phase, maps_only)
+    return f"{PHASES[step.phase]}, step {steps.index(step) + 1} of {len(steps)}"
 
 
 def screens(maps_only: bool = False) -> tuple[Step, ...]:
@@ -124,12 +152,14 @@ def first_screen(key: str) -> Step:
 
 
 def nav_items(maps_only: bool = False) -> tuple[tuple[str, str, str], ...]:
-    """(label, path, engine key) of every item in the top bar: Start, then the engines."""
-    items = [(*START, "")] if not maps_only else []
-    for spec in ENGINES:
-        if not maps_only or spec.key in AFTER_FLIGHT:
-            items.append((f"{spec.number} {spec.name}", first_screen(spec.key).path, spec.key))
-    return tuple(items)
+    """(label, path, key) of every tab in the top bar: Home and the three phases; Dīvi Maps,
+    which is only the part after the flight, has the screens of that phase instead."""
+    if maps_only:
+        return tuple((s.title, s.path, s.path) for s in screens(maps_only=True))
+    return (
+        (*START, ""),
+        *((title, phase_steps(key)[0].path, key) for key, title in PHASES.items()),
+    )
 
 
 def neighbours(step: Step, maps_only: bool = False) -> tuple[Step | None, Step | None]:
@@ -150,19 +180,43 @@ def _go(step: Step, forward: bool, marker: str, solid: bool = False) -> None:
     button.mark(marker)
 
 
+def phase_bar(step: Step, maps_only: bool = False) -> None:
+    """The steps of this screen's phase, and only those: done, here, or still to do."""
+    steps = phase_steps(step.phase, maps_only)
+    if len(steps) < 2:
+        return
+    done = {s.spec.key for s in projects.states() if s.done}
+    with (
+        ui.element("nav")
+        .classes("w-full av-phase-steps")
+        .props(f'aria-label="Steps {PHASES[step.phase].lower()}"')
+        .mark("phase-steps")
+    ):
+        for n, other in enumerate(steps, start=1):
+            here = other is step
+            finished = other.engine in done and other.path != "/fly"
+            link = ui.link(f"{n}. {other.title}", other.path).classes(
+                "av-phase-step"
+                + (" av-phase-step-here" if here else "")
+                + (" av-phase-step-done" if finished else "")
+            )
+            link.mark(f"phase-step-{other.path.strip('/')}")
+            if here:
+                link.props('aria-current="step"')
+
+
 def journey_bar(step: Step, maps_only: bool = False, title: str = "") -> None:
-    """The page head: 'Step 2 of 7', the screen title, what you do here, where it stands, back
-    and next."""
-    spec = engine(step.engine)
+    """The page head: 'Before the flight, step 2 of 2', the screen title, what you do here,
+    where it stands, back and next."""
     state = projects.state_of(step.engine)
+    phase_bar(step, maps_only)
     with (
         ui.element("section").classes("w-full av-pagehead").mark("journey-bar"),
         ui.row().classes("w-full items-end gap-4 no-wrap av-pagehead-row"),
     ):
         with ui.column().classes("gap-1 grow min-w-0"):
             with ui.row().classes("items-center gap-2"):
-                ui.label(f"Step {step.number} of {TOTAL}").classes("av-step").mark("step-badge")
-                ui.label(spec.name).classes("av-step-name")
+                ui.label(place(step, maps_only)).classes("av-step").mark("step-badge")
                 ui.chip(
                     state.label,
                     icon="check_circle" if state.done else "radio_button_unchecked",

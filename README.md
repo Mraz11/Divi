@@ -2,7 +2,7 @@
 
 # Dīvi
 
-**Fly. Analyze. Decide.**
+**Fly. Analyse. Decide.**
 
 *Dīvi (दीवि), from Magadhi Prakrit, the mother of Bengali: Dī, the intellect, and Vi, the bird.*
 The project was called Avispria. The command is now `divi` (the old `avispria` command still
@@ -161,21 +161,26 @@ Dīvi is one pipeline of seven engines, and a project goes through them in order
 
     Plan -> Mission -> Photo check -> Reconstruct -> Analyse -> Export -> Report
 
-The top bar shows the engines and marks the ones that are done. Every screen says "Step n of 7",
-where its engine stands, and has **Back** and **Next** buttons, at the top and at the bottom. The Start
-page says the one thing to do next and lists your projects. See [the workflow](docs/field/workflow.md).
+The steps fall in three phases: **before the flight** (Plan a flight, Send to DJI Fly), the
+**flight** (Fly), and **after the flight** (Check my photos, Make maps, Analyse, Export, Map images,
+Report). The top bar has Home and the three phases, marked when done; a screen shows the steps of its
+own phase only, says where it is ("Before the flight, step 2 of 2") and where its engine stands, and has
+**Back** and **Next** buttons, at the top and at the bottom. **Home** says the one thing to do next
+(Continue), lists your projects and shows the three phases; the one-time **Set up** has a page of its
+own. See [the workflow](docs/field/workflow.md).
 
-A **project** is one flight campaign with a folder of its own. Give it a name on the Start page and it
+A **project** is one flight campaign with a folder of its own. Give it a name on Home and it
 stays in the list, so you can switch between projects and continue one on another computer. The folder
 holds a small record (`divi_project.json`) of where the missions, photos and maps are; it never holds
 coordinates.
 
-Start it as described above. It has a Start screen, a screen for each engine (Mission has two), and a
-light/dark switch in the top corner:
+Start it as described above. It has Home, a Set up page, a screen for each engine (Mission and Export
+have two), and a light/dark switch in the top corner:
 
 | Screen | What it does |
 |---|---|
-| **Start** | Shows what your computer can do and which map-making engine it found. |
+| **Home** | Continue where the project stands, start or open a project, and go to any phase. |
+| **Set up** | Once: the sample mission from your phone, what your computer can do, and which map-making engine it found. |
 | **1. Plan a flight** | First choose what to capture: a flat map, a 3D model of an area, or a 3D model of one object. Then describe the area (by numbers, a map file, or by **drawing it on a map**: polygon, rectangle, circle or line, with parts left out and bands around shapes; find the place by name or use your location, see [the map guide](docs/map.md)), your drone and what you need; get DJI Fly mission files, the route on a map, and the prediction of what you will really get. |
 | **2. Send to DJI Fly** | Sends a plan straight into DJI Fly on your Android phone (USB cable or Wi-Fi), with the original kept, and copies a mission from the phone to use as your sample. See [the phone guide](docs/field/phone-bridge.md). |
 | **2. Fly** | A checklist for before you go, at the site and after landing. Nothing to do on the computer. |

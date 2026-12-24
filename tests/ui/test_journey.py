@@ -6,7 +6,16 @@ from types import SimpleNamespace
 import pytest
 from nicegui.testing import User
 
-from avispria.app.ui.journey import STEPS, nav_items, nav_label, neighbours, screens, step_for
+from avispria.app.ui.journey import (
+    STEPS,
+    nav_items,
+    nav_label,
+    neighbours,
+    phase_steps,
+    place,
+    screens,
+    step_for,
+)
 from avispria.app.ui.state import STATE
 from avispria.core.pipeline import ENGINES, TOTAL
 from uihelpers import eventually
@@ -24,14 +33,12 @@ ORDER = [
     "/figure",
     "/report",
 ]
-ENGINE_NAV = [
-    "1 Plan",
-    "2 Mission",
-    "3 Photo check",
-    "4 Reconstruct",
-    "5 Analyse",
-    "6 Export",
-    "7 Report",
+PHASE_NAV = ["Before the flight", "Flight", "After the flight"]
+PLACES = [
+    "Before the flight, step 1 of 2",
+    "Before the flight, step 2 of 2",
+    "Flight, step 1 of 1",
+    *(f"After the flight, step {n} of 6" for n in range(1, 7)),
 ]
 
 
@@ -50,22 +57,18 @@ def test_the_journey_is_the_pipeline_in_the_order_a_project_goes() -> None:
         "export",
         "report",
     ]
-    assert nav_items()[0] == ("Start", "/", "")
-    assert [label for label, _, _ in nav_items()[1:]] == ENGINE_NAV
-    assert [path for _, path, _ in nav_items()[1:]] == [
-        "/plan",
-        "/phone",
-        "/check",
-        "/process",
-        "/analyse",
-        "/export",
-        "/report",
+    assert [s.phase for s in STEPS] == ["before"] * 2 + ["flight"] + ["after"] * 6
+    assert [place(s) for s in STEPS] == PLACES
+    assert nav_items()[0] == ("Home", "/", "")
+    assert [label for label, _, _ in nav_items()[1:]] == PHASE_NAV
+    assert [path for _, path, _ in nav_items()[1:]] == ["/plan", "/fly", "/check"]
+    assert [label for label, _, _ in nav_items(maps_only=True)] == [
+        s.title for s in screens(maps_only=True)
     ]
-    assert [label for label, _, _ in nav_items(maps_only=True)] == ENGINE_NAV[3:]
     assert [s.path for s in screens(maps_only=True)] == ORDER[4:]
-    assert (
-        step_for("Fly") is STEPS[2] and step_for("Start") is None and step_for("nonsense") is None
-    )
+    assert [s.path for s in phase_steps("after", maps_only=True)] == ORDER[4:]
+    assert place(STEPS[4], maps_only=True) == "After the flight, step 1 of 5"
+    assert step_for("Fly") is STEPS[2] and step_for("Home") is None and step_for("nonsense") is None
     assert all(s.what.strip().endswith(".") for s in STEPS)
     assert neighbours(STEPS[0]) == (None, STEPS[1]) and neighbours(STEPS[-1]) == (STEPS[-2], None)
     assert neighbours(STEPS[4], maps_only=True) == (None, STEPS[5])
@@ -78,7 +81,7 @@ async def test_every_screen_says_which_step_it_is_and_links_back_and_forward(
     at = ORDER.index(path)
     step = STEPS[at]
     await user.open(path)
-    await user.should_see(f"Step {step.number} of 7")
+    await user.should_see(PLACES[at])
     await user.should_see(step.what)
     user.find(marker="journey-bar")
     user.find(marker="step-status")
@@ -130,30 +133,47 @@ async def test_the_top_bar_has_every_engine_marks_the_current_one_and_what_is_do
     mission = tmp_path / "a.kmz"
     mission.write_bytes(b"x")
     STATE.last_plan_files = [str(mission)]
+    await user.open("/phone")
+    bar = [e for e in user.find(kind=ui.link).elements if "av-nav" in e.classes]
+    assert {e.text for e in bar} == {"Home", *PHASE_NAV}  # their order: the data test above
+    assert [e.text for e in bar if "av-nav-active" in e.classes] == ["Before the flight"]
+    assert [e.text for e in bar if "av-nav-partial" in e.classes] == ["Before the flight"]
+    steps = {e.text: e for e in user.find(kind=ui.link).elements if "av-phase-step" in e.classes}
+    assert set(steps) == {"1. Plan a flight", "2. Send to DJI Fly"}  # this phase's steps only
+    assert "av-phase-step-done" in steps["1. Plan a flight"].classes
+    assert "av-phase-step-here" in steps["2. Send to DJI Fly"].classes
+    await user.open("/analyse")
+    bar = [e for e in user.find(kind=ui.link).elements if "av-nav" in e.classes]
+    assert [e.text for e in bar if "av-nav-active" in e.classes] == ["After the flight"]
     await user.open("/fly")
-    bar = [e for e in user.find(kind=ui.link).elements if "av-nav" in e.classes]
-    assert {e.text for e in bar} == {"Start", *ENGINE_NAV}  # their order: the data test above
-    assert [e.text for e in bar if "av-nav-active" in e.classes] == ["2 Mission"]
-    assert [e.text for e in bar if "av-nav-done" in e.classes] == ["1 Plan"]
+    with pytest.raises(AssertionError):
+        user.find(marker="phase-steps")  # the flight is one screen: no list of one
     await user.open("/")
     bar = [e for e in user.find(kind=ui.link).elements if "av-nav" in e.classes]
-    assert [e.text for e in bar if "av-nav-active" in e.classes] == ["Start"]
+    assert [e.text for e in bar if "av-nav-active" in e.classes] == ["Home"]
 
 
-async def test_the_start_page_is_the_journey_with_a_place_to_start(user: User) -> None:
+async def test_home_is_where_you_go_from_three_phases_and_a_place_to_start(
+    user: User,
+) -> None:
     await user.open("/")
-    await user.should_see("A project has 7 steps. Do them in this order.")
-    await user.should_see(
-        "Plan -> Mission -> Photo check -> Reconstruct -> Analyse -> Export -> Report"
-    )
+    await user.should_see("Welcome to")
+    await user.should_see("A project goes in three phases (7 steps)")
+    for key, title in (("before", "Before the flight"), ("flight", "Flight"),
+                       ("after", "After the flight")):  # fmt: skip
+        user.find(marker=f"phase-{key}")
+        user.find(marker=f"open-phase-{key}")
+        await user.should_see(title)
     for step in STEPS:
-        await user.should_see(step.title)
-        await user.should_see(step.what)
         user.find(marker=f"open-{step.path.strip('/')}")
-    await user.should_see("Start here")
-    await user.should_see("Go: 1. Plan a flight")
-    user.find(marker="open-plan").click()
-    await user.should_see("Step 1 of 7", retries=100)
+        await user.should_see(step.title)
+    user.find(marker="new-project")
+    user.find(marker="open-project")
+    user.find(marker="setup-card")
+    with pytest.raises(AssertionError):
+        user.find(marker="check-again")  # the computer check lives on Set up now
+    user.find(marker="open-phase-after").click()
+    await user.should_see("After the flight, step 1 of 6", retries=100)
 
 
 async def test_the_fly_screen_says_what_to_check_and_what_to_do_afterwards(user: User) -> None:
@@ -199,27 +219,33 @@ def remember(
         STATE.photo_folder = str(tmp_path / "photos")
 
 
-async def test_a_new_project_starts_with_the_sample_mission_right_on_the_start_page(
-    user: User,
-) -> None:
+async def test_a_new_user_is_sent_to_set_up_first(user: User) -> None:
     await user.open("/")
-    await user.should_see("Your next step")
+    await user.should_see("Before your first project")
     await user.should_see("First, once: get your sample mission from the phone")
-    user.find(marker="sample-from-phone")  # the action is here, not on another screen
+    await user.should_see("No sample mission yet.")
     with pytest.raises(AssertionError):
-        user.find(marker="next-action-button")
-    await user.should_see("Start here")
+        user.find(marker="sample-from-phone")  # Home is not cluttered with set-up
+    user.find(marker="next-action-button").click()
+    await user.should_see("Your phone and DJI Fly", retries=100)
+    user.find(marker="sample-from-phone")
+    user.find(marker="check-again")
+    await user.should_see("Before you fly")
 
 
-async def test_getting_the_sample_on_the_start_page_moves_on_to_planning(
+async def test_getting_the_sample_on_set_up_moves_on_to_planning(
     user: User, fake_phone: SimpleNamespace
 ) -> None:
-    await user.open("/")
+    await user.open("/setup")
+    with pytest.raises(AssertionError):
+        user.find(marker="setup-done-plan").click()  # hidden until the sample is in
     user.find(marker="sample-from-phone").click()
-    await user.should_see("Plan your flight", retries=200)
-    user.find(marker="next-action-button")
-    user.find(marker="next-action-button").click()
-    await user.should_see("Step 1 of 7", retries=100)
+    await user.should_see("Set up is done", retries=200)
+    user.find(marker="setup-done-plan").click()
+    await user.should_see("Before the flight, step 1 of 2", retries=100)
+    await user.open("/")
+    await user.should_see("Plan your flight")
+    await user.should_see("The sample mission is in place.")
 
 
 @pytest.mark.parametrize(
@@ -253,17 +279,18 @@ async def test_the_start_page_always_says_the_one_next_thing_and_marks_what_is_d
         name = step.path.strip("/")
         card = next(iter(user.find(marker=f"step-{name}").elements))
         assert ("av-note-info" in card.classes) == (name == target)  # only the next one
-    if step_done:
-        await user.should_see("Done")
-        await user.should_see("Do this next" if step_next != 1 else "Start here")
+    for n, name in enumerate(["plan", "phone", "fly"], start=1):
+        row = next(iter(user.find(marker=f"step-{name}").elements))
+        assert ("av-phase-row-done" in row.classes) == (n in step_done)
 
 
 async def test_the_next_button_goes_to_the_screen_it_names(user: User, tmp_path: Path) -> None:
     remember(tmp_path, sample=True, planned=2)
     await user.open("/")
-    await user.should_see("Next: 2. Send to DJI Fly")
+    await user.should_see("Next: Send to DJI Fly")
+    await user.should_see("Continue")
     user.find(marker="next-action-button").click()
-    await user.should_see("Step 2 of 7", retries=100)
+    await user.should_see("Before the flight, step 2 of 2", retries=100)
     await user.should_see("Before you send")
 
 
@@ -288,9 +315,9 @@ async def test_maps_only_walks_the_four_screens_after_the_flight(user: User) -> 
         await user.open("/process")
         with pytest.raises(AssertionError):
             user.find(marker="back-button")  # nothing before making maps in Dīvi Maps
-        await user.should_see("Next: 5. Analyse")
-        await user.should_not_see("1 Plan")
-        await user.should_see("4 Reconstruct")
+        await user.should_see("Next: Analyse")
+        await user.should_not_see("Before the flight")
+        await user.should_see("After the flight, step 1 of 5")
         await user.open("/report")
         await user.should_see("That is the whole journey")
         await user.should_not_see("Start a new project")
@@ -319,10 +346,9 @@ async def test_the_top_bar_marks_where_you_are_and_how_far_the_project_is(
     await user.open("/check")
     user.find(marker="transect")
     links = {e.text: e for e in user.find(kind=ui.link).elements if "av-nav" in e.classes}
-    assert "av-nav-start" in links["Start"].classes
-    assert (
-        "av-nav-reached" in links["Start"].classes and "av-nav-reached" in links["1 Plan"].classes
-    )
-    assert "av-nav-tip" in links["2 Mission"].classes  # the line ends at the last finished step
-    assert links["3 Photo check"].props.get("aria-current") == "page"
-    assert not {"av-nav-reached", "av-nav-tip"} & set(links["4 Reconstruct"].classes)
+    assert "av-nav-start" in links["Home"].classes
+    assert "av-nav-reached" in links["Home"].classes
+    assert "av-nav-tip" in links["Before the flight"].classes  # the line ends where it is done
+    assert "av-nav-done" in links["Before the flight"].classes
+    assert links["After the flight"].props.get("aria-current") == "page"
+    assert not {"av-nav-reached", "av-nav-tip"} & set(links["After the flight"].classes)

@@ -111,7 +111,7 @@ async def test_a_3d_model_of_one_object_is_planned_from_the_screen(
     files = sorted(Path(plan_form.out_dir).glob("*.kmz"))
     assert len(files) == 3 and (Path(plan_form.out_dir) / "scan_report.json").is_file()
     assert STATE.last_plan_files == [str(f) for f in files]
-    await user.should_see("Next: 2. Send to DJI Fly")  # the way on, at the bottom of the screen
+    await user.should_see("Next: Send to DJI Fly")  # the way on, at the bottom of the screen
 
 
 async def test_the_object_settings_typed_on_the_screen_change_the_plan(

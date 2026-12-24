@@ -28,7 +28,7 @@ app = typer.Typer(
     name="avispria",
     help=(
         "Dīvi (command: avispria): offline-first planning, QA and analysis for consumer RGB "
-        "drone surveys of forests, farms and towns. Fly. Analyze. Decide."
+        "drone surveys of forests, farms and towns. Fly. Analyse. Decide."
     ),
     no_args_is_help=True,
     add_completion=False,

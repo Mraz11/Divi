@@ -1,9 +1,11 @@
 # The workflow: from an idea to a map, in order
 
 A project is **one set-up (once)** and **seven steps**, one for each engine of Dīvi's pipeline:
-Plan, Mission, Photo check, Reconstruct, Analyse, Export, Report. The top bar shows them in this order and
-marks what is done. Every screen says "Step n of 7" and has Back and Next buttons at the top and at the
-bottom. The Start page says the one thing to do next and lists your projects.
+Plan, Mission, Photo check, Reconstruct, Analyse, Export, Report. They fall in three phases: before the
+flight, the flight, and after the flight. The top bar has Home and the three phases and marks what is
+done; each screen lists only the steps of its own phase, says where it is ("After the flight, step 3 of
+6") and has Back and Next buttons at the top and at the bottom. Home says the one thing to do next
+(Continue) and lists your projects; the set-up has a page of its own, Set up.
 
 ```
  ONCE            1 Plan         2 Mission: send   2 Mission: fly   3 Photo check   4 Reconstruct
@@ -17,7 +19,7 @@ bottom. The Start page says the one thing to do next and lists your projects.
 
 Dīvi copies the exact file format of your DJI Fly from one mission that DJI Fly made. In DJI Fly make a
 Waypoint Flight with two points and save it (do not fly it), plug the phone in (USB debugging on), and press
-**Get it from my phone** (on the Start page or in step 1). It is remembered between runs, in
+**Get it from my phone** (on the Set up page, or on Send to DJI Fly). It is remembered between runs, in
 `~/Divi/settings.json` (paths only, never coordinates).
 
 ## 1. Plan a flight (on the computer)
@@ -242,9 +244,9 @@ Mac version: on a Mac use WebODM.
 
 ## Projects
 
-Give a project a name on the Start page ("New project") and it gets a folder of its own in
+Give a project a name on Home ("New project") and it gets a folder of its own in
 `Divi/projects` in your home folder, with a small record (`divi_project.json`) of where its missions,
-photos and maps are. Named projects stay in the list on the Start page: open one to continue it. The
+photos and maps are. Named projects stay in the list on Home: open one to continue it. The
 record holds file paths and dates, never coordinates. Paths inside the project folder are stored relative
 to it, so the folder can be copied to another computer ("Open a project folder").
 

@@ -109,7 +109,7 @@ async def test_the_study_area_tool_cuts_and_undoes(user: User, tmp_path: Path, m
     area = area_file(tmp_path, (40, 160), (20, 120), "geojson")
     STATE.maps_folder = str(maps)
     await user.open("/map")  # the old address of the cut screen: now a tool of Analyse
-    await user.should_see("Step 5 of 7")
+    await user.should_see("After the flight, step 3 of 6")
     await user.should_see("Study area: cut the maps")
     user.find(marker="cut-button").click()
     await user.should_see("Choose the file with the area")
@@ -126,7 +126,7 @@ async def test_the_study_area_tool_cuts_and_undoes(user: User, tmp_path: Path, m
 async def test_the_analyse_screen_runs_and_shows_every_analysis(user: User, maps: Path) -> None:
     STATE.maps_folder = ""
     await user.open("/analyse")
-    await user.should_see("Step 5 of 7")
+    await user.should_see("After the flight, step 3 of 6")
     await user.should_see("Choose the folder where your maps were saved.")
     set_text(user, "analyse-folder-input", str(maps))
     await user.should_see("These maps have not been analysed yet", retries=100)
@@ -229,7 +229,7 @@ async def test_the_export_screen_exports_and_offers_xylo_forest_later(
     user: User, maps: Path
 ) -> None:
     await user.open("/export")
-    await user.should_see("Step 6 of 7")
+    await user.should_see("After the flight, step 4 of 6")
     await user.should_see("Prepare for Xylo Forest")
     assert next(iter(user.find(marker="export-xylo").elements)).props.get("disable") is not None
     user.find(marker="export-button").click()
@@ -246,7 +246,7 @@ async def test_the_export_screen_exports_and_offers_xylo_forest_later(
 
 async def test_the_map_image_screen_previews_and_saves(user: User, maps: Path) -> None:
     await user.open("/figure")
-    await user.should_see("Step 6 of 7")
+    await user.should_see("After the flight, step 5 of 6")
     await user.should_see("Press Preview")
     user.find(marker="figure-preview-button").click()
     await user.should_see("Choose the folder where your maps were saved.", retries=100)

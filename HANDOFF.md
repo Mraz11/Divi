@@ -1216,7 +1216,7 @@ passes once main has this lock (a push that changes `uv.lock` runs it again).
 ## Patch 0099: the automatic analysis scored where a person checked it (2026-12-11)
 
 Phase 1 of the BrODi plan, part 2: the baseline BrODi must beat, and an accuracy assessment of
-the maps. `divi labels score MAPS --reference checked.kml [--crowns drawn.gpkg]` and **Score the
+the maps. `divi labels score MAPS --reference checked.kml [--crowns drawn.shp]` and **Score the
 automatic analysis** on the BrODi card write `scores.json` and `scores.md` beside the labels.
 Scored at map level inside the reference areas (not per tile: no edge effects at tile borders):
 
@@ -1270,3 +1270,23 @@ Next (0101): fields one by one: outline each plot; its area, % green crop, % yel
   `surface_workflow.py` (kept there under their old names).
 - UI: "Fields" outline on the land cover map; "Fields" and "Field states" tiles; `fields.csv`
   in the files list.
+
+## Patch 0102: Home, Set up, and three phases (2026-12-25)
+
+- Walked through as a new user: no landing page, phases mixed, set-up repeated on screens.
+- `journey.py`: each step has a phase (before / flight / after). The top bar is Home plus
+  Before the flight, Flight, After the flight (Dīvi Maps: its five screens). A screen shows
+  the steps of its own phase only (`phase-steps`) and its place, "After the flight, step 3 of
+  6", in place of "Step 5 of 7". Back/Next and the Continue button carry no numbers.
+- `pages/home.py`: Home, the landing page: Continue (the next action; set-up first for a new
+  user), Projects, the three phases with their steps (done ticked, the next one marked), a
+  set-up card, the privacy line. The computer check, sample panel and safety note moved off it.
+- `pages/setup.py` (`/setup`, in both programs): the sample mission from the phone, then a
+  button on to planning; the computer check with the engine row; the "Before you fly" caution.
+- `progress.next_action`: step 0 goes to `/setup` ("Set up"); labels without step numbers.
+- Tagline "Fly. Analyse. Decide." (British spelling, as the rest of Dīvi).
+- The fixed footer was checked in a real viewport: the page leaves room for it; the strip seen
+  mid-page was an artefact of full-page screenshots.
+Next (0103): the project remembers its folders, asked once. (0104): misplaced content (cut
+area and what to measure on Make maps, "After landing" on Fly), old names in screen text
+("step 1 (Plan a flight)"), Next only when the step is ready, the plan map default.

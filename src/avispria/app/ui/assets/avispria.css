@@ -547,3 +547,22 @@ body .q-btn.bg-negative:not(.disabled):not([disabled]):hover { background: var(-
 /* the editors beside the analysis map (trees, ground) */
 .av-editor { border: 1px solid var(--line); border-radius: var(--r-panel); padding: 10px 12px; background: var(--surface); }
 .av-swatch-lg { width: 22px; height: 22px; flex: none; }
+
+/* ---- Home: the three phases side by side, stacked on a phone */
+.av-phases { flex-wrap: nowrap; }
+.av-phase-card { flex: 1 1 0; min-width: 0; }
+.av-phase-row { padding: 4px 6px; border-radius: 6px; }
+.av-phase-row.av-note-info { box-shadow: inset 3px 0 0 var(--primary) !important; background: var(--surface-2); }
+@media (max-width: 760px) { .av-phases { flex-wrap: wrap !important; } .av-phase-card { flex: 1 1 100%; } }
+
+/* ---- the steps of the phase on screen, above its page head */
+.av-phase-steps { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 4px; }
+.av-phase-step {
+  padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line);
+  color: var(--muted) !important; text-decoration: none; font-size: 13px; background: var(--surface);
+}
+.av-phase-step:hover { color: var(--text) !important; background: var(--surface-2); }
+.av-phase-step-done { color: var(--text) !important; }
+.av-phase-step-done::before { content: "\2713  "; color: var(--primary-text); font-weight: 700; }
+.av-phase-step-here { border-color: var(--primary); color: var(--text) !important; font-weight: 600; }
+.av-phase-step:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

@@ -10,23 +10,26 @@ from avispria.app.ui.app import HOST, find_free_port
 pytestmark = [pytest.mark.anyio, pytest.mark.nicegui_main_file("tests/ui/ui_main.py")]
 
 
-async def test_start_screen_offers_the_three_tasks_and_checks_the_computer(
+async def test_home_offers_the_phases_and_set_up_checks_the_computer(
     user: User, fake_computer
 ) -> None:
     fake_computer(ram=16.0, webodm=True)
     await user.open("/")
-    for text in ("Check my photos", "Plan a flight", "Make maps", "Dīvi", "Before you fly"):
+    for text in ("Check my photos", "Plan a flight", "Make maps", "Dīvi", "Fly. Analyse. Decide."):
         await user.should_see(text)
+    await user.open("/setup")
+    await user.should_see("Before you fly")
     await user.should_see("Memory: 16 GB")
     await user.should_see("WebODM is running")
-    await user.should_see("Fly. Analyze. Decide.")
 
 
-async def test_start_screen_explains_a_missing_engine(user: User, fake_computer) -> None:
+async def test_set_up_explains_a_missing_engine(user: User, fake_computer) -> None:
     fake_computer(ram=6.0, webodm=False)
-    await user.open("/")
+    await user.open("/setup")
     await user.should_see("Map-making engine: Not found")
     await user.should_see("Install the engine")
+    user.find(marker="setup-go-engine").click()
+    await user.should_see("After the flight, step 2 of 6", retries=100)
 
 
 @pytest.mark.parametrize(
@@ -47,7 +50,9 @@ async def test_each_task_card_opens_its_screen(
     await user.should_see(heading)
 
 
-@pytest.mark.parametrize("page", ["/", "/check", "/plan", "/process", "/analyse", "/report"])
+@pytest.mark.parametrize(
+    "page", ["/", "/setup", "/check", "/plan", "/process", "/analyse", "/report"]
+)
 async def test_every_screen_has_the_same_header_and_footer(
     user: User, fake_computer, page: str
 ) -> None:
@@ -55,12 +60,10 @@ async def test_every_screen_has_the_same_header_and_footer(
     await user.open(page)
     for text in (
         "Dīvi",
-        "Start",
-        "1 Plan",
-        "3 Photo check",
-        "4 Reconstruct",
-        "6 Export",
-        "7 Report",
+        "Home",
+        "Before the flight",
+        "Flight",
+        "After the flight",
         "not yet flight-tested",
     ):
         await user.should_see(text)
@@ -88,7 +91,7 @@ async def test_check_again_notices_that_webodm_has_been_started(user: User, monk
         "probe_engines",
         lambda: [EngineStatus("WebODM", "http://localhost:8000/", state["up"], "x")],
     )
-    await user.open("/")
+    await user.open("/setup")
     await user.should_see("Not found")
     await user.should_see("not only installed")
     state["up"] = True  # the person starts WebODM, waits for its dashboard, and presses the button

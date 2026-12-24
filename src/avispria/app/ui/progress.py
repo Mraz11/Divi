@@ -112,7 +112,9 @@ def next_action(p: Progress) -> NextAction:
             0,
             "First, once: get your sample mission from the phone",
             "Dīvi needs one mission made by DJI Fly, to copy the exact format of your "
-            "aircraft. You do this once; it is remembered.",
+            "aircraft. You do this once, on the Set up page; it is remembered.",
+            "/setup",
+            "Set up",
         )
     if p.planned == 0:
         return NextAction(
@@ -120,7 +122,7 @@ def next_action(p: Progress) -> NextAction:
             "Plan your flight",
             "Choose what you want to capture, mark the place, and get missions for DJI Fly.",
             "/plan",
-            "Start: 1. Plan a flight",
+            "Start: Plan a flight",
         )
     if p.sent == 0:
         return NextAction(
@@ -129,7 +131,7 @@ def next_action(p: Progress) -> NextAction:
             "Put the missions into DJI Fly on your phone. The screen tells you if more "
             "placeholder missions are needed first.",
             "/phone",
-            "Next: 2. Send to DJI Fly",
+            "Next: Send to DJI Fly",
         )
     if not p.checked:
         return NextAction(
@@ -144,10 +146,9 @@ def next_action(p: Progress) -> NextAction:
         return NextAction(
             4,
             "Make your map or 3D model",
-            "Your photos are checked. Turn them into a map or a model with WebODM, on this "
-            "computer.",
+            "Your photos are checked. Turn them into a map or a 3D model, on this computer.",
             "/process",
-            "Next: 4. Make maps",
+            "Next: Make maps",
         )
     if not p.measured:
         return NextAction(
@@ -156,7 +157,7 @@ def next_action(p: Progress) -> NextAction:
             "Your maps are made. See each analysis on the map, check what needs a check, and "
             "cut the maps to your study area if you need to.",
             "/analyse",
-            "Next: 5. Analyse",
+            "Next: Analyse",
         )
     if not p.exported:
         return NextAction(
@@ -165,7 +166,7 @@ def next_action(p: Progress) -> NextAction:
             "Everything is measured. Save the maps and measurements as files for QGIS and "
             "other programs, one file per band, and make map images.",
             "/export",
-            "Next: 6. Export",
+            "Next: Export",
         )
     if not p.reported:
         return NextAction(
@@ -174,7 +175,7 @@ def next_action(p: Progress) -> NextAction:
             "Everything is exported. Make one report of what was done, with which settings and "
             "versions, and how to cite it.",
             "/report",
-            "Next: 7. Report",
+            "Next: Report",
         )
     return NextAction(
         8,
