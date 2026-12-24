@@ -12,6 +12,7 @@ from avispria.app.cli import (  # noqa: F401  (register commands)
     capture,
     doctor,
     engine,
+    fields,
     files,
     gui,
     labels,

@@ -58,7 +58,7 @@ CATALOGUE: tuple[Analysis, ...] = (
         "How much is tree canopy, shrubs, grass, water, bare soil, paving and roof?",
         "landcover",
         ("landcover", "confidence"),
-        ("water", "bare_land", "roads"),
+        ("water", "bare_land", "roads", "fields"),
         ("LC001",),
     ),
     Analysis(

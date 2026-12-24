@@ -30,6 +30,7 @@ class Profile:
     buildings: bool  # extract buildings and rooftop greenery
     grey_is_soil: bool = False  # grey ground away from buildings is bare soil, not paving
     not_here: tuple[str, ...] = ()  # analyses (core/analyses.py) that mean nothing here
+    fields: bool = False  # outline the fields one by one (core/fields.py)
 
 
 PROFILES: dict[ProfileName, Profile] = {
@@ -60,6 +61,7 @@ PROFILES: dict[ProfileName, Profile] = {
         # farm only the yards around buildings are taken as paved (landcover.YARD_M)
         grey_is_soil=True,
         not_here=("roads", "street_shade", "rule_3_30_300"),  # town measures
+        fields=True,
     ),
     "urban": Profile(
         name="urban",

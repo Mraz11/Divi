@@ -39,7 +39,28 @@ Limits (0.5 and 2.5 m in town) differ per profile: see `src/avispria/core/profil
 
 **On a farm** Dīvi makes no town measures: no roads or street trees (field ridges look like
 tracks), no street shade and no 3-30-300 checks; they are listed as switched off. Crops are one
-class: Dīvi does not tell one crop from another, or a field from the next, from colour alone.
+class in the land cover: Dīvi does not tell one crop from another from colour alone.
+
+## Fields one by one (farm)
+
+Draw the farm's fields once (in QGIS, Google Earth, or traced from a mouza map; KML, KMZ, GeoJSON
+or shapefile) and give them: `divi fields <maps> --drawn fields.kml`. Dīvi keeps them with the
+corrections (`results/edits/fields.geojson`) and, every time the analysis runs, writes what each
+field holds: `analysis/fields.geojson` (shown as "Fields" on the land cover map) and
+`analysis/fields.csv`, one row a field. `divi fields <maps> --forget` drops them.
+
+| Column | Meaning |
+|---|---|
+| `area_m2` | the field as drawn |
+| `state` | green crop, crop in flower, bare or ploughed, flooded, or mixed (by colour alone: 60 % of the field, or 30 % in flower) |
+| `green_pct`, `flowering_pct`, `bare_pct`, `water_pct` | shares of the field; in flower = yellow (mustard and the like) |
+| `trees_pct` | tree canopy, roofs and other tall things inside the field |
+| `crop_height_m` | median height above ground of its plants; rough below 0.3 m (the height model's noise) |
+
+Dīvi does not find the fields itself. Outlining them from the orthophoto was tried (the ridges
+between plots as thin straight lines): it worked on clean ploughed plots, but over a whole 35 ha
+survey only 12 of 527 outlines followed their ridges. Field boundaries, and which crop a field
+holds, are tasks for a trained model (BrODi), from fields you draw and label.
 `analysis/confidence.tif` (0-100) shows how sure each cell is: lower in shadow, in low sun, where
 the ground was estimated, close to a height limit, and for green lying flat on a roof.
 

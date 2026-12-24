@@ -22,11 +22,9 @@ from typing import Any
 
 import numpy as np
 import rasterio
-import shapely.geometry
 from PIL import Image
-from rasterio.features import shapes
 from rasterio.transform import Affine
-from rasterio.warp import transform, transform_geom
+from rasterio.warp import transform
 
 from avispria.adapters import overviews, safe_write
 from avispria.adapters.safe_write import saving
@@ -43,6 +41,7 @@ from avispria.app.canopy_workflow import (
 from avispria.app.crown_boxes import boxes_for
 from avispria.app.crowns_output import write_crowns
 from avispria.app.edits import EditError, EditFile
+from avispria.app.fields_workflow import fields_or_why
 from avispria.app.heat_workflow import write_heat
 from avispria.app.inventory_workflow import (
     InventoryError,
@@ -53,6 +52,8 @@ from avispria.app.inventory_workflow import (
 )
 from avispria.app.landcover_edits import LANDCOVER, LIMITS, painted, with_limits
 from avispria.app.landcover_edits import record as cover_record
+from avispria.app.map_files import write_outlines as _polygons
+from avispria.app.map_files import write_raster as _write_raster
 from avispria.app.paths import provenance_file
 from avispria.app.timing import timed
 from avispria.core.analyses import checked, on, trim_metrics
@@ -65,8 +66,6 @@ from avispria.core.surface import SurfaceResult, analyse_surface
 ANALYSIS_DIR = "analysis"
 WATER_FILE, BARE_FILE = "water.geojson", "bare_land.geojson"
 AUTOMATIC_FILE = "landcover_automatic.tif"  # before the corrections, for scoring (labels_score)
-RECTANGLE_FILL = 0.75  # a roof filling this much of its enclosing rectangle is drawn as it
-SLIVER_M2 = 1.0  # a piece of a roof smaller than this, cut off from the rest, is left out
 STREAM_ELONGATION = 5.0  # water this many times longer than wide: a canal, stream or river
 SHADE_HOUR = 14  # street shade is reported for 14:00, the hottest hour, on the flight day
 
@@ -106,71 +105,6 @@ def _suns(
     zone = timezone(timedelta(hours=float(offset)))
     when = datetime.fromisoformat(day).replace(hour=SHADE_HOUR, tzinfo=zone)
     return at_photos, sun_position(when, lat, lon)
-
-
-def _write_raster(path: Path, values: np.ndarray, grid: Affine, crs: object, colours: bool) -> None:
-    profile_ = {
-        "driver": "GTiff",
-        "height": values.shape[0],
-        "width": values.shape[1],
-        "count": 1,
-        "dtype": "uint8",
-        "crs": crs,
-        "transform": grid,
-        "nodata": 0,
-        "compress": "deflate",
-    }
-    with saving(path) as part, rasterio.open(part, "w", **profile_) as dst:
-        dst.write(values, 1)
-        if colours:
-            dst.write_colormap(1, {k: (*rgb, 255) for k, (_, rgb) in CLASSES.items()})
-
-
-def squared(geometry: dict[str, Any], cell_m: float) -> dict[str, Any]:
-    """A roof's outline as a roof is drawn: its smallest enclosing rectangle when the roof fills
-    most of it, otherwise its outline with the cell steps smoothed away."""
-    shape = shapely.geometry.shape(geometry)
-    if shape.is_empty or shape.area <= 0:
-        return geometry
-    box = shape.minimum_rotated_rectangle
-    if box.area > 0 and shape.area / box.area >= RECTANGLE_FILL:
-        return dict(shapely.geometry.mapping(box))
-    return dict(shapely.geometry.mapping(shape.simplify(cell_m, preserve_topology=True)))
-
-
-def _polygons(
-    labels: np.ndarray,
-    records: dict[int, dict[str, Any]],
-    grid: Affine,
-    crs: object,
-    path: Path,
-    roofs: bool = False,
-) -> Path:
-    """One feature per label of ``labels`` (records by label), its pieces together; ``roofs``:
-    drawn as roofs are, without slivers of a cell or two cut off from the roof."""
-    cell = abs(grid.a)
-    parts: dict[int, list[shapely.Geometry]] = {}
-    for geometry, value in shapes(labels.astype(np.int32), mask=labels > 0, transform=grid):
-        if int(value) in records:
-            parts.setdefault(int(value), []).append(shapely.geometry.shape(geometry))
-    features = []
-    for value, found in parts.items():
-        if roofs:
-            biggest = max(g.area for g in found)
-            kept = [g for g in found if g.area >= min(biggest, SLIVER_M2)]
-            found = [
-                shapely.geometry.shape(squared(shapely.geometry.mapping(g), cell)) for g in kept
-            ]
-        else:  # the 0.5 m cell steps smoothed away
-            found = [g.simplify(cell / 2) for g in found]
-        found = [g for g in found if not g.is_empty]
-        if not found:
-            continue
-        shape = found[0] if len(found) == 1 else shapely.MultiPolygon(found)
-        outline = transform_geom(crs, "EPSG:4326", shapely.geometry.mapping(shape), precision=7)
-        features.append({"type": "Feature", "geometry": outline, "properties": records[value]})
-    safe_write.write_text(path, json.dumps({"type": "FeatureCollection", "features": features}))
-    return path
 
 
 def _kind(piece: Piece, kind: str) -> str:
@@ -305,6 +239,9 @@ def run_analysis(
         "method": "land cover by rules on height above ground, roughness, colour (excess green, "
         "CIE Lab) and shadow predicted from the 3D model and the sun; see docs/field/analysis.md",
     }
+    if prof.fields and on("landcover", off):
+        with timed("analysis: fields"):
+            summary["fields"] = fields_or_why(results_dir)
     if on("heat", off):
         with timed("analysis: heat"):
             summary["heat"] = write_heat(out, dsm, rgb, cell, grid, crs, record)

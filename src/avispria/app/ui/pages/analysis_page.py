@@ -24,7 +24,7 @@ from avispria.app.ui.jobs import run_job
 from avispria.app.ui.layout import frame
 from avispria.app.ui.pages.after import RunAgain
 from avispria.app.ui.pages.analyse_hub import state_chip
-from avispria.app.ui.pages.analysis_section import analysis_tiles
+from avispria.app.ui.pages.analysis_section import analysis_tiles, field_tiles
 from avispria.app.ui.pages.canopy_section import canopy_tiles, crown_tiles, inventory_tiles
 from avispria.app.ui.pages.ground_editor import DRAW, GroundEditor
 from avispria.app.ui.pages.landcover_editor import LandCoverEditor
@@ -53,7 +53,7 @@ EDITORS: dict[str, tuple[type[MapEditor], dict[str, Any] | None]] = {
 TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each page shows
     "ground": ("Canopy height", "Ground seen", "Height model", "Doming", "Height correction"),
     "trees": ("Trees", "Canopy cover", "Trees outlined", "Sun during the flight"),
-    "landcover": ("All green", "Sealed", "Tree canopy", "Confidence"),
+    "landcover": ("All green", "Sealed", "Tree canopy", "Confidence", "Fields", "Field states"),
     "buildings": ("Buildings",),
     "roads": ("Street trees",),
     "street_shade": ("Street shade",),
@@ -73,6 +73,7 @@ FILES: dict[str, tuple[str, ...]] = {
         "analysis/confidence.tif",
         "analysis/water.geojson",
         "analysis/bare_land.geojson",
+        "analysis/fields.csv",
         "analysis/roads.geojson",
     ),
     "buildings": ("analysis/buildings.geojson",),
@@ -128,6 +129,7 @@ def tiles_for(key: str, folder: Path) -> list[Tile]:
                 "mean rank, not green / green surfaces (0 to 1, relative to this map)",
             )
         )
+    every += field_tiles(surface.get("fields") or {})
     metrics = surface.get("metrics") or {}
     if "canopy_30_rule_met" in metrics:
         near = metrics.get("buildings_near_green_space_pct")

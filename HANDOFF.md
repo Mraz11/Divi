@@ -1251,3 +1251,22 @@ measures then found 33 km of "roads" along the field ridges.
 - The ground warning CH005 says "tree cover", not "forest".
 Next (0101): fields one by one: outline each plot; its area, % green crop, % yellow-flowering,
 % bare or ploughed, crop height.
+
+## Patch 0101: a farm's fields one by one, drawn by hand (2026-12-25)
+
+- `core/fields.py` (pure): per field on the 0.5 m grid, shares of green crop (grass and
+  shrub classes: on a farm crops over 0.3 m are "shrubs"), in flower (yellow: Lab hue 70-105,
+  chroma > 40), bare, water, tall things; median plant height; a state by colour.
+- `app/fields_workflow.py`: fields drawn by hand, given once with `divi fields MAPS --drawn
+  FILE` (kept in `edits/fields.geojson`; `--forget` drops them), described every time
+  `run_analysis` runs with `Profile.fields` (farm). Without them the summary says how to give
+  them. Rasters read through GDAL's warper (average): a boundless windowed read samples instead.
+- Automatic outlines were built and dropped: ridges as straight lines (median difference in
+  Lab, averaged along 6 m in 12 directions, strongest minus mean over its 11 m median), seeded
+  watershed, joins. 50 of 71 outlines clear on a 250 m sample of MD's 35 ha farm survey, but
+  12 of 527 on the whole survey (busy seedling plots, faint grass ridges). A detector comparing
+  a line with both sides broke at every ridge junction. Field boundaries: a BrODi task.
+- `app/map_files.py`: `write_raster`, `squared`, `write_outlines`, moved out of
+  `surface_workflow.py` (kept there under their old names).
+- UI: "Fields" outline on the land cover map; "Fields" and "Field states" tiles; `fields.csv`
+  in the files list.

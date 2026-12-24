@@ -76,6 +76,23 @@ def analysis_tiles(m: Mapping[str, Any]) -> list[Tile]:
     return tiles
 
 
+def field_tiles(fields: Mapping[str, Any]) -> list[Tile]:
+    """A farm's fields drawn by hand (app/fields_workflow.py): how many, and their states."""
+    if not fields:
+        return []
+    if fields.get("error") or fields.get("note"):
+        return [Tile("Fields", "-", str(fields.get("error") or fields.get("note")))]
+    states = sorted((fields.get("states") or {}).items(), key=lambda kv: -kv[1])
+    return [
+        Tile("Fields", f"{fields.get('fields', 0)}", f"{fields.get('fields_ha', 0):g} ha, drawn"),
+        Tile(
+            "Field states",
+            states[0][0] if states else "-",
+            "; ".join(f"{name} {n}" for name, n in states) + " (by colour; crops not told apart)",
+        ),
+    ]
+
+
 def show_analysis(out_dir: Path) -> None:
     summary = read_summary(out_dir)
     metrics = summary.get("metrics")
