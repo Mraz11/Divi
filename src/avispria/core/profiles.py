@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Dīvi contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What was mapped: forest, farm or town. One engine, three sets of thresholds.
+"""What was mapped: forest, farm or town. One engine, three sets of thresholds, and on a farm
+no town measures (roads, street shade, the 3-30-300 checks).
 
 Every analysis in Dīvi starts from the same layers (height above ground, surface roughness,
 colour, predicted shadow); a profile only says where the class boundaries lie and which objects
@@ -27,6 +28,8 @@ class Profile:
     building_min_m2: float  # smaller smooth raised patches are not buildings
     roads: bool  # extract roads and street trees
     buildings: bool  # extract buildings and rooftop greenery
+    grey_is_soil: bool = False  # grey ground away from buildings is bare soil, not paving
+    not_here: tuple[str, ...] = ()  # analyses (core/analyses.py) that mean nothing here
 
 
 PROFILES: dict[ProfileName, Profile] = {
@@ -51,8 +54,12 @@ PROFILES: dict[ProfileName, Profile] = {
         green_threshold=0.02,
         flat_spread_m=0.15,
         building_min_m2=10.0,
-        roads=True,  # farm tracks
+        roads=False,  # field ridges look like tracks; farm roads are not measured
         buildings=True,
+        # ploughed, harvested and fallow fields are grey alluvial soil as often as brown: on a
+        # farm only the yards around buildings are taken as paved (landcover.YARD_M)
+        grey_is_soil=True,
+        not_here=("roads", "street_shade", "rule_3_30_300"),  # town measures
     ),
     "urban": Profile(
         name="urban",

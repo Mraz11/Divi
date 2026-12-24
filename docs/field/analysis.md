@@ -23,8 +23,8 @@ so every cell that something taller blocks from the sun is marked before colours
 
 | Code | Class | Rule |
 |---|---|---|
-| 1 | paved (roads, yards) | ground level, grey |
-| 2 | bare soil | ground level, warm brown, or pale and a little warm (sand) |
+| 1 | paved (roads, yards) | ground level, grey; on a farm only within 10 m of a building (yards, lanes) |
+| 2 | bare soil | ground level, warm brown, or pale and a little warm (sand); on a farm also grey ground away from buildings (ploughed, harvested and fallow fields, often grey alluvial soil) |
 | 3 | grass, crops, low plants | ground level, green |
 | 4 | water | uniform colour (olive, brown or blue), not grey, not light warm soil, at least 100 m2, not standing above the ground around it; at any height (the 3D model over water is guesswork). Also: ground level, dark, smooth, bluish, not in shadow |
 | 5 | low objects (cars, walls) | 0.5-2.5 m, not green |
@@ -36,6 +36,10 @@ so every cell that something taller blocks from the sun is marked before colours
 | 11 | ground (colour unknown) | without an orthophoto |
 
 Limits (0.5 and 2.5 m in town) differ per profile: see `src/avispria/core/profiles.py`.
+
+**On a farm** Dīvi makes no town measures: no roads or street trees (field ridges look like
+tracks), no street shade and no 3-30-300 checks; they are listed as switched off. Crops are one
+class: Dīvi does not tell one crop from another, or a field from the next, from colour alone.
 `analysis/confidence.tif` (0-100) shows how sure each cell is: lower in shadow, in low sun, where
 the ground was estimated, close to a height limit, and for green lying flat on a roof.
 

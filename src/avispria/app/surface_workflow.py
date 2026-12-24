@@ -55,7 +55,7 @@ from avispria.app.landcover_edits import LANDCOVER, LIMITS, painted, with_limits
 from avispria.app.landcover_edits import record as cover_record
 from avispria.app.paths import provenance_file
 from avispria.app.timing import timed
-from avispria.core.analyses import on, trim_metrics
+from avispria.core.analyses import checked, on, trim_metrics
 from avispria.core.cover_parts import Piece
 from avispria.core.landcover import CLASSES
 from avispria.core.profiles import profile
@@ -196,7 +196,7 @@ def run_analysis(
     The sun of the photos comes from ``sun_record`` (as `process` writes it in the provenance
     record), else from the provenance file next to the results."""
     trees = trees or TreeInputs()
-    off = trees.off
+    off = checked((*trees.off, *profile(profile_name).not_here))  # no town measures on a farm
     prof = replace(
         profile(profile_name),
         buildings=profile(profile_name).buildings and on("buildings", off),

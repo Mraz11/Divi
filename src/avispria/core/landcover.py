@@ -11,7 +11,8 @@ The same rules serve forest, farm and town; a ``Profile`` sets the thresholds. R
 3. Other raised cells: green = tree canopy, not green = other tall (dead crowns, masts, clutter).
 4. Low objects: green = shrub, not green = car, wall, stack.
 5. Ground level: green = grass or crop; warm brown or pale sand = bare soil; the rest (grey) =
-   paved.
+   paved. On a farm (``Profile.grey_is_soil``) grey ground is bare soil too (ploughed,
+   harvested or fallow fields), except within ``YARD_M`` of a building: yards and lanes.
 
 Open water (found from colour alone, core/cover_parts.py) is water whatever its height. Raised
 smooth pieces that are no building (a road on an embankment or a bridge, a wall, leaves in
@@ -63,6 +64,7 @@ CLASSES: dict[int, tuple[str, tuple[int, int, int]]] = {
     GROUND: ("ground (colour unknown)", (200, 200, 170)),
 }
 THRESHOLD_BAND_M = 0.3
+YARD_M = 10.0  # on a farm, grey ground this close to a building is a paved yard
 SAND_LIGHTNESS = 60.0  # pale ground this light and a little warm is bare sand or soil
 
 
@@ -198,6 +200,9 @@ def classify(
         soil = ((a_star > 3) & (b_star > 12)) | (
             (a_star > 2) & (b_star > 6) & (lightness > SAND_LIGHTNESS)
         )
+        if prof.grey_is_soil:
+            yard = ndi.distance_transform_edt(buildings == 0) * cell_m <= YARD_M
+            soil = soil | ~yard
         ground = np.where(green, GRASS, np.where(blue, WATER, np.where(soil, SOIL, PAVED)))
         cls[low] = ground[low]
         cls[bridge & ~green] = PAVED  # a road raised on a bridge or an embankment

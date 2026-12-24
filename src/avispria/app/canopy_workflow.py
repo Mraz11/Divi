@@ -263,7 +263,7 @@ def _ground_issues(
                 "warning",
                 "CH005",
                 f"the engine's ground lay on the canopy over {choice.engine_on_canopy_pct:.0f}% "
-                f"of the forest; on {choice.spanned_pct:.0f}% of the area Dīvi spanned the "
+                f"of the tree cover; on {choice.spanned_pct:.0f}% of the area Dīvi spanned the "
                 "ground from the open ground around it instead",
             )
         )

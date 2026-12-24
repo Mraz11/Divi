@@ -1237,3 +1237,17 @@ Scored at map level inside the reference areas (not per tile: no edge effects at
   which has `height_m`/`diameter_m`: trees carried no values and added trees got the 3 m circle.
 - `process_local.Reporter` declares `warn` (0096 called it; only mypy on app/ saw it).
 Next: MD corrects about 20 ha in the editors, then scores them; the scores go into the plan.
+
+## Patch 0100: a farm is mapped as a farm (2026-12-24)
+
+MD's 35 ha of fields (mustard, green crops, ploughed plots; farm profile) came out 39.3 % paved:
+grey alluvial soil, neither green nor warm brown, fell to the "grey = paved" rule, and the town
+measures then found 33 km of "roads" along the field ridges.
+- `Profile.grey_is_soil` (farm): grey ground farther than `landcover.YARD_M` (10 m) from a
+  building is bare soil; a road raised on an embankment stays paved. Replayed on MD's land
+  cover: paved 39.3 % -> 0.5 % (1654 m2, all by buildings), bare soil 1.5 % -> 40.4 %.
+- `Profile.not_here` (farm: roads, street shade, 3-30-300): added to the switched-off analyses in
+  `run_analysis`, so they are skipped, trimmed and listed as switched off; farm `roads=False`.
+- The ground warning CH005 says "tree cover", not "forest".
+Next (0101): fields one by one: outline each plot; its area, % green crop, % yellow-flowering,
+% bare or ploughed, crop height.
