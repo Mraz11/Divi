@@ -47,7 +47,7 @@ def fields(
     results = results_of(maps)
     try:
         if drawn is not None:
-            n = keep_drawn(results, drawn)
+            n = keep_drawn(results, drawn, replace=True)
             typer.echo(f"{n} field{'' if n == 1 else 's'} drawn by hand kept with the corrections")
         elif forget:
             forget_drawn(results)

@@ -47,3 +47,17 @@ def test_a_tall_crop_is_a_crop_and_trees_in_a_field_are_counted() -> None:
     (field,) = F.field_stats(labels, classes, rgb, np.full((40, 40), 1.8), CELL)
     assert field.state == "green crop" and field.green_pct == 75.0 and field.trees_pct == 25.0
     assert field.crop_height_m == 1.8
+
+
+def test_the_whole_farm_and_the_top_of_the_crop() -> None:
+    classes = np.full((10, 10), lc.GRASS, np.uint8)
+    classes[:, 5:] = lc.SOIL
+    rgb = np.zeros((10, 10, 3))
+    rgb[...] = (60, 140, 50)  # green
+    height = np.zeros((10, 10))
+    height[:, :5] = np.linspace(0.2, 1.0, 5)  # a crop 0.2 to 1.0 m tall
+    whole = F.whole_farm(classes, rgb, height, 1.0)
+    assert whole is not None
+    assert whole.green_pct == 50.0 and whole.bare_pct == 50.0
+    assert whole.crop_height_m == 0.6 and whole.crop_top_m == 1.0  # its tallest tenth
+    assert F.whole_farm(np.zeros((3, 3), np.uint8), rgb[:3, :3], height[:3, :3], 1.0) is None

@@ -76,6 +76,28 @@ def analysis_tiles(m: Mapping[str, Any]) -> list[Tile]:
     return tiles
 
 
+def farm_tiles(farm: Mapping[str, Any]) -> list[Tile]:
+    """The whole farm read as one field (app/fields_workflow.py), fields drawn or not."""
+    if not farm:
+        return []
+    top = farm.get("crop_top_m")
+    middle = farm.get("crop_height_m")
+    return [
+        Tile("Green crop", f"{farm.get('green_pct', 0):.0f}%", "of the farm: green plants"),
+        Tile("In flower", f"{farm.get('flowering_pct', 0):.0f}%", "yellow crop (e.g. mustard)"),
+        Tile("Bare or ploughed", f"{farm.get('bare_pct', 0):.0f}%", "soil showing"),
+        Tile("Water", f"{farm.get('water_pct', 0):.0f}%", "flooded fields, ponds, canals"),
+        Tile("Trees in the fields", f"{farm.get('trees_pct', 0):.0f}%", "trees, sheds, tall"),
+        Tile(
+            "Crop height",
+            "-" if middle is None else f"{middle:.1f} m",
+            "median of the crop"
+            + ("" if top is None else f"; its top {top:.1f} m")
+            + " (below 0.3 m: rough)",
+        ),
+    ]
+
+
 def field_tiles(fields: Mapping[str, Any]) -> list[Tile]:
     """A farm's fields drawn by hand (app/fields_workflow.py): how many, and their states."""
     if not fields:

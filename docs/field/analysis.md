@@ -38,16 +38,22 @@ so every cell that something taller blocks from the sun is marked before colours
 Limits (0.5 and 2.5 m in town) differ per profile: see `src/avispria/core/profiles.py`.
 
 **On a farm** Dīvi makes no town measures: no roads or street trees (field ridges look like
-tracks), no street shade and no 3-30-300 checks; they are listed as switched off. Crops are one
-class in the land cover: Dīvi does not tell one crop from another from colour alone.
+tracks), no street shade and no 3-30-300 checks; they are not on the Analyse screen at all.
+Instead a farm gets **Fields and crops** (first on the Analyse screen): the whole farm's shares
+of green crop, crop in flower, bare or ploughed soil, water and trees, and the crop height (its
+median and its top, the 90th percentile), with no field drawn; and each field once you draw
+them. Crops are one class in the land cover: Dīvi does not tell one crop from another from
+colour alone.
 
 ## Fields one by one (farm)
 
-Draw the farm's fields once (in QGIS, Google Earth, or traced from a mouza map; KML, KMZ, GeoJSON
-or shapefile) and give them: `divi fields <maps> --drawn fields.kml`. Dīvi keeps them with the
-corrections (`results/edits/fields.geojson`) and, every time the analysis runs, writes what each
-field holds: `analysis/fields.geojson` (shown as "Fields" on the land cover map) and
-`analysis/fields.csv`, one row a field. `divi fields <maps> --forget` drops them.
+Draw the fields on the map of the **Fields and crops** page (polygon or square tool; **Remove**
+and a click takes one away; undo and redo as for any correction), or add the fields of a file
+there (QGIS, Google Earth, traced from a mouza map; KML, KMZ, GeoJSON or shapefile), then
+**Apply**. On the command line: `divi fields <maps> --drawn fields.kml` (puts the file's fields
+in place of those drawn) and `--forget`. Dīvi keeps them with the corrections
+(`results/edits/fields.json`) and, every time the analysis runs, writes what each field holds:
+`analysis/fields.geojson` (shown on the Fields map) and `analysis/fields.csv`, one row a field.
 
 | Column | Meaning |
 |---|---|
@@ -56,6 +62,7 @@ field holds: `analysis/fields.geojson` (shown as "Fields" on the land cover map)
 | `green_pct`, `flowering_pct`, `bare_pct`, `water_pct` | shares of the field; in flower = yellow (mustard and the like) |
 | `trees_pct` | tree canopy, roofs and other tall things inside the field |
 | `crop_height_m` | median height above ground of its plants; rough below 0.3 m (the height model's noise) |
+| `crop_top_m` | the top of the crop: the 90th percentile of its plants' height |
 
 Dīvi does not find the fields itself. Outlining them from the orthophoto was tried (the ridges
 between plots as thin straight lines): it worked on clean ploughed plots, but over a whole 35 ha

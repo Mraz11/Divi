@@ -3,9 +3,11 @@
 """Fields one by one on a farm (core/fields.py): what each field holds, written as
 ``analysis/fields.geojson`` and ``analysis/fields.csv``.
 
-The fields are drawn by hand (a KML, KMZ, GeoJSON or shapefile of the plots, from QGIS, Google
-Earth or traced from a mouza map) and given once: they are kept with the corrections, in
-``edits/fields.geojson``, and used every time the analysis runs.
+The fields are drawn by hand: on the map of the Fields page, like any correction, or given as a
+file (a KML, KMZ, GeoJSON or shapefile of the plots, from QGIS, Google Earth or traced from a
+mouza map). They are kept with the corrections (``edits/fields.json``, a ``draw`` step each) and
+used every time the analysis runs. With or without fields, the whole farm is read as one
+(``farm``): its shares of crop, flowering crop, bare soil, water and trees, and the crop height.
 """
 
 from __future__ import annotations
@@ -19,7 +21,6 @@ from typing import Any
 
 import numpy as np
 import rasterio
-import shapely.geometry
 from pyproj import Transformer
 from rasterio.enums import Resampling
 from rasterio.features import rasterize
@@ -28,18 +29,19 @@ from rasterio.vrt import WarpedVRT
 
 from avispria.adapters import overviews, safe_write
 from avispria.adapters.area_file import AreaFileError, read_area_file
-from avispria.app.edits import EDITS_DIR
+from avispria.app.edits import EditFile
 from avispria.app.labels_sources import to_map_shape
+from avispria.app.map_edits import area
 from avispria.core import fields as F
 
 ANALYSIS_DIR = "analysis"
-DRAWN = "fields.geojson"  # in edits/: the fields drawn by hand
+FIELDS = "fields"  # the edit file of the fields drawn by hand
 GEOJSON, TABLE = "fields.geojson", "fields.csv"
 COLUMNS = ("id", "area_m2", "state", "green_pct", "flowering_pct", "bare_pct", "water_pct",
-           "trees_pct", "crop_height_m")  # fmt: skip
+           "trees_pct", "crop_height_m", "crop_top_m")  # fmt: skip
 NOT_YET = (
-    "no fields drawn yet: draw the plots (QGIS, Google Earth, a mouza map) and give them once "
-    "with `divi fields <maps> --drawn fields.kml`"
+    "no fields drawn yet: draw your fields on the map of the Fields page (or give a file of "
+    "them there), then apply"
 )
 
 
@@ -47,30 +49,26 @@ class FieldsError(ValueError):
     """The fields could not be found; the message says why."""
 
 
-def drawn_path(results: Path) -> Path:
-    return results / EDITS_DIR / DRAWN
+def drawn(results: Path) -> list[list[list[float]]]:
+    """The fields drawn by hand: one ring of [longitude, latitude] each."""
+    return [st["ring"] for st in EditFile(results, FIELDS).steps if st.get("kind") == "draw"]
 
 
-def keep_drawn(results: Path, source: Path) -> int:
-    """Keep the fields drawn in ``source`` with the corrections; returns how many."""
+def keep_drawn(results: Path, source: Path, *, replace: bool = False) -> int:
+    """Add the fields drawn in ``source`` to those kept (or put them in their place); returns
+    how many were added. Undo takes them back."""
     try:
         polygons = read_area_file(source).polygons
     except AreaFileError as exc:
         raise FieldsError(str(exc)) from exc
-    if not polygons:
-        raise FieldsError(f"{source.name} holds no field outlines (polygons)")
-    features = [
-        {"type": "Feature", "properties": {"id": i}, "geometry": shapely.geometry.mapping(p)}
-        for i, p in enumerate(polygons, start=1)
-    ]
-    path = drawn_path(results)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    safe_write.write_text(path, json.dumps({"type": "FeatureCollection", "features": features}))
-    return len(features)
+    file = EditFile(results, FIELDS)
+    new = [area("draw", list(p.exterior.coords)[:-1]) for p in polygons]
+    file.change(new if replace else [*file.steps, *new])
+    return len(new)
 
 
 def forget_drawn(results: Path) -> None:
-    drawn_path(results).unlink(missing_ok=True)
+    EditFile(results, FIELDS).reset()
 
 
 def _read(path: Path, crs: Any, grid: Affine, shape: tuple[int, int], bands: tuple[int, ...],
@@ -86,23 +84,22 @@ def _read(path: Path, crs: Any, grid: Affine, shape: tuple[int, int], bands: tup
         return np.asarray(vrt.read(bands))
 
 
-def _drawn_labels(results: Path, crs: Any, grid: Affine, shape: tuple[int, int]) -> np.ndarray:
-    data = json.loads(drawn_path(results).read_text("utf-8"))
+def _geometry(ring: list[list[float]]) -> dict[str, Any]:
+    return {"type": "Polygon", "coordinates": [[*ring, ring[0]]]}
+
+
+def _labels(rings: list[list[list[float]]], crs: Any, grid: Affine, shape: tuple[int, int]
+            ) -> np.ndarray:  # fmt: skip
     to_map = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
-    shapes = [
-        (to_map_shape(f["geometry"], to_map), i)
-        for i, f in enumerate(data.get("features", []), start=1)
-    ]
+    shapes = [(to_map_shape(_geometry(r), to_map), i) for i, r in enumerate(rings, start=1)]
     if not shapes:
         return np.zeros(shape, np.int32)
     return rasterize(shapes, out_shape=shape, transform=grid, dtype="int32")
 
 
 def run_fields(results: Path) -> dict[str, Any]:
-    """What each field drawn for ``results`` holds; returns the summary's ``fields`` part.
-    Needs the land cover (``analysis/landcover.tif``) and the orthophoto."""
-    if not drawn_path(results).is_file():
-        return {"fields": 0, "note": NOT_YET}
+    """The whole farm, and what each field drawn for ``results`` holds; returns the summary's
+    ``fields`` part. Needs the land cover (``analysis/landcover.tif``) and the orthophoto."""
     out = results / ANALYSIS_DIR
     cover, ortho = out / "landcover.tif", results / "odm_orthophoto" / "odm_orthophoto.tif"
     chm = results / "canopy" / "chm.tif"
@@ -114,13 +111,19 @@ def run_fields(results: Path) -> dict[str, Any]:
     rgb = _read(ortho, crs, grid, shape, (1, 2, 3), Resampling.average).transpose(1, 2, 0)
     height = (_read(chm, crs, grid, shape, (1,), Resampling.bilinear)[0].astype(float)
               if chm.is_file() else np.full(shape, np.nan))  # fmt: skip
-    drawn = json.loads(drawn_path(results).read_text("utf-8")).get("features", [])
-    labels = _drawn_labels(results, crs, grid, shape)
+    whole = F.whole_farm(classes, rgb.astype(float), height, abs(grid.a))
+    farm = {} if whole is None else {k: v for k, v in asdict(whole).items() if k != "id"}
+    rings = drawn(results)
+    if not rings:
+        for name in (GEOJSON, TABLE):
+            (out / name).unlink(missing_ok=True)
+        return {"fields": 0, "note": NOT_YET, "farm": farm}
+    labels = _labels(rings, crs, grid, shape)
     fields = F.field_stats(labels, classes, rgb.astype(float), height, abs(grid.a))
     by_id = {f.id: f for f in fields}
     features = [
-        {"type": "Feature", "geometry": feature["geometry"], "properties": asdict(by_id[i])}
-        for i, feature in enumerate(drawn, start=1)
+        {"type": "Feature", "geometry": _geometry(ring), "properties": asdict(by_id[i])}
+        for i, ring in enumerate(rings, start=1)
         if i in by_id
     ]
     safe_write.write_text(
@@ -139,6 +142,7 @@ def run_fields(results: Path) -> dict[str, Any]:
         "fields": len(fields),
         "fields_ha": round(sum(f.area_m2 for f in fields) / 10_000, 2),
         "states": states,
+        "farm": farm,
         "method": "fields drawn by hand; what each holds from the land cover, states by colour "
         "alone (core/fields.py); crops are not told apart",
     }

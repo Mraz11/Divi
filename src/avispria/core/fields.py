@@ -44,8 +44,9 @@ class Field:
     bare_pct: float
     water_pct: float
     trees_pct: float  # tree canopy, buildings and other tall things in the field
-    crop_height_m: float | None
+    crop_height_m: float | None  # the median height of its plants
     state: str
+    crop_top_m: float | None = None  # the top of the crop: 90th percentile of plant height
 
 
 def _yellow(rgb: NDArray[Any]) -> NDArray[np.bool_]:
@@ -91,7 +92,20 @@ def field_stats(
         tall = height[inside][plant[inside]]
         tall = tall[np.isfinite(tall)]
         g, f, b, w = pct(green), pct(flower), pct(cls == lc.SOIL), pct(cls == lc.WATER)
-        out.append(Field(i, round(n * cell_m * cell_m, 1), g, f, b, w, pct(tall_things),
-                         round(float(np.median(tall)), 1) if tall.size else None,
-                         _state(g, f, b, w)))  # fmt: skip
+        middle, top = (
+            (round(float(np.median(tall)), 1), round(float(np.percentile(tall, 90)), 1))
+            if tall.size
+            else (None, None)
+        )
+        out.append(Field(i, round(n * cell_m * cell_m, 1), g, f, b, w, pct(tall_things), middle,
+                         _state(g, f, b, w), top))  # fmt: skip
     return out
+
+
+def whole_farm(
+    classes: NDArray[Any], rgb: NDArray[Any], height: NDArray[Any], cell_m: float
+) -> Field | None:
+    """The whole map read as one field: what the farm holds, with no field drawn."""
+    labels = (classes != lc.NO_DATA).astype(np.int32)
+    found = field_stats(labels, classes, rgb, height, cell_m)
+    return found[0] if found else None

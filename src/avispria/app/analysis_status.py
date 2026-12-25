@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from avispria.app import edits
+from avispria.app.fields_workflow import FIELDS
 from avispria.app.landcover_edits import LANDCOVER
 from avispria.app.map_edits import BUILDINGS, ROADS, RULE, SYMPTOMS
 from avispria.app.paths import provenance_file
@@ -27,6 +28,7 @@ from avispria.core.analysis_catalogue import (
     headline,
     status,
 )
+from avispria.core.profiles import PROFILES
 from avispria.core.safety import Issue
 
 SURFACE = "analysis/surface_summary.json"
@@ -113,8 +115,14 @@ def overview(folder: Path) -> Overview:
     waiting, edited = _edits(results, made_at, inventory, canopy, surface)
     marked = edits.checked(results)
     cards = []
+    profile_name = str(surface.get("profile") or provenance.get("analysis_profile") or "")
+    hidden = PROFILES[profile_name].not_here if profile_name in PROFILES else ()  # type: ignore[index]
     for analysis in CATALOGUE:
         key = analysis.key
+        if key in hidden or (
+            analysis.profiles is not None and profile_name not in analysis.profiles
+        ):
+            continue  # a measure that means nothing for this kind of place
         number, label = headline(key, surface, canopy, inventory)
         made = bool(number) or (analysis.switch is None and bool(surface))
         mine = tuple(i for i in issues if concerns(analysis, i.code))
@@ -140,7 +148,7 @@ def overview(folder: Path) -> Overview:
     flown = str(sun.get("local_date") or "")
     return Overview(
         folder=folder,
-        profile=str(surface.get("profile") or provenance.get("analysis_profile") or ""),
+        profile=profile_name,
         area_ha=float(area) / 10_000 if isinstance(area, int | float) else None,
         gsd_cm=_number((provenance.get("reconstruction") or {}).get("gsd_cm_measured")),
         flown=flown,
@@ -157,6 +165,7 @@ AFFECTS: dict[str, frozenset[str] | None] = {  # corrections -> analyses (None: 
     ROADS: frozenset({"roads", "street_shade"}),
     RULE: frozenset({"rule_3_30_300"}),
     SYMPTOMS: frozenset({"symptoms"}),
+    FIELDS: frozenset({"fields"}),
 }
 
 
@@ -193,6 +202,8 @@ def _edits(
     for name, count in (surface.get("hand_edits") or {}).items():
         if count and name in AFFECTS:
             edited |= AFFECTS[name] or after_cover
+    if (surface.get("fields") or {}).get("fields"):
+        edited |= {"fields"}  # fields are drawn by hand
     if ((inventory.get("symptoms") or {}).get("checked_by_hand") or {}).get("checked"):
         edited |= {"symptoms"}
     counts = (inventory.get("trees") or {}).get("edits") or {}

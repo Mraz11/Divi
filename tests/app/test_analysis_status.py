@@ -67,3 +67,19 @@ def test_issues_go_to_the_analysis_they_concern_and_to_the_top(tmp_path: Path) -
     assert _states(results.parent)["landcover"] == "check"
     assert _states(results.parent)["symptoms"] == "check"
     assert found.sun_deg == 18.0 and found.flown == "2026-11-15"
+
+
+def test_a_farm_shows_its_fields_and_not_the_town_measures(tmp_path: Path) -> None:
+    root, _ = scene(tmp_path)
+    run_analysis(root, "farm")
+    keys = {c.analysis.key: c for c in overview(root.parent).cards}
+    assert {"roads", "street_shade", "rule_3_30_300"}.isdisjoint(keys)  # not even "off"
+    card = keys["fields"]
+    assert card.state == "ready" and card.number.endswith("% crops")
+    assert "draw your fields" in card.label
+    assert keys["fields"].analysis.group == "Farm"
+    forest = tmp_path / "forest"
+    forest.mkdir()
+    other, _ = scene(forest)
+    run_analysis(other, "forest")
+    assert "fields" not in {c.analysis.key for c in overview(other.parent).cards}

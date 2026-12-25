@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-GROUPS = ("Foundations", "Cover", "Climate", "Carbon", "Plant health")
+GROUPS = ("Farm", "Foundations", "Cover", "Climate", "Carbon", "Plant health")
 
 
 @dataclass(frozen=True)
@@ -28,9 +28,22 @@ class Analysis:
     layers: tuple[str, ...] = ()  # raster layers (app.figure.LAYERS keys, "index:*" for all)
     vectors: tuple[str, ...] = ()  # outlines: crowns, buildings, roads, water, bare_land
     codes: tuple[str, ...] = ()  # issue codes that concern it
+    profiles: tuple[str, ...] | None = None  # the site profiles it is made for; None: all
 
 
 CATALOGUE: tuple[Analysis, ...] = (
+    Analysis(
+        "fields",
+        "Fields and crops",
+        "Farm",
+        "How much of the farm is green crop, crop in flower, bare or ploughed, or under water, "
+        "and what does each field hold?",
+        None,
+        ("landcover", "orthophoto"),
+        ("fields",),
+        (),
+        ("farm",),
+    ),
     Analysis(
         "ground",
         "Ground and canopy height",
@@ -58,7 +71,7 @@ CATALOGUE: tuple[Analysis, ...] = (
         "How much is tree canopy, shrubs, grass, water, bare soil, paving and roof?",
         "landcover",
         ("landcover", "confidence"),
-        ("water", "bare_land", "roads", "fields"),
+        ("water", "bare_land", "roads"),
         ("LC001",),
     ),
     Analysis(
@@ -154,6 +167,22 @@ def _num(value: Any, digits: int = 0) -> str:
     return f"{float(value):,.{digits}f}" if isinstance(value, int | float) else "-"
 
 
+def _farm_line(fields: Mapping[str, Any], farm: Mapping[str, Any]) -> tuple[str, str]:
+    """The Fields card: the fields drawn, or the whole farm until some are."""
+    if fields.get("fields"):
+        states = fields.get("states") or {"-": 0}
+        most = max(states.items(), key=lambda kv: kv[1])[0]
+        return (
+            f"{_num(fields['fields'])} fields",
+            f"{_num(fields.get('fields_ha'), 1)} ha; mostly {most}",
+        )
+    crops = (farm.get("green_pct") or 0) + (farm.get("flowering_pct") or 0)
+    return (
+        f"{_num(crops)}% crops",
+        f"bare or ploughed {_num(farm.get('bare_pct'))}%; draw your fields to see each one",
+    )
+
+
 def headline(
     key: str,
     surface: Mapping[str, Any],
@@ -170,7 +199,10 @@ def headline(
     symptoms = inventory.get("symptoms") or {}
     indices = (inventory.get("indices") or {}).get("indices") or []
     heat = surface.get("heat") or {}
+    fields = surface.get("fields") or {}
+    farm = fields.get("farm") or {}
     found: dict[str, tuple[bool, str, str]] = {
+        "fields": (bool(farm), *_farm_line(fields, farm)),
         "ground": (
             "height_p95_m" in canopy,
             f"{_num(canopy.get('height_p95_m'), 1)} m",

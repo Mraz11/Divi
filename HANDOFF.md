@@ -1347,3 +1347,18 @@ Next (0106): the checked blocks on the editor maps.
 - Cut card (Analyse, Study area; Make maps no longer has it): "Use the area of my flight plan"
   (`clip-planned`) when the last plan's folder holds the area (`process_trees.planned_area`).
 Next (0108): the farm profile made real (summary, per-field states, weak patches).
+
+## Patch 0108: a farm gets its own page: Fields and crops (2026-12-25)
+
+- Catalogue: `Analysis.profiles` (None: every profile); "fields" (group "Farm", first) is made
+  for farms only. The overview leaves out cards a profile does not make (`profiles`) and the
+  profile's `not_here` (a farm's roads, street shade, 3-30-300 are gone, not "off").
+- `core.fields.whole_farm`: the whole map read as one field; `Field.crop_top_m` (p90).
+  `run_fields` always returns `farm`, fields drawn or not; the card reads "N% crops" until
+  fields are drawn, then "N fields".
+- Fields are corrections now: `edits/fields.json`, a `draw` step each (`fields_workflow.drawn`,
+  `keep_drawn(..., replace=)`; the CLI replaces, the screen adds). `edits/fields.geojson` from
+  0101 is no longer read.
+- `pages/field_editor.py`: draw (polygon, square), remove (click inside, `field_at`), add a file;
+  the page shows farm tiles (`analysis_section.farm_tiles`) and field tiles.
+Next (0109): weak patches inside each field; then the town profile.
