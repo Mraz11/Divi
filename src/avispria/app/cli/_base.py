@@ -46,7 +46,7 @@ def parse_latlon(text: str) -> tuple[float, float]:
         lat_s, lon_s = text.split(",")
         return float(lat_s), float(lon_s)
     except ValueError as exc:
-        raise typer.BadParameter("use LAT,LON, e.g. 23.8103,90.4125") from exc
+        raise typer.BadParameter("use LAT,LON, e.g. 51.4769,-0.0005") from exc
 
 
 def parse_shutter(text: str) -> float:

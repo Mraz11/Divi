@@ -292,3 +292,10 @@ async def test_a_plan_that_could_not_be_made_keeps_what_was_remembered(
     user.find(marker="run").click()  # an empty form: nothing is planned
     await user.should_see("Centre of the area", retries=100)
     assert STATE.last_sent_files == ["old_plan.kmz"] and STATE.last_plan_files == ["old_plan.kmz"]
+
+
+async def test_the_area_box_shows_a_neutral_example_and_points_to_the_map(user: User) -> None:
+    await user.open("/plan")
+    box = next(iter(user.find(marker="centre-input").elements))
+    assert box.props.get("placeholder") == "e.g. 51.4769, -0.0005"  # nobody's own place
+    await user.should_see("No coordinates at hand?")

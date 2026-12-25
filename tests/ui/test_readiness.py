@@ -52,9 +52,9 @@ def test_a_mission_avispria_cannot_read_is_never_counted_as_a_place_to_send() ->
     assert "has 1 mission that can be replaced" in readiness(phone(slots), ["a", "b"])[2].text
 
 
-def test_no_plan_yet_points_to_step_one_and_still_checks_the_phone() -> None:
+def test_no_plan_yet_points_to_planning_and_still_checks_the_phone() -> None:
     checks = readiness(phone([slot(1)]), [])
-    assert not checks[0].ok and "step 1" in checks[0].fix
+    assert not checks[0].ok and "Plan a flight" in checks[0].fix
     assert checks[2].ok and checks[2].text.endswith("enough for one mission.")
     none = readiness(phone([]), [])
     assert (

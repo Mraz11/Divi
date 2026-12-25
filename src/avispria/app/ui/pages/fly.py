@@ -23,8 +23,8 @@ DIFFERENT = (
     "In DJI Fly open the mission's settings and read Global Speed. It should be the speed in the "
     "plan.",
     "To see what DJI Fly really holds, pull the mission back from the phone and inspect it. In a "
-    "terminal: avispria phone slots (lists the missions), then avispria phone pull <ID> --out "
-    "<a folder>, then avispria inspect <that file>.kmz. It prints the speeds, the route and the "
+    "terminal: divi phone slots (lists the missions), then divi phone pull <ID> --out "
+    "<a folder>, then divi inspect <that file>.kmz. It prints the speeds, the route and the "
     "time, and says so if the speeds in the file disagree.",
     "If the numbers still differ, do not fly that mission, and send the output of inspect to the "
     "developers.",
@@ -58,12 +58,6 @@ INTERRUPTED = (
     "A second flight of the same plan another day (for change over time) goes in its own folder "
     "and is processed on its own.",
 )
-AFTER = (
-    "Copy the photos from the memory card to ONE folder on this computer (all missions of a "
-    "flight together).",
-    "Keep the folder as it is: do not rename or edit the photos.",
-    "Then go on to the next step, which checks that the photos overlap enough.",
-)
 
 
 def _card(title: str, lines: tuple[str, ...], marker: str) -> None:
@@ -89,4 +83,3 @@ async def fly_page() -> None:
         _card("Camera settings in DJI Fly (every flight)", CAMERA, "fly-camera")
         _card("At the site", AT_THE_SITE, "fly-site")
         _card("If a flight stops, or is flown twice", INTERRUPTED, "fly-interrupted")
-        _card("After landing", AFTER, "fly-after")

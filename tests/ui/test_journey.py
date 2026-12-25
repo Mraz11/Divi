@@ -13,6 +13,7 @@ from avispria.app.ui.journey import (
     neighbours,
     phase_steps,
     place,
+    ready,
     screens,
     step_for,
 )
@@ -93,7 +94,8 @@ async def test_every_screen_says_which_step_it_is_and_links_back_and_forward(
         with pytest.raises(AssertionError):
             user.find(marker="back-button")
     if at + 1 < len(STEPS):
-        await user.should_see(f"Next: {nav_label(STEPS[at + 1])}")
+        word = "Next" if ready(step) else "Skip to"  # nothing is done in this test
+        await user.should_see(f"{word}: {nav_label(STEPS[at + 1])}")
         await user.should_see("When you are done here")
         user.find(marker="forward-button")
         user.find(marker="next-step-button")
@@ -108,7 +110,7 @@ async def test_next_goes_to_the_next_screen_and_back_returns(user: User, index: 
     user.find(marker="next-step-button").click()
     await user.should_see(f"Back: {nav_label(STEPS[index])}", retries=100)  # only there
     user.find(marker="back-button").click()
-    await user.should_see(f"Next: {nav_label(STEPS[index + 1])}", retries=100)
+    await user.should_see(f": {nav_label(STEPS[index + 1])}", retries=100)
     await user.should_not_see(f"Back: {nav_label(STEPS[index])}")
 
 
@@ -176,7 +178,7 @@ async def test_home_is_where_you_go_from_three_phases_and_a_place_to_start(
     await user.should_see("After the flight, step 1 of 6", retries=100)
 
 
-async def test_the_fly_screen_says_what_to_check_and_what_to_do_afterwards(user: User) -> None:
+async def test_the_fly_screen_says_what_to_check_before_and_during_the_flight(user: User) -> None:
     STATE.last_plan_files = ["a.kmz", "b.kmz", "c.kmz"]
     await user.open("/fly")
     await user.should_see("Your last plan has 3 missions.")
@@ -184,14 +186,14 @@ async def test_the_fly_screen_says_what_to_check_and_what_to_do_afterwards(user:
         "Before you leave",
         "If DJI Fly shows different numbers",
         "Global Speed",
-        "avispria inspect",
+        "divi inspect",
         "At the site",
-        "After landing",
         "spot-check sheet",
-        "ONE folder",
         "mraz11.github.io/Divi",
     ):
         await user.should_see(text)
+    for text in ("After landing", "avispria "):  # landing belongs to the next phase; old name
+        await user.should_not_see(text)
     STATE.last_plan_files = ["a.kmz"]
     await user.open("/fly")
     await user.should_see("Your last plan has 1 mission.")
@@ -315,7 +317,7 @@ async def test_maps_only_walks_the_four_screens_after_the_flight(user: User) -> 
         await user.open("/process")
         with pytest.raises(AssertionError):
             user.find(marker="back-button")  # nothing before making maps in Dīvi Maps
-        await user.should_see("Next: Analyse")
+        await user.should_see("Skip to: Analyse")  # no maps made yet
         await user.should_not_see("Before the flight")
         await user.should_see("After the flight, step 1 of 5")
         await user.open("/report")
@@ -352,3 +354,21 @@ async def test_the_top_bar_marks_where_you_are_and_how_far_the_project_is(
     assert "av-nav-done" in links["Before the flight"].classes
     assert links["After the flight"].props.get("aria-current") == "page"
     assert not {"av-nav-reached", "av-nav-tip"} & set(links["After the flight"].classes)
+
+
+async def test_next_is_offered_once_the_step_is_done_else_you_may_skip(
+    user: User, tmp_path: Path
+) -> None:
+    await user.open("/plan")
+    await user.should_see("Skip to: Send to DJI Fly")  # nothing planned yet
+    await user.should_not_see("Next: Send to DJI Fly")
+    assert not ready(STEPS[0])
+    assert ready(STEPS[2]) and ready(STEPS[6]) and ready(STEPS[7])  # Fly, Export, Map images
+    mission = tmp_path / "a.kmz"
+    mission.write_bytes(b"x")
+    STATE.last_plan_files = [str(mission)]
+    await user.open("/plan")
+    await user.should_see("Next: Send to DJI Fly")
+    await user.should_not_see("Skip to:")
+    button = next(iter(user.find(marker="next-step-button").elements))
+    assert "outline" not in button.props and "flat" not in button.props  # the way on, solid

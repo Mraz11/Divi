@@ -28,7 +28,7 @@ def survey_photos(tmp_path: Path, n: int = 6) -> Path:
 
 
 def next_to(folder: Path) -> str:
-    return str(folder.parent / "hillside_avispria")
+    return str(folder.parent / "hillside_maps")
 
 
 async def test_the_screen_explains_itself_and_offers_the_choices(user: User) -> None:
@@ -278,3 +278,14 @@ async def test_the_camera_positions_are_checked_first_then_the_maps_made(
 def known(user: User, marker: str) -> str:
     """The folder shown on the folded line of a field the project already knows."""
     return str(next(iter(user.find(marker=f"{marker}-known").elements)).text)
+
+
+async def test_make_maps_asks_only_what_making_the_maps_needs(user: User) -> None:
+    """What the place is decides what is measured, so it is in sight; cutting to a study area,
+    switching measures off and ground or tree inputs are on Analyse, where they are run."""
+    await user.open("/process")
+    user.find(marker="profile-select")
+    await user.should_see("go on to Analyse")
+    for marker in ("clip-inputs", "trees-inputs", "analysis-switches"):
+        with pytest.raises(AssertionError):
+            user.find(marker=marker)

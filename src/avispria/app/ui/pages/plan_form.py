@@ -75,8 +75,11 @@ class PlanFormUi(TypeCard, ObjectCards, SettingsCards, AreaFileSection):
                 self.centre = text(
                     "Centre of the area: latitude, longitude",
                     "centre-input",
-                    placeholder="23.8103, 90.4125",
+                    placeholder="e.g. 51.4769, -0.0005",
                 )
+                ui.label(
+                    "No coordinates at hand? Choose 'Draw it on a map' and find the place by name."
+                ).classes("text-xs av-muted").mark("area-map-hint")
                 with ui.row().classes("gap-2"):
                     self.width = number("Width (m)", 200.0, "width-input", min=5, max=5000)
                     self.length = number("Length (m)", 300.0, "length-input", min=5, max=5000)

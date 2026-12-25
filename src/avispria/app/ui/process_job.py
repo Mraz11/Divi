@@ -79,7 +79,7 @@ def default_output(folder: str) -> str:
     if not folder.strip():
         return ""
     path = Path(folder.strip()).expanduser()
-    return str(path.parent / f"{task_name(path)}_avispria")
+    return str(path.parent / f"{task_name(path)}_maps")
 
 
 def _photo_size_mp(form: ProcessForm) -> float | None:
@@ -163,7 +163,7 @@ def _check_trees(trees: TreeInputs) -> TreeInputs:
 
 
 def check_computer(form: ProcessForm) -> DoctorReport:
-    """Can this computer do this job? (the same check as `avispria doctor <folder>`)."""
+    """Can this computer do this job? (the same check as `divi doctor <folder>`)."""
     request = build_request(form)
     mp = FULL_SIZE_MP if request.resize_mp is None else request.resize_mp
     return run_doctor(

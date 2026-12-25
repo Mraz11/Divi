@@ -1300,3 +1300,16 @@ area and what to measure on Make maps, "After landing" on Fly), old names in scr
 - Tests: `tests/ui/test_known_folder.py`; `uihelpers.set_text` presses Change first, as a
   person would.
 Next (0104): misplaced content, old names in screen text, Next only when ready, plan map default.
+
+## Patch 0104: each thing on the screen where it is done (2026-12-25)
+
+- Make maps: "What did you map?" is out of Advanced, beside the quality presets; the cut,
+  measure switches and tree inputs are gone from it (Analyse, Run the analyses again, has them).
+  The job still measures with the remembered switches and DeepForest when installed.
+- "After landing: copy to ONE folder" moved from Fly to the top of Check my photos.
+- Forward buttons: "Next: X" (solid at the foot) once the screen's work is done, else a quiet
+  "Skip to: X" with a tooltip; it turns to Next by itself when the work is done there.
+  `journey.ready()`; Fly, Export and Map images never block.
+- Old names: `divi` commands on Fly, "Make one on Plan a flight", new maps folders end in
+  `_maps` (were `_avispria`; old folders still open: nothing looks for the suffix).
+- Plan: the coordinate example is neutral (51.4769, -0.0005) and points to drawing on a map.

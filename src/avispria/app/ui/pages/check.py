@@ -92,8 +92,19 @@ def _show_report(
             ).props("outline no-caps")
 
 
+COPY_FIRST = (
+    "Copy the photos from the memory card to ONE folder on this computer (all missions of a "
+    "flight together).",
+    "Keep the folder as it is: do not rename or edit the photos.",
+)
+
+
 async def check_page() -> None:
     with frame("Check my photos"):
+        with ui.card().classes("w-full gap-1").mark("check-copy-first"):
+            ui.label("First, after landing").classes("font-bold")
+            for line in COPY_FIRST:
+                ui.label(line).classes("text-sm")
         ui.label(
             "Choose the folder with your drone photos. Dīvi reads where and how each "
             "photo was taken (it does not look at the pictures themselves) and tells you "

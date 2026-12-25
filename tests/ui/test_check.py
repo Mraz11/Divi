@@ -159,3 +159,10 @@ async def test_photos_without_a_height_above_ground_are_explained_and_fixed_with
     set_text(user, "ground-input", "high")
     user.find(marker="run").click()
     await user.should_see("The ground height should be a number of metres above sea level.")
+
+
+async def test_the_check_screen_starts_with_getting_the_photos_off_the_card(user: User) -> None:
+    await user.open("/check")
+    user.find(marker="check-copy-first")
+    await user.should_see("ONE folder")  # moved here from the Fly screen
+    await user.should_see("do not rename or edit the photos")

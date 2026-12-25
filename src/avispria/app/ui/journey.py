@@ -122,6 +122,12 @@ STEPS = (
     ),
 )
 START = ("Home", "/")
+OPTIONAL = ("/fly", "/export", "/figure")  # nothing to do here on the computer, or by choice
+
+
+def ready(step: Step) -> bool:
+    """Is this screen's work done, so that going on is the next thing (not a skip)?"""
+    return step.path in OPTIONAL or projects.state_of(step.engine).done
 
 
 def step_for(title: str) -> Step | None:
@@ -169,11 +175,32 @@ def neighbours(step: Step, maps_only: bool = False) -> tuple[Step | None, Step |
     return (order[at - 1] if at > 0 else None, order[at + 1] if at + 1 < len(order) else None)
 
 
-def _go(step: Step, forward: bool, marker: str, solid: bool = False) -> None:
-    """A button to the screen before or after."""
-    props = "no-caps" + ("" if solid else " outline")
+def _go(
+    step: Step,
+    forward: bool,
+    marker: str,
+    solid: bool = False,
+    done: bool = True,
+    here: Step | None = None,
+) -> None:
+    """A button to the screen before or after. Forward from a screen whose work is not done
+    yet: a quiet 'Skip to', so the way on is not mistaken for the next thing to do."""
+    props = "no-caps" + ("" if solid and done else " outline" if done else " flat")
     if forward:
-        button = ui.button(f"Next: {nav_label(step)}").props(f"{props} icon-right=arrow_forward")
+        word = "Next" if done else "Skip to"
+        button = ui.button(f"{word}: {nav_label(step)}").props(f"{props} icon-right=arrow_forward")
+        if not done and here is not None:
+            with button:
+                tip = ui.tooltip("This step is not done yet. You can come back to it.")
+
+            def turn() -> None:  # the work is done on this screen: going on is next now
+                if ready(here):
+                    button.set_text(f"Next: {nav_label(step)}")
+                    button.props(remove="flat").props("" if solid else "outline")
+                    tip.delete()
+                    timer.deactivate()
+
+            timer = ui.timer(1.0, turn)
     else:
         button = ui.button(f"Back: {nav_label(step)}", icon="arrow_back").props(props)
     button.on_click(lambda: ui.navigate.to(step.path))
@@ -232,7 +259,7 @@ def journey_bar(step: Step, maps_only: bool = False, title: str = "") -> None:
                 _go(before, False, "back-button")
             ui.space()
             if after is not None:
-                _go(after, True, "forward-button")
+                _go(after, True, "forward-button", done=ready(step), here=step)
 
 
 def next_step_card(step: Step, maps_only: bool = False) -> None:
@@ -256,7 +283,7 @@ def next_step_card(step: Step, maps_only: bool = False) -> None:
             if before is not None:
                 _go(before, False, "back-step-button")
             if after is not None:
-                _go(after, True, "next-step-button", solid=True)
+                _go(after, True, "next-step-button", solid=True, done=ready(step), here=step)
             elif not maps_only:
                 ui.button("Start a new project", icon="replay", on_click=ask_new_project).props(
                     "no-caps color=primary"

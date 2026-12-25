@@ -49,7 +49,7 @@ def test_the_default_output_folder_is_next_to_the_photos_and_named_after_the_sur
     tmp_path: Path,
 ) -> None:
     folder = photos(tmp_path)  # .../survey/images
-    assert default_output(str(folder)) == str(tmp_path / "survey" / "survey_avispria")
+    assert default_output(str(folder)) == str(tmp_path / "survey" / "survey_maps")
     assert default_output("") == "" and default_output("   ") == ""
 
 
@@ -58,7 +58,7 @@ def test_a_valid_form_becomes_a_request(tmp_path: Path) -> None:
     stop = threading.Event()
     request = build_request(ProcessForm(str(folder), preset="fast", recursive=True), stop)
     assert request.folder == folder and request.preset == "fast" and request.recursive
-    assert request.out_dir == tmp_path / "survey" / "survey_avispria"
+    assert request.out_dir == tmp_path / "survey" / "survey_maps"
     assert request.resize_mp == pytest.approx(12.2) and request.cancel is stop
     assert build_request(ProcessForm(str(folder), photo_size="full")).resize_mp is None
     assert build_request(ProcessForm(str(folder), photo_size="6")).resize_mp == 6.0
@@ -126,7 +126,7 @@ def test_a_job_runs_and_comes_back_with_its_provenance(
         result = execute_process(ProcessForm(str(folder), preset="fast"), Quiet())
     assert result.blocked is None and result.outcome is not None and result.outcome.completed
     assert result.provenance is not None and result.provenance["status"] == "COMPLETED"
-    assert state.uploads == 6 and (tmp_path / "survey" / "survey_avispria" / "results").is_dir()
+    assert state.uploads == 6 and (tmp_path / "survey" / "survey_maps" / "results").is_dir()
 
 
 def test_a_job_that_does_not_fit_comes_back_blocked_with_alternatives(

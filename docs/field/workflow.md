@@ -42,11 +42,12 @@ missions needs N placeholders. The screen's checklist says how many DJI Fly has 
 ## 2. Mission: fly (outside)
 
 Open each mission in DJI Fly and compare its map with the plan's **DJI Fly should show** column. If they
-differ, do not fly it (see the Fly screen: Global Speed, and `avispria phone pull` then `avispria inspect`).
+differ, do not fly it (see the Fly screen: Global Speed, and `divi phone pull` then `divi inspect`).
 
 ## 3. Check my photos / 4. Make maps (on the computer)
 
-Copy the photos to one folder, check that they overlap enough, then turn them into a map or a model.
+After landing, copy the photos from the memory card to one folder (the *Check my photos* screen says
+so first), check that they overlap enough, then turn them into a map or a model.
 
 The maps are made by **OpenDroneMap (ODM)**, on this computer. The first time, *Make maps* shows
 **Install the engine**: Dīvi downloads ODM's signed setup (about 245 MB, once, checked before it runs)
@@ -148,7 +149,10 @@ Mac version: on a Mac use WebODM.
 
 ## 5. Analyse / 6. Export / 7. Report (on the computer)
 
-"Make maps" runs the analyses once by itself. **Analyse** then shows everything in one place:
+"Make maps" asks what you mapped (forest, farm or town) and runs the analyses once by itself, with
+the measures you switched on. Cutting to a study area, switching measures off, a ground model from
+elsewhere and trees measured on the ground are given on **Analyse**, under *Run the analyses
+again*. **Analyse** then shows everything in one place:
 
 - a **map** of the results: the orthophoto underneath, a result layer over it (land cover, canopy
   height, heat, an index...) with its legend and opacity, and tree crowns, buildings and roads on top.

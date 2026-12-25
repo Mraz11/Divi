@@ -6,13 +6,11 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from nicegui.testing import User
 
 from avispria.app.inventory_workflow import TreeInputs
 from avispria.app.ui.pages.canopy_section import inventory_tiles
 from avispria.app.ui.process_job import ProcessForm, ProcessFormError, build_request
 from photobuild import make_dji_jpeg
-from uihelpers import set_text
 
 pytestmark = [pytest.mark.anyio, pytest.mark.nicegui_main_file("tests/ui/ui_main.py")]
 
@@ -59,15 +57,6 @@ def test_the_inventory_tiles() -> None:
     assert tiles["Visible symptoms"].value == "2 crowns"
 
 
-async def test_the_tree_inputs_are_on_the_screen(user: User, tmp_path: Path) -> None:
-    await user.open("/process")
-    await user.should_see("Trees: heights, biomass and carbon (optional inputs)")
-    set_text(user, "trees-field-input", str(tmp_path / "missing.csv"))
-    set_text(user, "photos-input", str(form(tmp_path).folder))
-    user.find(marker="start-button").click()
-    await user.should_see("was not found")
-
-
 def test_the_area_to_cut_by_is_checked(tmp_path: Path) -> None:
     base = form(tmp_path)
     kml = tmp_path / "a.kml"
@@ -95,8 +84,3 @@ def test_the_area_to_cut_by_is_checked(tmp_path: Path) -> None:
     record.write_text('{"name": "PRF", "format": 1}', encoding="utf-8")
     with pytest.raises(ProcessFormError, match="Dīvi's project record, not a map of your area"):
         build_request(replace(base, clip_file=str(record)))
-
-
-async def test_the_cut_inputs_are_on_the_screen(user: User) -> None:
-    await user.open("/process")
-    await user.should_see("Cut the maps to your area (optional)")

@@ -220,8 +220,8 @@ async def test_switches_on_the_analyse_screen_are_used_and_remembered(
     user.find(marker="measure-button").click()
     await user.should_see("Switched off", retries=300)
     assert not (maps / "results" / "analysis" / "landcover.tif").exists()
-    await user.open("/process")
-    await user.should_see("What to measure")  # the same switches, remembered
+    await user.open("/analyse")
+    await user.should_see("What to measure", retries=100)  # the same switches, remembered
     assert next(iter(user.find(marker="switch-landcover").elements)).value is False
 
 
@@ -326,3 +326,16 @@ async def test_the_export_screen_scores_the_automatic_analysis(
     await user.should_see("Areas: 100.0% right, mean IoU 1.00")
     await user.should_see("no tree was corrected in the checked areas")
     assert (maps / "brodi_labels" / "scores.md").is_file()
+
+
+async def test_the_tree_and_cut_inputs_are_on_analyse_where_they_are_run(
+    user: User, tmp_path: Path, maps: Path
+) -> None:
+    STATE.maps_folder = str(maps)
+    await user.open("/analyse")
+    await user.should_see("Run the analyses again", retries=100)
+    await user.should_see("Trees: heights, biomass and carbon (optional inputs)")
+    await user.should_see("Cut the maps to your area (optional)")
+    set_text(user, "trees-field-input", str(tmp_path / "missing.csv"))
+    user.find(marker="measure-button").click()
+    await user.should_see("was not found", retries=100)

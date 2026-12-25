@@ -6,19 +6,19 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 from nicegui import ui
 
+from avispria.adapters import tree_detector
+from avispria.app.inventory_workflow import TreeInputs
 from avispria.app.process_work import work_file
 from avispria.app.ui import live_job
 from avispria.app.ui.drafts import keep
 from avispria.app.ui.jobs import QueueReporter, run_job
 from avispria.app.ui.layout import frame
-from avispria.app.ui.pages.analysis_switches import SwitchSection
 from avispria.app.ui.pages.plan_form_parts import select_fit
 from avispria.app.ui.pages.process_engine import ENGINES, EngineSection
 from avispria.app.ui.pages.process_progress import ProgressPanel
@@ -28,7 +28,6 @@ from avispria.app.ui.pages.process_results import (
     show_result,
 )
 from avispria.app.ui.pages.process_resume import ResumeSection, resume_later
-from avispria.app.ui.pages.process_trees import ClipSection, TreeSection
 from avispria.app.ui.process_job import (
     PHOTO_SIZES,
     ProcessForm,
@@ -96,6 +95,21 @@ async def process_page() -> None:
                 hint="A new folder is made. Results can be several gigabytes.",
             )
             suggested["out"] = out.value
+            mapped = (
+                ui.select(
+                    {name: p.title for name, p in PROFILES.items()},
+                    value="forest",
+                    label="What did you map? (decides what is measured)",
+                )
+                .classes("w-80")
+                .mark("profile-select")
+            )
+            select_fit(mapped, "What did you map? (decides what is measured)")
+            ui.label(
+                "Once the maps are made, Dīvi measures them as this kind of place. To cut them "
+                "to a study area, switch measures off, or add a ground model or trees measured "
+                "on the ground, go on to Analyse and run it again there."
+            ).classes("text-xs av-muted")
             preset = ui.radio(PRESET_TEXT, value="standard").mark("preset-radio")
             cameras_first = ui.switch(
                 "Check the camera positions first, then continue (Dīvi's own engine): a flight "
@@ -119,16 +133,6 @@ async def process_page() -> None:
                 force = ui.switch("Start even if this computer looks too small").mark(
                     "force-switch"
                 )
-                mapped = (
-                    ui.select(
-                        {name: p.title for name, p in PROFILES.items()},
-                        value="forest",
-                        label="What did you map? (decides what is measured)",
-                    )
-                    .classes("w-80")
-                    .mark("profile-select")
-                )
-                select_fit(mapped, "What did you map? (decides what is measured)")
                 repeats = ui.switch(
                     "Use every photo (also those taken while hovering, or in a second pass over "
                     "the same ground)"
@@ -158,10 +162,6 @@ async def process_page() -> None:
                     .classes("w-80")
                     .mark("engine-token-input")
                 )
-        with new_box:
-            clip_part = ClipSection()
-            switch_part = SwitchSection()
-            trees_part = TreeSection()
         new_box.bind_visibility_from(job, "value", backward=lambda v: v == "new")
         resume_part = ResumeSection(job)
         keep(
@@ -222,9 +222,9 @@ async def process_page() -> None:
             engine=str(engine.value or "auto"),
             engine_url=engine_url.value or "",
             engine_token=engine_token.value or "",
-            trees=replace(trees_part.inputs(), off=switch_part.off()),
-            clip_file=clip_part.values()[0],
-            clip_buffer_m=clip_part.values()[1],
+            trees=TreeInputs(  # the rest is given on Analyse, when it is run again
+                off=tuple(STATE.analyses_off), deepforest=tree_detector.available()
+            ),
             cameras_first=bool(cameras_first.value),
         )
 

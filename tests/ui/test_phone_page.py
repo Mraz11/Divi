@@ -211,10 +211,10 @@ async def test_too_few_placeholder_missions_says_how_many_more_to_make_before_an
     await user.should_see("Then press Check again.")
 
 
-async def test_a_missing_plan_points_back_to_step_one(user: User, fake_phone) -> None:  # type: ignore[no-untyped-def]
+async def test_a_missing_plan_points_back_to_planning(user: User, fake_phone) -> None:  # type: ignore[no-untyped-def]
     await user.open("/phone")
     await user.should_see("There is no plan to send yet.", retries=100)
-    await user.should_see("Make one in step 1 (Plan a flight)")
+    await user.should_see("Make one on Plan a flight")
 
 
 async def test_no_phone_is_the_first_thing_the_checklist_says(

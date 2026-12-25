@@ -48,7 +48,7 @@ def readiness(status: PhoneStatus, plan_files: Sequence[str]) -> list[Check]:
             Check(
                 False,
                 "There is no plan to send yet.",
-                "Make one in step 1 (Plan a flight), or choose a mission file below.",
+                "Make one on Plan a flight, or choose a mission file below.",
             )
         )
     if status.serial is None:
