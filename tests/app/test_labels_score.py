@@ -22,7 +22,7 @@ from avispria.app.cli import app
 from avispria.app.edits import TREES, EditFile, tree_step
 from avispria.app.labels_score import SCORES_JSON, SCORES_MD, ScoreError, score_rules
 from avispria.app.landcover_edits import LANDCOVER, paint_step
-from avispria.app.surface_workflow import AUTOMATIC_FILE, run_analysis
+from avispria.app.surface_workflow import AUTOMATIC_FILE, AUTOMATIC_TOPS, run_analysis
 from avispria.core import landcover as lc
 from forestscene import CRS, area_file, scene
 
@@ -80,6 +80,23 @@ def test_maps_nobody_corrected_score_perfectly_and_say_why(analysed: Path, tmp_p
     table = (tmp_path / "out" / SCORES_MD).read_text("utf-8")
     assert "| Tree tops (within 1.5 m) | 6 | 0 | 0 | 1.000 | 1.000 | 1.000 |" in table
     assert "no tree was corrected" in table
+    assert not (analysed / "canopy" / AUTOMATIC_TOPS).exists()  # nothing corrected: crowns.csv
+
+
+def test_a_tree_top_a_building_correction_removed_still_counts_against_the_rules(
+    maps: Path, tmp_path: Path
+) -> None:
+    x, y, _ = tops_inside(maps)[0]
+    roof = [(x - 7, y - 7), (x + 7, y - 7), (x + 7, y + 7), (x - 7, y + 7)]  # the whole crown
+    EditFile(maps, LANDCOVER).add(paint_step(lc.BUILDING, [TO_LL.transform(*p) for p in roof]))
+    run_analysis(maps, "forest")
+    assert len(tops_inside(maps)) == 5  # the corrected analysis: no top on the roof
+    with (maps / "canopy" / AUTOMATIC_TOPS).open(newline="", encoding="utf-8") as f:
+        kept = list(csv.DictReader(f))
+    assert {"lon", "lat", "height_m", "structure"} <= set(kept[0])
+    done = score_rules(maps, tmp_path / "out", reference=checked(tmp_path))
+    trees = done.scores["trees"]
+    assert (trees["tp"], trees["fp"], trees["fn"]) == (5, 1, 0)  # the roof top was the rules'
 
 
 def test_what_a_person_corrected_is_what_the_rules_got_wrong(maps: Path, tmp_path: Path) -> None:

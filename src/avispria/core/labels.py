@@ -26,6 +26,7 @@ paid model, so only tiles whose licence allows commercial use may be shared for 
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -106,6 +107,31 @@ def split_of(row: int, col: int, test: bool) -> str:
         return "test"
     block = row // VAL_BLOCK + col // VAL_BLOCK
     return "val" if block % VAL_EVERY == VAL_EVERY // 2 else "train"
+
+
+def block_tiles(
+    bounds: tuple[float, float, float, float], side: float
+) -> list[tuple[float, float]]:
+    """Whole tiles of ``side`` metres spread over a checked block ``(minx, miny, maxx, maxy)``:
+    their (left, top) corners. As many tiles each way as fit with at most a quarter of a tile
+    overlapping the next, evenly spaced from edge to edge (a 150 m block gets 3 x 3, overlapping
+    by 1.8 m; one tile is centred). A block narrower than a tile gets none: the test tiles hold
+    only what a person checked."""
+    minx, miny, maxx, maxy = bounds
+
+    def starts(low: float, high: float) -> list[float]:
+        extent = high - low
+        if extent < side:
+            return []
+        n = 1 + math.floor((extent - side) / (0.75 * side) + 1e-9)
+        if n == 1:
+            return [low + (extent - side) / 2]
+        step = (extent - side) / (n - 1)
+        return [low + k * step for k in range(n)]
+
+    lefts = starts(minx, maxx)
+    bottoms = starts(miny, maxy)
+    return [(left, bottom + side) for bottom in reversed(bottoms) for left in lefts]
 
 
 def bbox(rings: Sequence[Sequence[float]]) -> list[float]:

@@ -296,9 +296,10 @@ async def test_the_export_screen_writes_training_data_for_brodi(
     set_text(user, "labels-reference-input", str(tmp_path / "nowhere.kml"))
     user.find(marker="labels-button").click()
     await user.should_see("The file of checked areas is not there", retries=100)
-    set_text(user, "labels-reference-input", str(area_file(tmp_path, (0, 100), (0, 100), "kml")))
+    block = area_file(tmp_path, (0, 110), (0, 110), "kml")  # 55 m: one whole test tile
+    set_text(user, "labels-reference-input", str(block))
     user.find(marker="labels-button").click()
-    await user.should_see("Tiles: 3 train, 0 val, 1 test", retries=600)
+    await user.should_see("Tiles: 0 train, 0 val, 1 test", retries=600)
     await user.should_see("tile(s) are private")
     user.find(marker="labels-open")
     assert (maps / "brodi_labels" / "test.json").is_file()

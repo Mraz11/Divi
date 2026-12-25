@@ -31,10 +31,13 @@ tell crops from grass, so its tiles are not labelled for cropland.
 
 ## Splits and the test set
 
-- **Test:** tiles whose centre lies in the *areas you checked in full by hand*: a KML, KMZ,
-  shapefile or GeoJSON of the places where you corrected every tree, building and area in
-  Dīvi's editors. They decide whether a model is good enough and are never trained on. The
-  BrODi plan aims at about 20 ha of them, over several kinds of site.
+- **Test:** whole tiles laid over each of the *areas you checked in full by hand* (a KML, KMZ,
+  shapefile or GeoJSON of the blocks where you corrected every tree, building and area in
+  Dīvi's editors): as many as fit, evenly spread, overlapping by at most a quarter of a tile (a
+  150 m block gets 3 x 3, named `<site>_bBB_tTT`). A block narrower than a tile (51.2 m) gives
+  none. Tiles of the grid that touch a block are left out of training, so nothing checked is
+  trained on and no test tile holds ground nobody checked. They decide whether a model is good
+  enough. The BrODi plan aims at about 20 ha of them, over several kinds of site.
 - **Validation:** one block of 4 x 4 tiles in ten, kept together, so a tree is not seen in
   training next door.
 - **Training:** the rest.

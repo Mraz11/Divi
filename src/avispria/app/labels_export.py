@@ -16,8 +16,10 @@ The orthophoto is cut into tiles of 512 x 512 pixels at 10 cm (51.2 m a side). F
 
 Labels come from Dīvi's analyses with every correction made in its editors: a tree added, moved
 or given values by hand is ``source: hand``, the rest ``source: rule`` (good, but not checked).
-Tiles whose centre lies in a *reference area* (a file of the areas a person checked in full in
-Dīvi's editors, the field set) are the test split, all their labels ``hand``, never trained on.
+The *reference areas* (a file of the blocks a person checked in full in Dīvi's editors, the field
+set) give the test split: whole tiles laid over each block (``<site>_bBB_tTT``, ``divi.block``),
+all their labels ``hand``. Tiles of the grid that touch a block are left out, so nothing checked
+is trained on and no test tile holds ground nobody checked.
 Nothing leaves the computer: sharing is the user's choice, and a tile's licence says whether it
 may be shared for training BrODi, a paid model.
 """
@@ -30,7 +32,6 @@ import shutil
 from collections.abc import Callable, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -51,6 +52,7 @@ from avispria.adapters.area_file import area_from_file
 from avispria.adapters.safe_write import saving
 from avispria.app.edits import EditFile
 from avispria.app.figure import LAYERS
+from avispria.app.labels_files import dataset, readme
 from avispria.app.labels_sources import (
     CHM_GSD_M,
     buildings,
@@ -60,10 +62,11 @@ from avispria.app.labels_sources import (
 )
 from avispria.app.landcover_edits import LANDCOVER
 from avispria.core import labels as L
-from avispria.core.version import __version__
 
 LABELS_DIR = "brodi_labels"
 MIN_VALID = 0.5  # tiles with less of the orthophoto than this are left out
+TOUCH_M2 = 1.0  # a grid tile sharing more than this with a checked area is left out
+EDGE_M = 0.5  # a test tile may stick out of its block by this (a block drawn by hand)
 PARTS = ("images", "height", "semantic")
 SCORES = ("scores.json", "scores.md")  # app/labels_score.py, written beside the labels
 
@@ -206,161 +209,138 @@ def export_labels(
         (out / part).mkdir(parents=True, exist_ok=True)
     side = L.TILE_PX * L.GSD_M
     cols, rows = math.ceil((right0 - left0) / side), math.ceil((top0 - bottom0) / side)
-    sets: dict[str, dict[str, Any]] = {s: _dataset(site) for s in L.SPLITS}
+    sets: dict[str, dict[str, Any]] = {s: dataset(site) for s in L.SPLITS}
     counts: dict[str, dict[str, int]] = {"tree": {}, "building": {}}
     next_image, next_note = 1, 1
+    extra: list[L.Problem] = []
     stack = ExitStack()
     for path in (ortho, cover, chm):
         overviews.forget(path)  # reduced copies of an earlier map would be read instead
     src_ortho, src_cover, src_chm = (
         stack.enter_context(rasterio.open(path)) for path in (ortho, cover, chm)
     )
+
+    def put(left: float, top: float, name: str, where: dict[str, int]) -> None:
+        """One tile: its pictures, and its labels in the dataset of its split."""
+        nonlocal next_image, next_note
+        bounds = (left, top - side, left + side, top)
+        rgba = _read(src_ortho, bounds, bands, Resampling.average, 0)
+        valid = inside(bounds, (left0, bottom0, right0, top0))
+        if len(bands) == 4:  # ODM's orthophotos say where there is a picture
+            valid &= rgba[3] > 0
+        if valid.mean() < MIN_VALID:
+            return
+        tile = box(*bounds)
+        test = "block" in where
+        split = "test" if test else L.split_of(where["row"], where["col"], False)
+        grid = Affine(L.GSD_M, 0.0, left, 0.0, -L.GSD_M, top)
+        road = np.zeros(valid.shape, dtype=bool)
+        near = [r for r in roads if r.intersects(tile)]
+        if near:
+            road = rasterize([(r, 1) for r in near], out_shape=valid.shape,
+                         transform=grid, dtype="uint8") > 0  # fmt: skip
+        classes = _semantic(_read(src_cover, bounds, (1,), Resampling.nearest, 0)[0], road, valid)
+        height = _height(_read(src_chm, bounds, (1,), Resampling.bilinear, np.nan)[0], valid)
+        hand = 0.0
+        if hand_areas:
+            covered = [a for a in hand_areas if a.intersects(tile)]
+            if covered:
+                mask = rasterize([(a, 1) for a in covered], out_shape=valid.shape,
+                             transform=grid, dtype="uint8") > 0  # fmt: skip
+                hand = float((mask & valid).sum() / max(valid.sum(), 1))
+        rgb = np.where(valid, rgba[:3], 0).astype(np.uint8).transpose(1, 2, 0)
+        _save(Image.fromarray(rgb), out / "images" / f"{name}.jpg", "JPEG",
+          quality=95, subsampling=0)  # fmt: skip
+        _save(Image.fromarray(height), out / "height" / f"{name}.png", "PNG")
+        _save(Image.fromarray(classes), out / "semantic" / f"{name}.png", "PNG")
+        labelled = list(L.FROM_RULES)
+        sets[split]["images"].append(
+            {
+                "id": next_image,
+                "file_name": f"images/{name}.jpg",
+                "width": L.TILE_PX,
+                "height": L.TILE_PX,
+                "license": list(L.LICENCES).index(licence) + 1,
+                "divi": {
+                    "site": site,
+                    **where,
+                    "crs": crs.to_string(),
+                    "transform": [grid.a, grid.b, grid.c, grid.d, grid.e, grid.f],
+                    "gsd_m": L.GSD_M,
+                    "height": f"height/{name}.png",
+                    "height_scale_m": L.HEIGHT_SCALE_M,
+                    "height_gsd_m": CHM_GSD_M,
+                    "semantic": f"semantic/{name}.png",
+                    "semantic_hand_pct": round(hand * 100, 1),
+                    "labelled": labelled,
+                    "checked": labelled if test else [],
+                    "licence": licence,
+                    "split": split,
+                },
+            }
+        )
+        for k in index.query(tile, predicate="intersects") if index is not None else []:
+            thing = things[int(k)]
+            part = thing.shape.intersection(tile)
+            rings = _rings(part, left, top)
+            if not rings:
+                continue
+            source = "hand" if test else thing.source
+            note: dict[str, Any] = {
+                "id": next_note,
+                "image_id": next_image,
+                "category_id": L.BY_NAME[thing.category],
+                "segmentation": rings,
+                "area": round(sum(L.ring_area(r) for r in rings), 1),
+                "bbox": [round(v, 1) for v in L.bbox(rings)],
+                "iscrowd": 0,
+                "divi": {
+                    "source": source,
+                    "cut": not tile.contains(thing.shape),
+                    **thing.values,
+                },
+            }
+            if thing.category == "tree":
+                tx, ty = thing.top or (thing.shape.centroid.x, thing.shape.centroid.y)
+                on_tile = left <= tx < left + side and top - side < ty <= top
+                px, py = round((tx - left) / L.GSD_M, 1), round((top - ty) / L.GSD_M, 1)
+                note |= {
+                    "keypoints": [px, py, 2] if on_tile else [0, 0, 0],
+                    "num_keypoints": 1 if on_tile else 0,
+                }
+            sets[split]["annotations"].append(note)
+            bucket = counts[thing.category]
+            bucket[source] = bucket.get(source, 0) + 1
+            next_note += 1
+        next_image += 1
+
+    blocks = [] if checked is None else list(getattr(checked, "geoms", [checked]))
     with stack:
         for row in range(rows):
             if progress is not None:
                 progress(f"tiles: row {row + 1} of {rows}")
             for col in range(cols):
                 left, top = left0 + col * side, top0 - row * side
-                bounds = (left, top - side, left + side, top)
-                rgba = _read(src_ortho, bounds, bands, Resampling.average, 0)
-                valid = inside(bounds, (left0, bottom0, right0, top0))
-                if len(bands) == 4:  # ODM's orthophotos say where there is a picture
-                    valid &= rgba[3] > 0
-                if valid.mean() < MIN_VALID:
-                    continue
-                tile = box(*bounds)
-                test = checked is not None and checked.contains(tile.centroid)
-                split = L.split_of(row, col, test)
-                name = f"{site}_r{row:03d}_c{col:03d}"
-                grid = Affine(L.GSD_M, 0.0, left, 0.0, -L.GSD_M, top)
-                road = np.zeros(valid.shape, dtype=bool)
-                near = [r for r in roads if r.intersects(tile)]
-                if near:
-                    road = rasterize([(r, 1) for r in near], out_shape=valid.shape,
-                                 transform=grid, dtype="uint8") > 0  # fmt: skip
-                classes = _semantic(
-                    _read(src_cover, bounds, (1,), Resampling.nearest, 0)[0], road, valid
-                )
-                height = _height(
-                    _read(src_chm, bounds, (1,), Resampling.bilinear, np.nan)[0], valid
-                )
-                hand = 0.0
-                if hand_areas:
-                    covered = [a for a in hand_areas if a.intersects(tile)]
-                    if covered:
-                        mask = rasterize([(a, 1) for a in covered], out_shape=valid.shape,
-                                     transform=grid, dtype="uint8") > 0  # fmt: skip
-                        hand = float((mask & valid).sum() / max(valid.sum(), 1))
-                rgb = np.where(valid, rgba[:3], 0).astype(np.uint8).transpose(1, 2, 0)
-                _save(Image.fromarray(rgb), out / "images" / f"{name}.jpg", "JPEG",
-                  quality=95, subsampling=0)  # fmt: skip
-                _save(Image.fromarray(height), out / "height" / f"{name}.png", "PNG")
-                _save(Image.fromarray(classes), out / "semantic" / f"{name}.png", "PNG")
-                labelled = list(L.FROM_RULES)
-                sets[split]["images"].append(
-                    {
-                        "id": next_image,
-                        "file_name": f"images/{name}.jpg",
-                        "width": L.TILE_PX,
-                        "height": L.TILE_PX,
-                        "license": list(L.LICENCES).index(licence) + 1,
-                        "divi": {
-                            "site": site,
-                            "row": row,
-                            "col": col,
-                            "crs": crs.to_string(),
-                            "transform": [grid.a, grid.b, grid.c, grid.d, grid.e, grid.f],
-                            "gsd_m": L.GSD_M,
-                            "height": f"height/{name}.png",
-                            "height_scale_m": L.HEIGHT_SCALE_M,
-                            "height_gsd_m": CHM_GSD_M,
-                            "semantic": f"semantic/{name}.png",
-                            "semantic_hand_pct": round(hand * 100, 1),
-                            "labelled": labelled,
-                            "checked": labelled if test else [],
-                            "licence": licence,
-                            "split": split,
-                        },
-                    }
-                )
-                for k in index.query(tile, predicate="intersects") if index is not None else []:
-                    thing = things[int(k)]
-                    part = thing.shape.intersection(tile)
-                    rings = _rings(part, left, top)
-                    if not rings:
-                        continue
-                    source = "hand" if test else thing.source
-                    note: dict[str, Any] = {
-                        "id": next_note,
-                        "image_id": next_image,
-                        "category_id": L.BY_NAME[thing.category],
-                        "segmentation": rings,
-                        "area": round(sum(L.ring_area(r) for r in rings), 1),
-                        "bbox": [round(v, 1) for v in L.bbox(rings)],
-                        "iscrowd": 0,
-                        "divi": {
-                            "source": source,
-                            "cut": not tile.contains(thing.shape),
-                            **thing.values,
-                        },
-                    }
-                    if thing.category == "tree":
-                        tx, ty = thing.top or (thing.shape.centroid.x, thing.shape.centroid.y)
-                        on_tile = left <= tx < left + side and top - side < ty <= top
-                        px, py = round((tx - left) / L.GSD_M, 1), round((top - ty) / L.GSD_M, 1)
-                        note |= {
-                            "keypoints": [px, py, 2] if on_tile else [0, 0, 0],
-                            "num_keypoints": 1 if on_tile else 0,
-                        }
-                    sets[split]["annotations"].append(note)
-                    bucket = counts[thing.category]
-                    bucket[source] = bucket.get(source, 0) + 1
-                    next_note += 1
-                next_image += 1
+                if (
+                    checked is not None
+                    and checked.intersection(box(left, top - side, left + side, top)).area
+                    > TOUCH_M2
+                ):
+                    continue  # it holds checked ground: neither trained on nor a test tile
+                put(left, top, f"{site}_r{row:03d}_c{col:03d}", {"row": row, "col": col})
+        for k, block in enumerate(blocks, start=1):
+            placed = L.block_tiles(block.bounds, side)
+            room = block.buffer(EDGE_M)
+            whole = [(x, y) for x, y in placed if room.contains(box(x, y - side, x + side, y))]
+            if not whole:
+                text = f"checked area {k} is smaller than a tile ({side:.1f} m a side)"
+                extra.append(L.Problem("warning", f"{text}: it gives no test tile"))
+            for n, (left, top) in enumerate(whole, start=1):
+                put(left, top, f"{site}_b{k:02d}_t{n:02d}", {"block": k})
     for split, data in sets.items():
         with saving(out / f"{split}.json") as written:
             written.write_text(json.dumps(data), encoding="utf-8")
-    problems = L.check(sets)
+    problems = L.check(sets) + extra
     tiles = {s: len(d["images"]) for s, d in sets.items()}
-    _readme(out, site, licence, tiles, counts, problems)
+    readme(out, site, licence, tiles, counts, problems)
     return LabelsOutcome(out, tiles, counts, problems)
-
-
-def _dataset(site: str) -> dict[str, Any]:
-    return {
-        "info": {
-            "description": f"Dīvi training labels for BrODi: {site}",
-            "version": str(L.FORMAT),
-            "date_created": datetime.now(UTC).isoformat(timespec="seconds"),
-            "divi": {"format": L.FORMAT, "made_with": f"Dīvi {__version__}"},
-        },
-        "licenses": [
-            {"id": n, "name": text, "url": ""} for n, text in enumerate(L.LICENCES.values(), 1)
-        ],
-        "categories": L.categories(),
-        "images": [],
-        "annotations": [],
-    }
-
-
-def _readme(out: Path, site: str, licence: str, tiles: dict[str, int],
-            counts: dict[str, dict[str, int]], problems: Sequence[L.Problem]) -> None:  # fmt: skip
-    lines = [
-        f"Dīvi training labels for BrODi: {site}",
-        "",
-        f"Licence: {L.LICENCES[licence]}",
-        "Tiles: " + ", ".join(f"{n} {s}" for s, n in tiles.items()),
-        *(
-            f"{name.capitalize()} outlines: "
-            + (", ".join(f"{n} {src}" for src, n in sorted(found.items())) or "none")
-            for name, found in counts.items()
-        ),
-        "",
-        "Format: COCO JSON (train.json, val.json, test.json) with a 'divi' object on each image",
-        "and annotation; heights in height/ (centimetres, 16-bit PNG), areas in semantic/",
-        "(BrODi category ids, 0 = nothing said). See Dīvi's docs: field/brodi-labels.",
-        *(["", "Checks:"] if problems else []),
-        *(f"  {p.level}: {p.text}" for p in problems),
-    ]
-    with saving(out / "README.txt") as part:
-        part.write_text("\n".join(lines) + "\n", encoding="utf-8")

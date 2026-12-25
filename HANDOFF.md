@@ -1313,3 +1313,16 @@ Next (0104): misplaced content, old names in screen text, Next only when ready, 
 - Old names: `divi` commands on Fly, "Make one on Plan a flight", new maps folders end in
   `_maps` (were `_avispria`; old folders still open: nothing looks for the suffix).
 - Plan: the coordinate example is neutral (51.4769, -0.0005) and points to drawing on a map.
+
+## Patch 0105: an honest baseline: tops as found, test tiles wholly checked (2026-12-25)
+
+- Tree tops: a building corrected by hand (painted or drawn) takes the tops under it out of
+  `canopy/crowns.csv`. The analysis now keeps the tops the rules found before that,
+  `canopy/crowns_automatic.csv` (only when buildings were corrected), and the score uses it:
+  a top on a roof counts against the rules instead of vanishing. Trees are not scored while
+  building or land cover corrections wait to be applied.
+- Test tiles: laid over each checked block (`core.labels.block_tiles`: as many whole tiles as
+  fit, overlap at most a quarter tile, 3 x 3 on a 150 m block), `divi.block` in place of
+  row/col. Grid tiles touching a block (over 1 m2) are left out. A block narrower than a tile
+  gives a warning. `labels_files.py` holds the COCO dataset and README writers.
+Next (0106): the checked blocks on the editor maps.

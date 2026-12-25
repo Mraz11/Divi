@@ -5,7 +5,12 @@
 from __future__ import annotations
 
 import copy
+import itertools
 from typing import Any
+
+import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from avispria.core import labels as L
 
@@ -107,3 +112,32 @@ def test_what_is_wrong_is_said() -> None:
     assert [p.text for p in L.check(private)] == [
         "1 tile(s) are private: fine for your own use, not to share for BrODi's training"
     ]
+
+
+def test_a_checked_block_is_cut_into_whole_tiles_spread_over_it() -> None:
+    side = L.TILE_PX * L.GSD_M  # 51.2 m
+    tiles = L.block_tiles((1000.0, 2000.0, 1150.0, 2150.0), side)  # the protocol's 150 m block
+    assert len(tiles) == 9
+    lefts = sorted({left for left, _ in tiles})
+    tops = sorted({top for _, top in tiles})
+    assert lefts == pytest.approx([1000.0, 1049.4, 1098.8])  # 1.8 m of overlap, no gap
+    assert tops == pytest.approx([2051.2, 2100.6, 2150.0])
+    (middle,) = L.block_tiles((0.0, 0.0, 55.0, 55.0), side)  # one tile, in the middle
+    assert middle == pytest.approx((1.9, 53.1))
+    assert L.block_tiles((0.0, 0.0, 40.0, 300.0), side) == []  # narrower than a tile
+
+
+@given(
+    st.floats(min_value=51.2, max_value=600.0),
+    st.floats(min_value=51.2, max_value=600.0),
+)
+def test_block_tiles_stay_inside_and_barely_overlap(width: float, height: float) -> None:
+    side = L.TILE_PX * L.GSD_M
+    tiles = L.block_tiles((0.0, 0.0, width, height), side)
+    assert tiles
+    for left, top in tiles:
+        assert left >= -1e-6 and left + side <= width + 1e-6
+        assert top <= height + 1e-6 and top - side >= -1e-6
+    lefts = sorted({round(left, 6) for left, _ in tiles})
+    steps = [b - a for a, b in itertools.pairwise(lefts)]
+    assert all(step >= 0.75 * side - 1e-6 for step in steps)  # at most a quarter overlaps

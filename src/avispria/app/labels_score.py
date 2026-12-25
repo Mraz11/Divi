@@ -6,7 +6,8 @@ assessment of the maps for a report or a paper.
 
 What is compared, inside the checked areas (the *reference areas* of the training data):
 
-* **tree tops**: the tops the analysis found (``canopy/crowns.csv``, built structures left out)
+* **tree tops**: the tops the analysis found (``canopy/crowns.csv``, built structures left out;
+  ``canopy/crowns_automatic.csv`` when buildings were corrected, which takes tops away)
   against the trees after the corrections (``analysis/trees.geojson``); heights against those
   measured in the field (entered in the tree editor or from a field table);
 * **crowns**, when a file of crowns drawn by hand is given (every crown inside the checked
@@ -40,11 +41,12 @@ from shapely.geometry import box, mapping
 from avispria.adapters import safe_write
 from avispria.adapters.area_file import area_from_file, read_area_file
 from avispria.app import corrections
+from avispria.app.canopy_workflow import CANOPY_DIR
 from avispria.app.edits import TREES, EditFile
 from avispria.app.labels_export import SCORES
 from avispria.app.labels_sources import features, to_map_shape
 from avispria.app.landcover_edits import LANDCOVER
-from avispria.app.surface_workflow import ANALYSIS_DIR, AUTOMATIC_FILE
+from avispria.app.surface_workflow import ANALYSIS_DIR, AUTOMATIC_FILE, AUTOMATIC_TOPS
 from avispria.core import labels as L
 from avispria.core import scores as S
 from avispria.core.version import __version__
@@ -95,12 +97,15 @@ def _tree_scores(results: Path, area: Any, to_map: Transformer, say: Say) -> dic
     if not checked:
         say("warning", "tree tops: not scored: run the tree inventory (Analyse) first")
         return None
-    if not _applied(results, (TREES,)):
-        say("error", "tree tops: not scored: the trees were corrected after the last analysis: "
-            "apply the corrections first")  # fmt: skip
+    if not _applied(results, (TREES, LANDCOVER, BUILDINGS)):  # buildings take tops away
+        say("error", "tree tops: not scored: the trees or buildings were corrected after the "
+            "last analysis: apply the corrections first")  # fmt: skip
         return None
+    found_file = results / CANOPY_DIR / AUTOMATIC_TOPS  # kept when buildings were corrected
+    if not found_file.is_file():
+        found_file = results / CANOPY_DIR / "crowns.csv"
     try:
-        with (results / "canopy" / "crowns.csv").open(newline="", encoding="utf-8") as f:
+        with found_file.open(newline="", encoding="utf-8") as f:
             rows = [r for r in csv.DictReader(f) if r.get("structure") != "True"]
     except OSError:
         rows = []

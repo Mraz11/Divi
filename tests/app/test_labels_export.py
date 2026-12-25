@@ -96,11 +96,17 @@ def test_the_maps_become_tiles_with_their_labels(analysed: Path, tmp_path: Path)
     assert "Tiles: 4 train, 0 val, 0 test" in readme and "Tree outlines:" in readme
     assert "no test tiles" in readme
     # again, with the areas checked by hand and a licence that lets BrODi learn from them
-    ref = area_file(tmp_path, (0, 100), (0, 100), "geojson")
+    ref = area_file(tmp_path, (0, 110), (0, 110), "geojson")  # a block of 55 m
     again = export_labels(analysed, out, site="s", licence="brodi", reference=ref)
-    assert again.tiles["test"] == 1 and again.problems == []
+    # one whole test tile in the middle of the block; the grid's tiles touching it are left
+    # out of training (they would hold checked trees), here all four
+    assert again.tiles == {"train": 0, "val": 0, "test": 1} and again.problems == []
     test = json.loads((out / "test.json").read_text("utf-8"))
-    assert test["images"][0]["divi"]["checked"] == list(L.FROM_RULES)
+    image = test["images"][0]
+    assert image["file_name"] == "images/s_b01_t01.jpg"
+    assert image["divi"]["transform"][2] == pytest.approx(GRID.c + 1.9, abs=0.05)
+    assert image["divi"]["block"] == 1 and "row" not in image["divi"]
+    assert image["divi"]["checked"] == list(L.FROM_RULES)
     assert {a["divi"]["source"] for a in test["annotations"]} == {"hand"}
     assert not list((out / "images").glob("my_site*"))  # the earlier tiles are gone
 
@@ -154,3 +160,13 @@ def test_the_commands(analysed: Path, tmp_path: Path) -> None:
     assert runner.invoke(app, ["labels", "check", str(tmp_path)]).exit_code == 1
     failed = runner.invoke(app, ["labels", "export", str(tmp_path)])
     assert failed.exit_code == 1 and "no orthophoto" in failed.output
+
+
+def test_a_checked_area_smaller_than_a_tile_gives_no_test_tile(
+    analysed: Path, tmp_path: Path
+) -> None:
+    ref = area_file(tmp_path, (0, 60), (0, 60), "kml")  # 30 m: a tile is 51.2 m
+    done = export_labels(analysed, tmp_path / "labels", site="s", reference=ref)
+    assert done.tiles["test"] == 0 and done.tiles["train"] == 3  # the touched tile left out
+    said = [p.text for p in done.problems]
+    assert any("checked area 1 is smaller than a tile" in t for t in said)

@@ -40,6 +40,31 @@ def _row(c: Crown, lon: float, lat: float) -> dict[str, Any]:
     return values | {"lon": round(lon, 7), "lat": round(lat, 7)}
 
 
+def _places(report: CrownReport, grid: Affine, crs: object) -> tuple[list[float], list[float]]:
+    """Longitude and latitude of each crown's top cell."""
+    xs, ys = grid * (
+        np.array([c.col + 0.5 for c in report.crowns]),
+        np.array([c.row + 0.5 for c in report.crowns]),
+    )
+    if not report.crowns:
+        return [], []
+    lons, lats = transform(crs, "EPSG:4326", list(xs), list(ys))
+    return list(lons), list(lats)
+
+
+def write_tops(report: CrownReport, grid: Affine, crs: object, table: Path) -> Path:
+    """Only the table of tops (as ``crowns.csv``), for the tops the rules found before the
+    buildings were corrected by hand (labels_score scores the rules against them)."""
+    lons, lats = _places(report, grid, crs)
+    with saving(table) as part, part.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=FIELDS)
+        writer.writeheader()
+        writer.writerows(
+            _row(c, lon, lat) for c, lon, lat in zip(report.crowns, lons, lats, strict=True)
+        )
+    return table
+
+
 def write_crowns(
     report: CrownReport,
     grid: Affine,
@@ -50,11 +75,7 @@ def write_crowns(
     """``crowns.geojson`` (outlines with every value) and ``crowns.csv`` (one row per crown);
     with ``street`` (ids of street trees) an ``on_street`` column is added."""
     fields = FIELDS if street is None else (*FIELDS, "on_street")
-    xs, ys = grid * (
-        np.array([c.col + 0.5 for c in report.crowns]),
-        np.array([c.row + 0.5 for c in report.crowns]),
-    )
-    lons, lats = transform(crs, "EPSG:4326", list(xs), list(ys)) if report.crowns else ([], [])
+    lons, lats = _places(report, grid, crs)
     rows = {
         c.id: _row(c, lon, lat) | ({} if street is None else {"on_street": c.id in street})
         for c, lon, lat in zip(report.crowns, lons, lats, strict=True)

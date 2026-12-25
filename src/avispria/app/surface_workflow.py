@@ -39,7 +39,7 @@ from avispria.app.canopy_workflow import (
     run_canopy,
 )
 from avispria.app.crown_boxes import boxes_for
-from avispria.app.crowns_output import write_crowns
+from avispria.app.crowns_output import write_crowns, write_tops
 from avispria.app.edits import EditError, EditFile
 from avispria.app.fields_workflow import fields_or_why
 from avispria.app.heat_workflow import write_heat
@@ -66,6 +66,7 @@ from avispria.core.surface import SurfaceResult, analyse_surface
 ANALYSIS_DIR = "analysis"
 WATER_FILE, BARE_FILE = "water.geojson", "bare_land.geojson"
 AUTOMATIC_FILE = "landcover_automatic.tif"  # before the corrections, for scoring (labels_score)
+AUTOMATIC_TOPS = "crowns_automatic.csv"  # in canopy/: the tops before buildings were corrected
 STREAM_ELONGATION = 5.0  # water this many times longer than wide: a canal, stream or river
 SHADE_HOUR = 14  # street shade is reported for 14:00, the hottest hour, on the flight day
 
@@ -217,6 +218,11 @@ def run_analysis(
     street = None if result.roads is None else result.roads.street_tree_ids
     with timed("analysis: writing crowns"):
         write_crowns(result.crowns, grid, crs, results_dir / CANOPY_DIR, street)
+        tops = results_dir / CANOPY_DIR / AUTOMATIC_TOPS
+        if result.automatic_tops is None:  # no building corrected: crowns.csv is automatic
+            tops.unlink(missing_ok=True)
+        else:
+            write_tops(result.automatic_tops, grid, crs, tops)
     canopy_record = json.loads(canopy.summary_path.read_text("utf-8"))
     canopy_record |= {"sun_elevation_deg": None if sun is None else sun[0]}
     canopy_record["crowns"] = crowns_record(result.crowns)

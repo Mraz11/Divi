@@ -80,6 +80,7 @@ class SurfaceResult:
     water: Outlines | None = None  # water bodies
     bare: Outlines | None = None  # bare soil and sand
     automatic: NDArray[np.uint8] | None = None  # the classes before the hand corrections (if any)
+    automatic_tops: CrownReport | None = None  # the crowns before buildings were corrected
 
 
 def analyse_surface(
@@ -117,6 +118,12 @@ def analyse_surface(
     h = np.nan_to_num(height)
     trees_only = np.where(cover.buildings > 0, 0.0, np.where(np.isnan(height), np.nan, h))
     crowns = analyse_crowns(trees_only, cell_m, rgb, None if sun is None else sun[0], tree_boxes)
+    automatic_tops = None
+    if not np.array_equal(cover.buildings > 0, first.buildings > 0):  # buildings corrected
+        found = np.where(first.buildings > 0, 0.0, np.where(np.isnan(height), np.nan, h))
+        automatic_tops = analyse_crowns(
+            found, cell_m, rgb, None if sun is None else sun[0], tree_boxes
+        )  # what the rules found, kept for scoring them (labels_score)
     smooth = local_spread(h, cell_m) < prof.flat_spread_m
     heights = None if by_hand is None else by_hand.heights
     buildings = describe_buildings(cover, height, cell_m, smooth, heights) if prof.buildings else []
@@ -160,6 +167,7 @@ def analyse_surface(
         Outlines(water_labels, water_bodies),
         Outlines(bare_labels, bare_patches),
         None if cover is first else first.classes,
+        automatic_tops,
     )
 
 
