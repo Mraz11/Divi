@@ -60,8 +60,12 @@ async def test_photos_checked_earlier_are_prefilled(user: User, tmp_path: Path) 
     folder = survey_photos(tmp_path)
     STATE.photo_folder = str(folder)
     await user.open("/process")
-    assert value_of(user, "photos-input") == str(folder)
+    assert known(user, "photos") == str(folder)  # given once: one line, not a box to fill again
+    with pytest.raises(AssertionError):
+        user.find(marker="photos-input")
     assert value_of(user, "out-input") == next_to(folder)
+    user.find(marker="photos-change").click()
+    assert value_of(user, "photos-input") == str(folder)
 
 
 async def test_the_computer_check_says_whether_the_job_fits(
@@ -182,7 +186,7 @@ async def test_the_check_screen_leads_here_with_the_photos_filled_in(
     await user.should_see("Make maps from these photos", retries=LONG)
     user.find("Make maps from these photos").click()
     await user.should_see("Start making maps", retries=LONG)
-    await eventually(lambda: value_of(user, "photos-input") == str(folder))
+    await eventually(lambda: known(user, "photos") == str(folder))
 
 
 async def test_an_engine_at_another_address_can_be_given(
@@ -269,3 +273,8 @@ async def test_the_camera_positions_are_checked_first_then_the_maps_made(
     user.find(marker="continue-maps").click()
     await user.should_see("Maps are ready", retries=LONG)
     assert (out / "results" / "odm_orthophoto" / "odm_orthophoto.tif").is_file()
+
+
+def known(user: User, marker: str) -> str:
+    """The folder shown on the folded line of a field the project already knows."""
+    return str(next(iter(user.find(marker=f"{marker}-known").elements)).text)

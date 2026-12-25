@@ -1290,3 +1290,13 @@ Next (0101): fields one by one: outline each plot; its area, % green crop, % yel
 Next (0103): the project remembers its folders, asked once. (0104): misplaced content (cut
 area and what to measure on Make maps, "After landing" on Fly), old names in screen text
 ("step 1 (Plan a flight)"), Next only when the step is ready, the plan map default.
+
+## Patch 0103: a folder given once is not asked for again (2026-12-25)
+
+- `PathField(remembered=True)`: with a value, the box folds into one line (the folder and a
+  Change button, markers `<m>-known`, `<m>-change`); Change opens the box and its hint again.
+- Used for the project's photo folder (Check my photos, Make maps) and maps folder (Make maps:
+  continue a job, Analyse, Export, Map images). New outputs and optional files keep the box.
+- Tests: `tests/ui/test_known_folder.py`; `uihelpers.set_text` presses Change first, as a
+  person would.
+Next (0104): misplaced content, old names in screen text, Next only when ready, plan map default.

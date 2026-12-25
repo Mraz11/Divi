@@ -566,3 +566,7 @@ body .q-btn.bg-negative:not(.disabled):not([disabled]):hover { background: var(-
 .av-phase-step-done::before { content: "\2713  "; color: var(--primary-text); font-weight: 700; }
 .av-phase-step-here { border-color: var(--primary); color: var(--text) !important; font-weight: 600; }
 .av-phase-step:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* ---- a folder the project already knows: one line, the path and a Change button */
+.av-known { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.av-known-path { font-size: 14px; overflow-wrap: anywhere; }

@@ -46,6 +46,7 @@ class FigureControls:
             "Maps folder",
             value=STATE.maps_folder,
             marker="figure-folder",
+            remembered=True,
             hint="The folder that 'Make maps' saved to.",
             on_change=self.load_layers,
         )

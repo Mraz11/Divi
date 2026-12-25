@@ -84,6 +84,7 @@ async def process_page() -> None:
                 "Photo folder",
                 value=STATE.photo_folder,
                 marker="photos",
+                remembered=True,
                 on_change=folder_changed,
                 hint="Use the original photos from your drone.",
             )

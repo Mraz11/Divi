@@ -37,6 +37,7 @@ class ResumeSection:
                 "Results folder of the job",
                 value=STATE.maps_folder,
                 marker="resume",
+                remembered=True,
                 on_change=self.show,
             )
             self.status = ui.label().classes("text-sm").mark("resume-status")

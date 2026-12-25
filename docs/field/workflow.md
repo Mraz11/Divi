@@ -246,7 +246,9 @@ Mac version: on a Mac use WebODM.
 
 Give a project a name on Home ("New project") and it gets a folder of its own in
 `Divi/projects` in your home folder, with a small record (`divi_project.json`) of where its missions,
-photos and maps are. Named projects stay in the list on Home: open one to continue it. The
+photos and maps are. A folder given once (the photos on Check my photos, the maps made on Make
+maps) is not asked for again: later screens show it on one line, with **Change** to pick
+another. Named projects stay in the list on Home: open one to continue it. The
 record holds file paths and dates, never coordinates. Paths inside the project folder are stored relative
 to it, so the folder can be copied to another computer ("Open a project folder").
 

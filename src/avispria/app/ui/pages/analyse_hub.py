@@ -119,6 +119,7 @@ async def analyse_page() -> None:
             "Maps folder",
             value=STATE.maps_folder,
             marker="analyse-folder",
+            remembered=True,
             hint=FOLDER_HINT,
             on_change=lambda: body.refresh(),
         )

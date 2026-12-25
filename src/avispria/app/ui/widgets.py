@@ -153,7 +153,12 @@ async def pick_path(
 
 
 class PathField:
-    """A text box with a Browse button, for a folder or a file."""
+    """A text box with a Browse button, for a folder or a file.
+
+    ``remembered``: a folder the project already knows (its photos, its maps). When it holds a
+    value the box is folded into one line, the folder and a Change button: the person is not
+    asked again for what they gave on an earlier screen.
+    """
 
     def __init__(
         self,
@@ -165,11 +170,25 @@ class PathField:
         hint: str = "",
         on_change: Callable[[], None] | None = None,
         marker: str = "",
+        remembered: bool = False,
     ) -> None:
         self.label, self.directory, self.suffixes = label, directory, suffixes
         self._on_change = on_change
+        folded = remembered and bool(value.strip())
         with ui.column().classes("w-full gap-0"):
-            with ui.row().classes("w-full items-center gap-2 no-wrap"):
+            with ui.row().classes("w-full items-center gap-2 no-wrap av-known") as self.known:
+                ui.icon("folder" if directory else "description").classes("text-lg av-muted")
+                with ui.column().classes("gap-0 grow min-w-0"):
+                    ui.label(label).classes("text-xs av-muted")
+                    self.shown = ui.label(value).classes("av-known-path")
+                change = ui.button("Change", icon="edit", on_click=self.unfold).props(
+                    "flat dense no-caps"
+                )
+                if marker:
+                    self.shown.mark(f"{marker}-known")
+                    change.mark(f"{marker}-change")
+            self.known.set_visibility(folded)
+            with ui.row().classes("w-full items-center gap-2 no-wrap") as self.box:
                 self.input = (
                     ui.input(label, value=value, on_change=self._changed)
                     .classes("grow")
@@ -181,8 +200,17 @@ class PathField:
                 if marker:  # a stable name to find each field by (used by the tests)
                     self.input.mark(f"{marker}-input")
                     browse.mark(f"{marker}-browse")
-            if hint:
-                ui.label(hint).classes("text-xs av-muted")
+            self.box.set_visibility(not folded)
+            self.hint = ui.label(hint).classes("text-xs av-muted") if hint else None
+            if self.hint is not None:
+                self.hint.set_visibility(not folded)
+
+    def unfold(self) -> None:
+        """Show the box again, to give another folder."""
+        self.known.set_visibility(False)
+        self.box.set_visibility(True)
+        if self.hint is not None:
+            self.hint.set_visibility(True)
 
     def _changed(self) -> None:
         raw = self.input.value or ""
@@ -190,6 +218,7 @@ class PathField:
         if cleaned != raw.strip():  # pasted with quotes or as a file:// link: show the real path
             self.input.set_value(cleaned)  # comes back here once, already clean
             return
+        self.shown.set_text(cleaned)
         if self._on_change is not None:
             self._on_change()
 

@@ -66,7 +66,11 @@ async def export_page() -> None:
     with frame("Export"):
         ui.label(ABOUT).classes("text-base")
         folder = PathField(
-            "Maps folder", value=STATE.maps_folder, marker="export-folder", hint=FOLDER_HINT
+            "Maps folder",
+            value=STATE.maps_folder,
+            marker="export-folder",
+            hint=FOLDER_HINT,
+            remembered=True,
         )
         switches: dict[str, ui.switch] = {}
         with ui.card().classes("w-full gap-2").mark("export-parts"):

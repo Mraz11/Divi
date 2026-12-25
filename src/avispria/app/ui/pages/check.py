@@ -104,6 +104,7 @@ async def check_page() -> None:
             value=STATE.photo_folder,
             hint="Use the original files from the drone or its memory card, not edited copies.",
             marker="photos",
+            remembered=True,
         )
         subfolders = ui.switch("Include photos in subfolders (for a whole memory card)")
         with ui.expansion("Use the terrain (optional, for hilly sites)", icon="terrain").classes(

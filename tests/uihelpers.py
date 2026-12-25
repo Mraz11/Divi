@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable
 
 import anyio
@@ -18,7 +19,12 @@ def value_of(user: User, marker: str) -> str:
 
 
 def set_text(user: User, marker: str, text: str) -> None:
-    """Replace a field's text (a plain ``type`` would append to what is there)."""
+    """Replace a field's text (a plain ``type`` would append to what is there). A folder the
+    project already knows is shown folded: press its Change button first, as a person would."""
+    if marker.endswith("-input"):
+        change = f"{marker.removesuffix('-input')}-change"
+        with contextlib.suppress(AssertionError):  # not folded: the box is there already
+            user.find(marker=change).click()
     user.find(marker=marker).clear().type(text)
 
 
