@@ -1326,3 +1326,15 @@ Next (0104): misplaced content, old names in screen text, Next only when ready, 
   row/col. Grid tiles touching a block (over 1 m2) are left out. A block narrower than a tile
   gives a warning. `labels_files.py` holds the COCO dataset and README writers.
 Next (0106): the checked blocks on the editor maps.
+
+## Patch 0106: the checked blocks on the editor maps (2026-12-25)
+
+- `app/checked_areas.py`: `keep_checked` copies a blocks file (KML, KMZ, shapefile, GeoJSON)
+  to `results/edits/checked_areas.geojson`, one feature per polygon (`block`: 1..n, touching
+  blocks stay apart); `checked_file`, `forget_checked`.
+- Shown: `VECTORS["checked"]` (dashed white, not clickable: outlines never take an editor's
+  click now) on the Analyse map and on every analysis page, tree pages included.
+- Given: Analyse tool card "Areas you check in full (for BrODi)" (`checked_card.py`) and
+  `divi labels areas MAPS [FILE] [--forget]`.
+- Used: export and score take the kept blocks when no file is given (`labels score` no longer
+  needs `--reference`). Export numbers test tiles by the file's blocks.

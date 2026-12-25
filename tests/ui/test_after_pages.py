@@ -313,7 +313,7 @@ async def test_the_export_screen_scores_the_automatic_analysis(
     STATE.maps_folder = str(maps)
     await user.open("/export")
     user.find(marker="labels-score-button").click()
-    await user.should_see("Choose the file of the areas you checked", retries=100)
+    await user.should_see("no checked areas: give the file", retries=100)
     set_text(user, "labels-reference-input", str(area_file(tmp_path, (0, 100), (0, 200), "kml")))
     set_text(user, "labels-crowns-input", str(tmp_path / "nowhere.geojson"))
     user.find(marker="labels-score-button").click()

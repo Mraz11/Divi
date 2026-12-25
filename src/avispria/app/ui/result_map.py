@@ -18,6 +18,7 @@ from urllib.parse import quote
 import numpy as np
 from nicegui import run, ui
 
+from avispria.app.checked_areas import CHECKED
 from avispria.app.figure import LayerInfo, layers
 from avispria.app.tiles import STORE
 from avispria.core.landcover import CLASSES
@@ -48,6 +49,11 @@ VECTORS: dict[str, tuple[str, str, dict[str, Any]]] = {
         "Fields",
         "analysis/fields.geojson",
         {"color": "#F5F0E1", "weight": 1.4, "fill": False},
+    ),
+    "checked": (
+        "Checked areas",
+        CHECKED,
+        {"color": "#FFFFFF", "weight": 2.5, "dashArray": "8 6", "fill": False},
     ),
     "bare_land": (
         "Bare land",
@@ -204,7 +210,8 @@ class ResultMap:
             data = json.loads((self.results / rel).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return
-        self.outlines[key] = self.map.generic_layer(name="geoJSON", args=[data, {"style": style}])
+        options = {"style": style, "interactive": False}  # never in the way of an editor's click
+        self.outlines[key] = self.map.generic_layer(name="geoJSON", args=[data, options])
 
     def shapes(self, name: str, data: Mapping[str, Any] | None, style: Mapping[str, Any]) -> None:
         """Draw (or replace, or with None remove) a GeoJSON layer of an editor's shapes."""

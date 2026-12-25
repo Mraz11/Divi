@@ -42,6 +42,7 @@ from avispria.adapters import safe_write
 from avispria.adapters.area_file import area_from_file, read_area_file
 from avispria.app import corrections
 from avispria.app.canopy_workflow import CANOPY_DIR
+from avispria.app.checked_areas import checked_file
 from avispria.app.edits import TREES, EditFile
 from avispria.app.labels_export import SCORES
 from avispria.app.labels_sources import features, to_map_shape
@@ -187,10 +188,17 @@ def _area_scores(results: Path, area: Any, to_map: Transformer, say: Say) -> dic
 
 
 def score_rules(
-    results: Path, out: Path, *, reference: Path, crowns: Path | None = None
+    results: Path, out: Path, *, reference: Path | None = None, crowns: Path | None = None
 ) -> ScoreOutcome:
-    """Score the automatic analysis of ``results`` in the areas of ``reference``; the scores go
-    to ``out`` (``scores.json``, and ``scores.md`` as tables)."""
+    """Score the automatic analysis of ``results`` in the areas of ``reference`` (default: the
+    blocks kept with the maps); the scores go to ``out`` (``scores.json``, and ``scores.md``
+    as tables)."""
+    reference = reference or checked_file(results)
+    if reference is None:
+        raise ScoreError(
+            "no checked areas: give the file of the blocks you checked in full (Analyse, "
+            "'Areas you check in full', or divi labels areas)"
+        )
     cover = results / ANALYSIS_DIR / "landcover.tif"
     if not cover.is_file():
         raise ScoreError("no land cover: run the analyses first")

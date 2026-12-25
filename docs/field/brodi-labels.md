@@ -29,6 +29,15 @@ Categories (their ids never change): 1 tree, 2 building (things); 3 road, 4 pave
 6 cropland, 7 grass, 8 shrub, 9 bare soil, 10 green roof, 11 other tall (areas). Dīvi does not
 tell crops from grass, so its tiles are not labelled for cropland.
 
+## The blocks you check in full
+
+Give the file of your blocks once, before checking: **Analyse → Areas you check in full (for
+BrODi)**, or `divi labels areas <maps folder> blocks.kml`. Dīvi keeps them with the maps
+(`results/edits/checked_areas.geojson`, each polygon a block of its own) and draws them as
+dashed white outlines on every editor map, so you can see where everything must be corrected.
+The training data and the score use them when no other file is given (`--forget` or **Forget
+them** drops them).
+
 ## Splits and the test set
 
 - **Test:** whole tiles laid over each of the *areas you checked in full by hand* (a KML, KMZ,

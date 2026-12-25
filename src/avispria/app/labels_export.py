@@ -48,8 +48,9 @@ from shapely.geometry import box, mapping
 from shapely.strtree import STRtree
 
 from avispria.adapters import overviews
-from avispria.adapters.area_file import area_from_file
+from avispria.adapters.area_file import read_area_file
 from avispria.adapters.safe_write import saving
+from avispria.app.checked_areas import checked_file
 from avispria.app.edits import EditFile
 from avispria.app.figure import LAYERS
 from avispria.app.labels_files import dataset, readme
@@ -200,10 +201,11 @@ def export_labels(
     for step in EditFile(results, LANDCOVER).steps:
         if step.get("kind") == "paint" and len(step.get("ring") or []) >= 3:
             hand_areas.append(shapely.Polygon([to_map.transform(a, b) for a, b in step["ring"]]))
-    checked = None
+    checked, blocks = None, []
+    reference = reference or checked_file(results)  # the blocks kept with the maps
     if reference is not None:
-        area, _ = area_from_file(reference)
-        checked = to_map_shape(mapping(area), to_map)
+        blocks = [to_map_shape(mapping(p), to_map) for p in read_area_file(reference).polygons]
+        checked = shapely.union_all(blocks)  # touching blocks stay apart in ``blocks``
     _clean(out)
     for part in PARTS:
         (out / part).mkdir(parents=True, exist_ok=True)
@@ -314,7 +316,6 @@ def export_labels(
             next_note += 1
         next_image += 1
 
-    blocks = [] if checked is None else list(getattr(checked, "geoms", [checked]))
     with stack:
         for row in range(rows):
             if progress is not None:

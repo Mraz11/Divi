@@ -185,9 +185,7 @@ def _file(text: str, what: str) -> Path | None:
 def run_score_job(folder_text: str, reference_text: str, crowns_text: str) -> ScoreOutcome:
     """Dīvi's automatic analysis scored in the areas checked by hand (app/labels_score.py)."""
     folder = maps_folder(folder_text)
-    reference = _file(reference_text, "checked areas")
-    if reference is None:
-        raise AfterError("Choose the file of the areas you checked in full by hand first.")
+    reference = _file(reference_text, "checked areas")  # None: the blocks kept with the maps
     crowns = _file(crowns_text, "crowns drawn by hand")
     try:
         return score_rules(folder / "results", folder / LABELS_DIR, reference=reference,

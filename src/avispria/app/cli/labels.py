@@ -12,6 +12,7 @@ from typing import Annotated
 import typer
 
 from avispria.adapters.area_file import AreaFileError
+from avispria.app.checked_areas import CHECKED, checked_file, forget_checked, keep_checked
 from avispria.app.cli._base import app
 from avispria.app.labels_export import LABELS_DIR, LabelsError, export_labels
 from avispria.app.labels_score import SCORES_JSON, ScoreError, score_rules
@@ -55,7 +56,7 @@ def export(
             exists=True,
             dir_okay=False,
             help="The areas you checked in full by hand (KML, KMZ, shapefile, GeoJSON): "
-            "the test set, never trained on",
+            "the test set, never trained on; default: the ones kept with the maps",
         ),
     ] = None,
 ) -> None:
@@ -80,6 +81,36 @@ def export(
         said = ", ".join(f"{n} {src}" for src, n in sorted(found.items())) or "none"
         typer.echo(f"  {name} outlines: {said}")
     _print(done.problems)
+
+
+@labels.command("areas")
+def areas(
+    maps: Annotated[
+        Path, typer.Argument(exists=True, file_okay=False, help="Maps folder (or its results)")
+    ],
+    blocks: Annotated[
+        Path | None,
+        typer.Argument(
+            exists=True, dir_okay=False, help="The blocks you check in full (KML, KMZ, ...)"
+        ),
+    ] = None,
+    forget: Annotated[bool, typer.Option("--forget", help="Forget the kept blocks")] = False,
+) -> None:
+    """Keep the blocks you check in full with the maps: shown on the editor maps, and used by
+    the export of training data and by the score."""
+    results = results_of(maps)
+    if forget:
+        forget_checked(results)
+        typer.echo("The checked areas are forgotten.")
+        return
+    if blocks is None:
+        kept = checked_file(results)
+        raise _fail(f"checked areas kept: {kept}" if kept else "no checked areas kept: give a file")
+    try:
+        count = keep_checked(results, blocks)
+    except AreaFileError as exc:
+        raise _fail(str(exc)) from exc
+    typer.echo(f"{count} checked areas kept with the maps ({results / CHECKED}).")
 
 
 @labels.command("check")
@@ -111,13 +142,14 @@ def score(
         Path, typer.Argument(exists=True, file_okay=False, help="Maps folder (or its results)")
     ],
     reference: Annotated[
-        Path,
+        Path | None,
         typer.Option(
             exists=True,
             dir_okay=False,
-            help="The areas you checked in full by hand (KML, KMZ, shapefile, GeoJSON)",
+            help="The areas you checked in full by hand (KML, KMZ, shapefile, GeoJSON); "
+            "default: the ones kept with the maps (divi labels areas)",
         ),
-    ],
+    ] = None,
     crowns: Annotated[
         Path | None,
         typer.Option(

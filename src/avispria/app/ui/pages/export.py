@@ -147,7 +147,9 @@ def labels_card(folder: PathField) -> None:
             suffixes=AREA_SUFFIXES,
             marker="labels-reference",
             hint="A KML, KMZ, shapefile or GeoJSON of the areas where you corrected every tree, "
-            "building and area in Dīvi's editors: they become the test set, never trained on.",
+            "building and area in Dīvi's editors: they become the test set, never trained on. "
+            "Leave it empty to use the blocks kept with the maps (Analyse, Areas you check in "
+            "full).",
         )
         button = (
             ui.button("Write training data", icon="table_rows")

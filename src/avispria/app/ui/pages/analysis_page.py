@@ -250,6 +250,7 @@ async def analysis_page(key: str) -> None:
         with ui.element("div").classes("w-full av-hub"):
             with ui.column().classes("av-hub-map gap-2"):
                 outlines = [v for v in analysis.vectors if v in VECTORS and not trees]
+                outlines.append("checked")  # the blocks being checked in full, on every page
                 rmap = ResultMap(
                     folder,
                     offer=analysis.layers or ("orthophoto",),
