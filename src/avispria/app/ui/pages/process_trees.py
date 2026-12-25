@@ -17,6 +17,7 @@ from avispria.adapters import tree_detector
 from avispria.adapters.area_file import SUFFIXES as AREA_SUFFIXES
 from avispria.app.inventory_workflow import TreeInputs
 from avispria.app.ui.pages.plan_form_parts import number, select_fit
+from avispria.app.ui.state import STATE
 from avispria.app.ui.widgets import PathField
 from avispria.core.biomass import BiomassInputs
 from avispria.core.ground_sources import KIND_TEXT, OUTSIDE_KINDS
@@ -123,8 +124,21 @@ CLIP_HELP = (
 )
 
 
+def planned_area() -> Path | None:
+    """The area of the last flight plan, kept beside its missions (plan_job): KML, else
+    GeoJSON."""
+    if not STATE.last_plan_files:
+        return None
+    folder = Path(STATE.last_plan_files[0]).parent
+    return next(
+        (p for p in (folder / "survey_area.kml", folder / "survey_area.geojson") if p.is_file()),
+        None,
+    )
+
+
 class ClipSection:
-    """Extract by mask: the area to cut the stitched maps to, and a buffer."""
+    """Extract by mask: the area to cut the stitched maps to (the flight plan's, at a click),
+    and a buffer."""
 
     def __init__(self, opened: bool = False) -> None:
         with (
@@ -137,6 +151,13 @@ class ClipSection:
             self.file = PathField(
                 "Area to cut by", directory=False, suffixes=AREA_SUFFIXES, marker="clip"
             )
+            planned = planned_area()
+            if planned is not None:
+                ui.button(
+                    "Use the area of my flight plan",
+                    icon="map",
+                    on_click=lambda: self.file.set(str(planned)),
+                ).props("flat dense no-caps").mark("clip-planned").tooltip(str(planned))
             self.buffer = number(
                 "Widen it by (m)", 0.0, "clip-buffer", "w-48", min=0, max=5000, step=1
             )

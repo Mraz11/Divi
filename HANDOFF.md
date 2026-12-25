@@ -1338,3 +1338,12 @@ Next (0106): the checked blocks on the editor maps.
   `divi labels areas MAPS [FILE] [--forget]`.
 - Used: export and score take the kept blocks when no file is given (`labels score` no longer
   needs `--reference`). Export numbers test tiles by the file's blocks.
+
+## Patch 0107: the planned area, kept and used to cut (2026-12-25)
+
+- Every plan from the screen keeps its area as `survey_area.kml` (new, `write_area_kml`) beside
+  `survey_area.geojson` and the missions. The mission .kmz holds only waypoints; choosing one as
+  an area now says to use survey_area.kml from the same folder.
+- Cut card (Analyse, Study area; Make maps no longer has it): "Use the area of my flight plan"
+  (`clip-planned`) when the last plan's folder holds the area (`process_trees.planned_area`).
+Next (0108): the farm profile made real (summary, per-field states, weak patches).

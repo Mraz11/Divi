@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Steps 5 to 7 on their own: analyse (with its tools), export and report on existing maps."""
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -26,7 +27,7 @@ from avispria.app.ui.after_job import (
 )
 from avispria.app.ui.state import STATE
 from forestscene import N, area_file, scene
-from uihelpers import set_text
+from uihelpers import set_text, value_of
 
 pytestmark = [pytest.mark.anyio, pytest.mark.nicegui_main_file("tests/ui/ui_main.py")]
 runner = CliRunner()
@@ -103,6 +104,27 @@ def test_making_the_report_finishes_the_report_engine(tmp_path: Path, maps: Path
     assert path == maps / RECORD_FILE and "<h1>Recorded</h1>" in text
     assert "Maps made" in text and "Nothing has been measured yet" in text
     assert "report" in load_project(made.folder).engines and projects.state_of("report").done
+
+
+async def test_the_cut_offers_the_area_of_the_flight_plan(
+    user: User, tmp_path: Path, maps: Path
+) -> None:
+    planned = tmp_path / "plan"
+    planned.mkdir()
+    shutil.copy(area_file(tmp_path, (40, 160), (20, 120), "kml"), planned / "survey_area.kml")
+    (planned / "survey.kmz").write_bytes(b"mission")
+    STATE.maps_folder = str(maps)
+    await user.open("/analyse")
+    await user.should_see("Study area: cut the maps", retries=100)
+    with pytest.raises(AssertionError):
+        user.find(marker="clip-planned")  # no plan made yet
+    STATE.last_plan_files = [str(planned / "survey.kmz")]
+    await user.open("/analyse")
+    await user.should_see("Study area: cut the maps", retries=100)
+    user.find(marker="clip-planned").click()
+    assert value_of(user, "clip-input") == str(planned / "survey_area.kml")
+    user.find(marker="cut-button").click()
+    await user.should_see("Study area: the maps are cut", retries=200)
 
 
 async def test_the_study_area_tool_cuts_and_undoes(user: User, tmp_path: Path, maps: Path) -> None:

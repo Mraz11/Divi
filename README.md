@@ -214,7 +214,7 @@ The same features are available as commands. `uv run divi --help` lists them, an
 
 | Command | What it does |
 |---|---|
-| `plan` | Plan a survey and write DJI Fly mission files, an RC spot-check sheet and a report. |
+| `plan` | Plan a survey and write DJI Fly mission files, an RC spot-check sheet, a report, and the survey area (`survey_area.kml`, `.geojson`). |
 | `qa` | Check overlap, coverage, blur, gimbal angle, altitude and timing of survey photos. |
 | `process` | Check and process a photo folder into maps (with Dīvi's engine, or WebODM), with a provenance record. |
 | `analyse` | Land cover, trees, buildings, rooftop greenery, roads, street trees and green numbers from the results of `process`, for a forest, farm or town (done automatically after processing). See [the analysis guide](docs/field/analysis.md). |

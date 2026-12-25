@@ -20,6 +20,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape
 
 import numpy as np
 import shapely
@@ -29,6 +30,7 @@ from shapely.geometry import LinearRing, MultiPolygon, Polygon, shape
 from shapely.ops import unary_union
 
 from avispria.adapters.safe_files import UnsafeFile, check_size, parse_xml, read_members
+from avispria.adapters.safe_write import saving
 from avispria.core.geometry import LocalFrame
 
 SUFFIXES = (".kml", ".kmz", ".shp", ".zip", ".geojson", ".json")
@@ -245,10 +247,32 @@ def read_area_file(path: Path) -> AreaFile:
     )
     if not polygons:
         raise AreaFileError(
-            "it has no area (polygon) in it. A DJI Fly mission file has only waypoints: draw the "
-            "area instead, or use a file with the area's outline"
+            "it has no area (polygon) in it. A DJI Fly mission file has only waypoints: use "
+            "survey_area.kml (or .geojson) from the same folder, where Dīvi keeps the planned "
+            "area, or draw the area"
         )
     return AreaFile(polygons, result.notes)
+
+
+def write_area_kml(path: Path, area: Polygon, name: str) -> None:
+    """The area as a KML file (longitude, latitude), for Google Earth, QGIS and Dīvi's cut."""
+
+    def ring(coords: Any) -> str:
+        return " ".join(f"{x:.8f},{y:.8f}" for x, y, *_ in coords)
+
+    holes = "".join(
+        f"<innerBoundaryIs><LinearRing><coordinates>{ring(r.coords)}</coordinates>"
+        "</LinearRing></innerBoundaryIs>"
+        for r in area.interiors
+    )
+    text = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">'
+        f"<Document><Placemark><name>{escape(name)}</name><Polygon><outerBoundaryIs><LinearRing>"
+        f"<coordinates>{ring(area.exterior.coords)}</coordinates></LinearRing></outerBoundaryIs>"
+        f"{holes}</Polygon></Placemark></Document></kml>\n"
+    )
+    with saving(path) as part:
+        part.write_text(text, encoding="utf-8")
 
 
 def area_from_file(path: Path, buffer_m: float = 0.0) -> tuple[Polygon | MultiPolygon, AreaFile]:

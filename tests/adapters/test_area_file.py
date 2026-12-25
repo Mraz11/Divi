@@ -18,6 +18,7 @@ from avispria.adapters.area_file import (
     area_from_file,
     read_area_file,
     shp_polygons,
+    write_area_kml,
 )
 from avispria.core.geometry import LocalFrame
 
@@ -122,8 +123,20 @@ def test_a_dji_mission_has_no_area(tmp_path: Path) -> None:
         z.writestr(
             "wpmz/template.kml", '<kml xmlns="http://www.opengis.net/kml/2.2"><Point/></kml>'
         )
-    with pytest.raises(AreaFileError, match="only waypoints"):
+    with pytest.raises(AreaFileError, match="only waypoints") as said:
         read_area_file(tmp_path / "mission.kmz")
+    assert "survey_area.kml" in str(said.value)  # where Dīvi keeps the planned area
+
+
+def test_an_area_written_as_kml_reads_back_the_same(tmp_path: Path) -> None:
+    ring = [(90.0, 23.0), (90.001, 23.0), (90.001, 23.001), (90.0, 23.001), (90.0, 23.0)]
+    hole = [(90.0004, 23.0004), (90.0006, 23.0004), (90.0006, 23.0006), (90.0004, 23.0004)]
+    area = Polygon(ring, [hole])
+    path = tmp_path / "survey_area.kml"
+    write_area_kml(path, area, "Survey area")
+    (back,) = read_area_file(path).polygons
+    assert back.equals_exact(area, 1e-7)
+    assert "<name>Survey area</name>" in path.read_text("utf-8")
 
 
 def test_geojson_multipolygons_and_a_buffer(tmp_path: Path) -> None:

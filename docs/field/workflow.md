@@ -220,6 +220,9 @@ again*. **Analyse** then shows everything in one place:
     afterwards; each page says how many corrections found nothing at their place (a felled tree,
     a demolished shed). Undo on a page takes the copy back.
 - **Study area** (a tool): cut the maps to your study area so every number is about that area only.
+  **Use the area of my flight plan** fills in the area you planned: every plan keeps it beside its
+  missions as `survey_area.kml` and `survey_area.geojson` (the mission `.kmz` files hold only
+  waypoints, not the area).
   The uncut maps are kept and the cut can be undone. The analyses are then out of date until you
   run them again.
 - **Run the analyses again** (a tool): after a cut, or with a better ground model, trees measured on

@@ -19,6 +19,7 @@ def test_a_form_with_numbers_becomes_flyable_missions(plan_form: PlanForm, tmp_p
     assert result.outputs is not None and not result.blocked
     out = Path(plan_form.out_dir)
     assert (out / "survey_area.geojson").is_file()  # the rectangle is kept with the plan
+    assert (out / "survey_area.kml").is_file()  # also for Google Earth, QGIS and cutting maps
     kmz = sorted(out.glob("*.kmz"))
     assert kmz and all(lint_kmz(p.read_bytes(), LintLimits(max_speed_ms=12.0)) == [] for p in kmz)
     assert (out / "plan_report.json").is_file()

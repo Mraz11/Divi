@@ -18,7 +18,7 @@ from shapely.geometry import MultiPolygon, Polygon, mapping
 
 from avispria.adapters import safe_write
 from avispria.adapters.area_file import SUFFIXES as AREA_SUFFIXES
-from avispria.adapters.area_file import AreaFileError, area_from_file
+from avispria.adapters.area_file import AreaFileError, area_from_file, write_area_kml
 from avispria.adapters.profiles import APP_TEXT, DroneProfile, load_profiles
 from avispria.app.ui.inputs import parse_latlon_text, parse_shutter_text
 from avispria.app.workflow import PlanBlockedError, PlanOptions, PlanOutputs, run_plan
@@ -225,6 +225,7 @@ def build_inputs(form: PlanForm, profiles: dict[str, DroneProfile] | None = None
         out_dir.mkdir(parents=True, exist_ok=True)
         aoi_file = out_dir / "survey_area.geojson"
         safe_write.write_text(aoi_file, json.dumps(mapping(polygon)))
+        write_area_kml(out_dir / "survey_area.kml", polygon, f"{form.name}: survey area")
     wants_resolution = form.target_kind == "resolution"
     options = PlanOptions(
         takeoff_lat=takeoff_lat,
