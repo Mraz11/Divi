@@ -41,6 +41,10 @@ def change_numbers(surface: Record | None) -> list[tuple[str, str, str]]:
         ("Trees lost", _m2(t.get("trees_lost_m2")), "tree then, not now, and lower"),
         ("Trees gained", _m2(t.get("trees_gained_m2")), "tree now, not then, and higher"),
     ]  # fmt: skip
+    for w in found.get("water_levels") or []:
+        verdict = "beyond the noise" if w["beyond_noise"] else "within the noise"
+        note = f"{w['kind']}; read off its bank in each flight; {verdict}"
+        rows.append((f"Water level, body {w['body']}", f"{w['change_m']:+.2f} m", note))
     colour = found.get("colour") or {}
     if colour.get("note"):
         rows.append(("Colours", "not compared", str(colour["note"])))

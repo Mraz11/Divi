@@ -26,6 +26,8 @@ from avispria.app.labels_sources import results_of
 from avispria.core import change as C
 from avispria.core import colour_match as M
 from avispria.core import landcover as lc
+from avispria.core import waterbodies as W
+from avispria.core.water_level import level_change
 
 CHANGE_DIR = "analysis/change"
 COLOURS = {C.RAISED: (40, 110, 220), C.LOWERED: (220, 70, 40)}
@@ -96,9 +98,28 @@ def run_change(results: Path, earlier: Path) -> dict[str, Any]:
         "lowered_m3": round(change.lowered_m3, 1),
         "transitions": C.transitions(classes_then, maps.classes, change.dz, cell),
         "colour": colour,
+        "water_levels": _levels(maps, before, a, classes_then),
         "method": "lined up on unchanging ground, changes beyond 1.96 x the spread left there "
         "(core/change.py)",
     }
+
+
+def _levels(maps: D.Maps, before: np.ndarray, a: C.Alignment,
+            classes_then: np.ndarray) -> list[dict[str, Any]]:  # fmt: skip
+    """Each body of water's level then and now, read off its own bank in each flight."""
+    if maps.dsm is None:
+        return []
+    cell = abs(maps.grid.a)
+    aligned = C.moved(before, a.shift_rows, a.shift_cols) + a.dz_m
+    found = []
+    bodies = W.water_bodies(maps.classes, maps.height, cell)
+    for body in bodies.bodies:
+        water = (bodies.labels == body.id) & (maps.classes == lc.WATER)
+        moved_by = level_change(maps.dsm, aligned, water, maps.classes, classes_then, cell,
+                                a.lod_m)  # fmt: skip
+        if moved_by is not None:
+            found.append({"body": body.id, "kind": body.kind, **asdict(moved_by)})
+    return found
 
 
 PLANTS = (lc.GRASS, lc.SHRUB, lc.TREE)
@@ -163,6 +184,10 @@ def describe_change(found: dict[str, Any]) -> list[str]:
         f"{t['land_to_water_m2']:,.0f} m2",
         f"Trees lost: {t['trees_lost_m2']:,.0f} m2; trees gained: {t['trees_gained_m2']:,.0f} m2",
     ]
+    for w in found.get("water_levels") or []:
+        verdict = "beyond the noise" if w["beyond_noise"] else "within the noise"
+        lines.append(f"Water body {w['body']} ({w['kind']}): level {w['change_m']:+.2f} m since "
+                     f"then ({verdict})")  # fmt: skip
     colour = found.get("colour") or {}
     if colour.get("note"):
         lines.append(str(colour["note"]))

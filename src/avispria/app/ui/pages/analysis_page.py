@@ -93,6 +93,7 @@ TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each
         "Chars",
         "Mean equivalent width",
         "Narrows",
+        "Water level",
         "Banks",
     ),
     "landcover": ("All green", "Sealed", "Tree canopy", "Confidence"),

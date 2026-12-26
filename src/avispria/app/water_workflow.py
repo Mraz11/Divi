@@ -20,11 +20,14 @@ from pyproj import Transformer
 from avispria.adapters import safe_write
 from avispria.app import drawn_areas as D
 from avispria.app.map_files import write_outlines
+from avispria.app.paths import provenance_file
+from avispria.core import landcover as lc
 from avispria.core import waterbodies as W
+from avispria.core.water_level import water_level
 
 ANALYSIS_DIR = "analysis"
 GEOJSON, TABLE, WIDTHS = "water_bodies.geojson", "water_bodies.csv", "river_widths.geojson"
-COLUMNS = tuple(W.WaterBody.__dataclass_fields__)
+COLUMNS = (*W.WaterBody.__dataclass_fields__, "level_m", "level_spread_m")
 
 
 class WaterError(ValueError):
@@ -38,7 +41,7 @@ def run_water(results: Path) -> dict[str, Any]:
     if maps is None:
         raise WaterError("water needs the land cover and the orthophoto: run the analyses first")
     found = W.water_bodies(maps.classes, maps.height, abs(maps.grid.a))
-    rows = {b.id: asdict(b) for b in found.bodies}
+    rows = {b.id: asdict(b) | _level(maps, found.labels == b.id) for b in found.bodies}
     write_outlines(found.labels, rows, maps.grid, maps.crs, out / GEOJSON)
     table = io.StringIO()
     writer = csv.writer(table, lineterminator="\n")
@@ -67,13 +70,36 @@ def run_water(results: Path) -> dict[str, Any]:
             (b.width_p10_m for b in rivers if b.width_p10_m is not None), default=None
         ),
         "stations": len(found.transects),
+        "levels": sum(1 for r in rows.values() if r["level_m"] is not None),
+        "levels_date": _flight_day(results),
         "shoreline_km": round(shore / 1000, 2) if found.bodies else 0,
         "trees_10_pct": along("trees_10_pct"),
         "green_30_pct": along("green_30_pct"),
         "built_30_pct": along("built_30_pct"),
         "method": "open water and what it holds, banks within 10 and 30 m, rivers measured "
-        f"across every {W.STATION_M:.0f} m (core/waterbodies.py); no depth, no water level",
+        f"across every {W.STATION_M:.0f} m (core/waterbodies.py); the level read off the foot "
+        "of the bank, in the drone's height reference (core/water_level.py); no depth",
     }
+
+
+def _level(maps: D.Maps, body: Any) -> dict[str, Any]:
+    """The body's level off its bank (none without a surface model or open bank)."""
+    found = None
+    if maps.dsm is not None:
+        open_water = body & (maps.classes == lc.WATER)
+        found = water_level(maps.dsm, open_water, maps.classes, abs(maps.grid.a))
+    if found is None:
+        return {"level_m": None, "level_spread_m": None}
+    return {"level_m": found.level_m, "level_spread_m": found.spread_m}
+
+
+def _flight_day(results: Path) -> str | None:
+    try:
+        record = json.loads(provenance_file(results.parent).read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    day = (record.get("sun") or {}).get("local_date") if isinstance(record, dict) else None
+    return str(day) if day else None
 
 
 def _write_widths(transects: list[W.Transect], grid: Any, crs: Any, path: Path) -> None:

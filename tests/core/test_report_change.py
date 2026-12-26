@@ -7,6 +7,9 @@ from report_change_data import COMPARED
 def test_the_change_numbers_name_what_rose_fell_and_turned() -> None:
     rows = {what: (value, note) for what, value, note in change_numbers({"change": COMPARED})}
     assert rows["Raised"][0] == "820 m² (1,650 m³)" and "0.12 m" in rows["Raised"][1]
+    assert (
+        rows["Water level, body 1"][0] == "+0.50 m" and "beyond" in rows["Water level, body 1"][1]
+    )
     assert rows["Water to land"][0] == "300 m²" and rows["Trees gained"][0] == "610 m²"
     assert (
         rows["Plants greener"][0] == "2,400 m²" and "not a diagnosis" in rows["Plants greener"][1]

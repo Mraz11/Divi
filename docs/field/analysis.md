@@ -164,8 +164,18 @@ any surface and keeps its small roughness. Set on test data; not yet on a real g
 Glare and grey water over a matched surface can still be missed: correct them with the land
 cover brush, then apply.
 
-Not measured: depth (photogrammetry does not see through water) and the water's own height
-(the smooth surface gives the matching nothing to hold).
+**Water level** (`level_m`, `level_spread_m` in `water_bodies.csv`; the summary's
+`levels_date` is the flight day): the water itself cannot be measured (the moving, mirror-like
+surface gives the matching nothing to hold), but the open bank beside it can, and where it meets
+the water it is at the water's level. So the level is the median height of the bare soil, grass
+or paving within 0.6 m of the water; trees, buildings and reeds over the edge are left out (no
+open bank: no level). On steep banks it reads a little high. It is in the drone's height
+reference, off by a metre or more between flights: a stamp for this flight, not a gauge. Compare
+two flights with **Compare with an earlier flight**, which lines them up first: each body's level
+is read off its own bank in each flight and the change counts only beyond the level of detection
+(the report lists it).
+
+Not measured: depth (photogrammetry does not see through water).
 
 ## Change since an earlier flight
 

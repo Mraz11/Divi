@@ -213,6 +213,11 @@ def water_tiles(waters: Mapping[str, Any]) -> list[Tile]:
         Tile("Mean equivalent width", "-" if width is None else f"{width:.0f} m",
              "the widest river or canal: its area over half its shoreline; chars and side "
              "channels bias it"),
+        Tile("Water level", f"{waters.get('levels', 0)}",
+             "bodies with a level read off the foot of their open bank"
+             + (f", flown {waters['levels_date']}" if waters.get("levels_date") else "")
+             + "; the drone's height reference, metres off between flights: compare two "
+             "flights with the Analyse tool, which lines them up first"),
         Tile("Narrows", "-" if narrow is None else f"{narrow:.0f} m",
              f"measured across, bank to bank, at {waters.get('stations', 0)} places every 20 m "
              "(dashed white lines); chars count as river; the narrowest tenth of the river is "

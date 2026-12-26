@@ -14,6 +14,7 @@ from typer.testing import CliRunner
 
 from avispria.app.change_workflow import CHANGE_DIR, ChangeError, run_change, save_change
 from avispria.app.cli import app
+from avispria.core import landcover as lc
 from changescene import two_flights
 
 runner = CliRunner()
@@ -66,3 +67,20 @@ def test_the_greenness_change_layer_says_it_is_not_a_diagnosis() -> None:
 
     info = LAYERS["greenness_change"]
     assert info.centred and "alike" in info.low_text and "alike" in info.high_text
+
+
+def test_a_pond_that_rose_since_the_earlier_flight_is_found(tmp_path: Path) -> None:
+    root, earlier = two_flights(tmp_path)
+    for results in (root, earlier / "results"):
+        with rasterio.open(results / "analysis" / "landcover.tif", "r+") as dst:
+            classes = dst.read(1)
+            classes[150:190, 150:190] = lc.GRASS  # open banks
+            classes[155:185, 155:185] = lc.WATER  # a pond
+            dst.write(classes, 1)
+    with rasterio.open(earlier / "results" / "odm_dem" / "dsm.tif", "r+") as dst:
+        dsm = dst.read(1)
+        dsm[150:190, 150:190] -= 0.8  # the water and its bank's foot lower then
+        dst.write(dsm, 1)
+    found = run_change(root, earlier)
+    (pond,) = found["water_levels"]
+    assert pond["change_m"] == pytest.approx(0.8, abs=0.15) and pond["beyond_noise"]

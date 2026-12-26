@@ -15,6 +15,16 @@ COMPARED = {
         "trees_lost_m2": 0.0,
         "trees_gained_m2": 610.0,
     },
+    "water_levels": [
+        {
+            "body": 1,
+            "kind": "pond or lake",
+            "now_m": 4.7,
+            "then_m": 4.2,
+            "change_m": 0.5,
+            "beyond_noise": True,
+        },
+    ],
     "colour": {
         "match": {"ok": True, "r2": [0.95, 0.97, 0.93], "note": "colours matched"},
         "lod_points": 1.8,

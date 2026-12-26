@@ -1528,3 +1528,10 @@ Next: tilted passes in the planner and a ground-support confidence layer.
 - `planting.places_to_plant(shade=)`: shade rank replaces road/building as the main term;
   `Spot.shade_m2h`. `run_planting(results, record)` from the flight day (`day_suns`); CSV column
   `shade_m2h`; summary `shade_used`, `shade_hours`; tile says what places are ranked by.
+
+## Patch 0125: water level off the bank's foot (2026-12-26)
+
+- `core/water_level.py`: `water_level` (median DSM of open bank within 0.6 m of the water, 20
+  cells needed), `level_change` (each flight's own bank; the earlier surface lined up first).
+- Water: CSV `level_m`, `level_spread_m`; summary `levels`, `levels_date`; tile "Water level".
+- Change: summary `water_levels` per body (now, then, change, beyond_noise); report rows.

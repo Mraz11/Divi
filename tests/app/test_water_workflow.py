@@ -64,3 +64,20 @@ def test_other_profiles_have_no_water_page(tmp_path: Path) -> None:
     run_analysis(root, "forest")
     assert "water_bodies" not in summary_of(root)
     assert "water" not in {c.analysis.key for c in overview(root.parent).cards}
+
+
+def test_each_body_of_water_gets_its_level_stamped_with_the_flight_day(tmp_path: Path) -> None:
+    root, _ = scene(tmp_path)
+    run_analysis(root, "water")
+    with rasterio.open(root / "analysis" / "landcover.tif", "r+") as dst:
+        classes = dst.read(1)
+        classes[76:124, :] = lc.GRASS  # open banks
+        classes[80:120, :] = lc.WATER  # a river across the map
+        dst.write(classes, 1)
+    sun = {"elevation_deg": 40, "azimuth_deg": 160, "local_date": "2026-12-20", "utc_offset_h": 6}
+    (root.parent / "divi_provenance.json").write_text(json.dumps({"sun": sun}), "utf-8")
+    found = run_water(root)
+    assert found["levels_date"] == "2026-12-20" and found["levels"] >= 1
+    with (root / "analysis" / "water_bodies.csv").open(encoding="utf-8") as f:
+        row = next(csv.DictReader(f))
+    assert row["level_m"] != "" and float(row["level_spread_m"]) >= 0
