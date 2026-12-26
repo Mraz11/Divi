@@ -121,8 +121,9 @@ def field_tiles(fields: Mapping[str, Any]) -> list[Tile]:
     ]
 
 
-def town_tiles(zones: Mapping[str, Any]) -> list[Tile]:
-    """The whole town read as one (app/zones_workflow.py), and its zones once drawn."""
+def town_tiles(zones: Mapping[str, Any], planting: Mapping[str, Any]) -> list[Tile]:
+    """The whole town read as one (app/zones_workflow.py), its places to plant
+    (app/planting_workflow.py), and its zones once drawn."""
     town = zones.get("town") or {}
     if not town:
         return []
@@ -136,6 +137,13 @@ def town_tiles(zones: Mapping[str, Any]) -> list[Tile]:
         Tile("Buildings", f"{town.get('buildings_pct', 0):.0f}%",
              "of the map under roofs" + ("" if height is None else f"; median {height:.0f} m")),
     ]  # fmt: skip
+    if planting:
+        tiles.append(Tile(
+            "Places to plant", f"{planting.get('places', 0)}",
+            f"{planting.get('by_road', 0)} by roads, {planting.get('near_buildings', 0)} near "
+            f"buildings, {planting.get('paved', 0)} on paving (a pit); hottest first. Check for "
+            "pipes, cables and ownership on the ground",
+        ))  # fmt: skip
     if zones.get("error") or zones.get("note"):
         return [*tiles, Tile("Zones", "-", str(zones.get("error") or zones.get("note")))]
     return [

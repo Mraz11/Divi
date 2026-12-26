@@ -22,13 +22,15 @@ import rasterio
 from avispria.adapters import safe_write
 from avispria.adapters.area_file import AreaFileError
 from avispria.app import drawn_areas as D
+from avispria.app.planting_workflow import places_in
 from avispria.core import zones as Z
 
 ANALYSIS_DIR = "analysis"
 ZONES = "zones"  # the edit file of the zones drawn by hand
 GEOJSON, TABLE = "zones.geojson", "zones.csv"
 COLUMNS = ("id", "area_m2", "canopy_pct", "green_pct", "sealed_pct", "buildings_pct",
-           "water_pct", "bare_pct", "building_height_m", "tree_height_m", "meets_30")  # fmt: skip
+           "water_pct", "bare_pct", "building_height_m", "tree_height_m", "meets_30",
+           "places_to_plant")  # fmt: skip
 NOT_YET = (
     "no zones drawn yet: draw them (wards, blocks, streets) on the map of the Town and zones "
     "page, or give a file of them there, then apply"
@@ -71,7 +73,11 @@ def run_zones(results: Path) -> dict[str, Any]:
             (out / name).unlink(missing_ok=True)
         return {"zones": 0, "note": NOT_YET, "town": town}
     labels = D.labels_of(rings, maps.crs, maps.grid, maps.classes.shape)
-    zones = {z.id: asdict(z) for z in Z.zone_stats(labels, maps.classes, maps.height, cell)}
+    places = places_in(results, labels, maps.grid, maps.crs)
+    zones = {
+        z.id: {**asdict(z), "places_to_plant": places.get(z.id, 0)}
+        for z in Z.zone_stats(labels, maps.classes, maps.height, cell)
+    }
     features = [
         {"type": "Feature", "geometry": D.geometry(ring), "properties": zones[i]}
         for i, ring in enumerate(rings, start=1)

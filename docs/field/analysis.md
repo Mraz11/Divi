@@ -90,6 +90,15 @@ streets) on its map, or add a file of them, then **Apply**: each zone gets the s
 `water_pct`, `bare_pct`, `building_height_m`, `tree_height_m`, `meets_30`) and
 `analysis/zones.geojson`. On the command line: `divi zones <maps> --drawn zones.kml`, `--forget`.
 
+**Places to plant** (light green on the Town map; `analysis/places_to_plant.csv`, one row a place
+with longitude and latitude, best first): open ground (bare soil, grass, or paving, which needs
+a pit) off the road and 5 m in from the map's edge, at least 3 m from a wall and 5 m from tree canopy, with open ground all
+round the trunk, the places at least 8 m apart (at most 2000). Ranked: hot surfaces first (the
+heat rank, when made), then by a road (within 10 m: street trees), then near a building (within
+15 m); paving counts a little against. Each zone counts its places (`places_to_plant`). A list
+to walk with, not a design: pipes, cables, overhead lines, sight lines at junctions and
+ownership are not on the maps.
+
 ## Objects and numbers
 
 - **Buildings** (`buildings.geojson`): footprint, height (median over the roof), floors (height /

@@ -55,6 +55,9 @@ from avispria.app.landcover_edits import record as cover_record
 from avispria.app.map_files import write_outlines as _polygons
 from avispria.app.map_files import write_raster as _write_raster
 from avispria.app.paths import provenance_file
+from avispria.app.planting_workflow import GEOJSON as PLANT_GEOJSON
+from avispria.app.planting_workflow import TABLE as PLANT_TABLE
+from avispria.app.planting_workflow import run_planting
 from avispria.app.timing import timed
 from avispria.app.zones_workflow import zones_or_why
 from avispria.core.analyses import checked, on, trim_metrics
@@ -249,12 +252,17 @@ def run_analysis(
     if prof.fields and on("landcover", off):
         with timed("analysis: fields"):
             summary["fields"] = fields_or_why(results_dir)
-    if prof.zones and on("landcover", off):
-        with timed("analysis: zones"):
-            summary["zones"] = zones_or_why(results_dir)
     if on("heat", off):
         with timed("analysis: heat"):
             summary["heat"] = write_heat(out, dsm, rgb, cell, grid, crs, record)
+    if prof.zones and on("landcover", off):  # a town: where to plant, then zone by zone
+        with timed("analysis: places to plant"):
+            summary["planting"] = run_planting(results_dir)
+        with timed("analysis: zones"):
+            summary["zones"] = zones_or_why(results_dir)
+    else:
+        for name in (PLANT_TABLE, PLANT_GEOJSON):
+            (out / name).unlink(missing_ok=True)
     summary_path = out / "surface_summary.json"
     safe_write.write_text(summary_path, json.dumps(summary, indent=2, default=_plain))
     inventory = None

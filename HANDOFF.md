@@ -1384,3 +1384,14 @@ Next: the town profile (summary, zones, places to plant).
 - Catalogue "zones" (group "Town", urban only). `pages/drawn_editors.py` (was field_editor.py):
   `DrawnAreaEditor`, `FieldEditor`, `ZoneEditor`. `analysis_section.town_tiles`.
 Next (0111): places to plant in a town.
+
+## Patch 0111: places to plant in a town (2026-12-26)
+
+- `core/planting.py`: open ground (soil, grass, ground, paving) off the roads, >= 3 m from a
+  building, >= 5 m from tree canopy and the map edge, 1 m of open ground round it; best cell
+  per half-spacing block, then greedy at >= 8 m, at most 2000; score = heat rank (0.5 without) + 0.5 by a road
+  (<= 10 m) + 0.3 near a building (<= 15 m) - 0.2 on paving.
+- `app/planting_workflow.py`: reads landcover, roads.geojson, heat/heat_index.tif; writes
+  `places_to_plant.csv` (lon, lat, why) and `.geojson` (4 m crowns); `places_in` counts per zone.
+- Towns: heat now runs before places and zones; zones.csv gets `places_to_plant`. Map layer and
+  tile on Town and zones. Other profiles remove the files.

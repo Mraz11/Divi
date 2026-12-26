@@ -77,6 +77,7 @@ TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each
         "All green",
         "Sealed",
         "Buildings",
+        "Places to plant",
         "Zones",
         "Zones at 30% canopy",
     ),
@@ -103,7 +104,12 @@ FILES: dict[str, tuple[str, ...]] = {
         "analysis/roads.geojson",
     ),
     "fields": ("analysis/fields.csv", "analysis/fields.geojson", "analysis/weak_patches.geojson"),
-    "zones": ("analysis/zones.csv", "analysis/zones.geojson"),
+    "zones": (
+        "analysis/zones.csv",
+        "analysis/zones.geojson",
+        "analysis/places_to_plant.csv",
+        "analysis/places_to_plant.geojson",
+    ),
     "buildings": ("analysis/buildings.geojson",),
     "roads": ("analysis/roads.geojson",),
     "street_shade": ("analysis/surface_summary.json",),
@@ -160,7 +166,7 @@ def tiles_for(key: str, folder: Path) -> list[Tile]:
     every += farm_tiles((surface.get("fields") or {}).get("farm") or {})
     every += field_tiles(surface.get("fields") or {})
     if key == "zones":  # its own All green and Sealed, for the whole map
-        every = town_tiles(surface.get("zones") or {})
+        every = town_tiles(surface.get("zones") or {}, surface.get("planting") or {})
     metrics = surface.get("metrics") or {}
     if "canopy_30_rule_met" in metrics:
         near = metrics.get("buildings_near_green_space_pct")

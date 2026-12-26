@@ -34,7 +34,7 @@ async def test_a_town_has_a_zones_page_where_zones_are_drawn(
         user.find(marker="card-fields")  # a farm's page: not in a town
     user.find(marker="open-zones").click()
     await user.should_see("Tree canopy", retries=100)
-    for tile in ("All green", "Sealed", "Buildings"):
+    for tile in ("All green", "Sealed", "Buildings", "Places to plant", "hottest first"):
         await user.should_see(tile)
     user.find(marker="zones-editor")
     set_text(user, "zones-file-input", str(area_file(tmp_path, (0, 100), (0, 200), "kml")))

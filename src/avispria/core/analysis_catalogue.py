@@ -52,7 +52,7 @@ CATALOGUE: tuple[Analysis, ...] = (
         "a block) compare?",
         None,
         ("landcover", "orthophoto"),
-        ("zones",),
+        ("zones", "places_to_plant"),
         (),
         ("urban",),
     ),
