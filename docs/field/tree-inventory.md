@@ -100,6 +100,20 @@ allometry and field plots are needed for anything more.
 
 ## 3. Colour indices: relative tools only
 
+They are worked out from the photo's red, green and blue, not measured by a special camera, so
+two maps lead, with units a person can use, and every map has a plain guide on its page (what it
+is, what it is for, how to read the colours, what it cannot tell):
+
+- **Green cover** (`indices/green_cover.tif`, %): the share of the ground covered by green plants
+  within 5 m (vegetation mask, ExGR > 0, about 86 % right in tests; Rosen et al.).
+- **Greenness of the plants** (`indices/greenness.tif`, rank 0-100): each plant place ranked
+  against the other plants of this flight by GCC; 0 the palest, 100 the greenest. Soil, roads,
+  roofs and water are left blank. Paler is not sicker.
+
+Then ExGR, ExG, GLI, GCC, MGRVI and RGBVI (GLI, MGRVI and RGBVI followed crop biomass closely in
+tests). NGRDI, VARI (it split plants from soil poorly), TGI, ExR and RCC are listed as
+experimental, for comparison with published work.
+
 ExG, ExR, ExGR, GLI, NGRDI, MGRVI, RGBVI, VARI, TGI (generic band centres), GCC and RCC are
 computed on the orthophoto's colours as they are. A drone JPEG's colours have been through the
 camera's tone curve, white balance and processing, and cannot be turned back into reflectance

@@ -160,9 +160,10 @@ CATALOGUE: tuple[Analysis, ...] = (
     ),
     Analysis(
         "indices",
-        "Colour indices",
+        "Green cover and colour indices",
         "Plant health",
-        "Where is vegetation greener or yellower than the rest of this flight?",
+        "How much of the ground is green plants, and where are plants paler than the rest of "
+        "this flight (from the photo's colours, not measured bands)?",
         "indices",
         ("index:*",),
         (),
@@ -233,6 +234,7 @@ def headline(
     co2 = biomass.get("co2e_kg") or {}
     symptoms = inventory.get("symptoms") or {}
     indices = (inventory.get("indices") or {}).get("indices") or []
+    cover = (inventory.get("indices") or {}).get("green_cover") or {}
     heat = surface.get("heat") or {}
     fields = surface.get("fields") or {}
     farm = fields.get("farm") or {}
@@ -306,8 +308,10 @@ def headline(
         ),
         "indices": (
             bool(indices),
-            _num(len(indices)),
-            "colour index maps, relative to this flight",
+            f"{_num(cover.get('mean_pct'))}% green" if cover else _num(len(indices)),
+            "green cover of the ground; greenness and index maps, with how to read them"
+            if cover
+            else "colour index maps, relative to this flight",
         ),
         "symptoms": (
             "candidates" in symptoms,

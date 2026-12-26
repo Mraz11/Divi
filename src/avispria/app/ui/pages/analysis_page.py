@@ -34,6 +34,7 @@ from avispria.app.ui.pages.analysis_section import (
 from avispria.app.ui.pages.canopy_section import canopy_tiles, crown_tiles, inventory_tiles
 from avispria.app.ui.pages.drawn_editors import AREA_DRAW, FieldEditor, ZoneEditor
 from avispria.app.ui.pages.ground_editor import DRAW, GroundEditor
+from avispria.app.ui.pages.index_guide import index_guide
 from avispria.app.ui.pages.landcover_editor import LandCoverEditor
 from avispria.app.ui.pages.map_editor import MapEditor
 from avispria.app.ui.pages.rule_editors import RULE_DRAW, RuleEditor, SymptomEditor
@@ -331,4 +332,6 @@ async def analysis_page(key: str) -> None:
                 _files(key, folder)
         if editor is not None:
             editor.table()
+        if key == "indices" and card.state not in ("not made", "off"):
+            index_guide()
         RunAgain(lambda: str(folder), lambda: ui.navigate.reload(), opened=False)

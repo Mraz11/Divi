@@ -31,9 +31,11 @@ The indices (r, g, b are chromatic coordinates R/(R+G+B) etc.; they cancel overa
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy import ndimage as ndi
 
 FloatArray = NDArray[np.float64]
 BoolArray = NDArray[np.bool_]
@@ -186,3 +188,111 @@ def flight_summary(values: FloatArray) -> dict[str, float | None]:
         return {"p5": None, "p50": None, "p95": None}
     p5, p50, p95 = np.percentile(v, [5, 50, 95])
     return {"p5": round(float(p5), 4), "p50": round(float(p50), 4), "p95": round(float(p95), 4)}
+
+
+COVER_WINDOW_M = 5.0  # green cover is the share of plants within this window around a place
+
+
+def green_cover(mask: BoolArray, cell_m: float) -> FloatArray:
+    """Green cover in %: the share of green plants within ``COVER_WINDOW_M`` around each place
+    (a unit a person can use: 70 % means seven tenths of the ground there is plants)."""
+    size = max(1, round(COVER_WINDOW_M / cell_m))
+    share = ndi.uniform_filter(mask.astype(float), size=size, mode="nearest")
+    return np.asarray(np.round(np.clip(share * 100, 0, 100), 1), dtype=np.float64)
+
+
+def greenness_rank(rgb: FloatArray, mask: BoolArray) -> FloatArray:
+    """How green each plant is against the other plants of this flight: 0 the palest, 100 the
+    greenest (by GCC, which cancels brightness). Not plants: NaN."""
+    values = np.where(mask, gcc(rgb), np.nan)
+    return percentile_rank(values)
+
+
+@dataclass(frozen=True)
+class Guide:
+    title: str  # the name a person sees
+    what: str  # what it is, in words
+    use: str  # what it is good for
+    read: str  # how to read the colours
+    limit: str  # what it cannot tell
+    unit: str = ""  # "" for a ratio with no unit
+    experimental: bool = False
+
+
+_RELATIVE = (
+    "Green: greener than most of this flight; red or purple: less green. The numbers are a "
+    "ratio with no unit, only comparable within this flight."
+)
+_NOT_HEALTH = "Not a measure of plant health, nitrogen or water: JPEG colours are not reflectance."
+GUIDE: dict[str, Guide] = {
+    "green_cover": Guide(
+        "Green cover", "The share of the ground covered by green plants within 5 m.",
+        "How much of a field, garden or bank is planted; bare and thin places.",
+        "Dark green 100 %: all plants; white 0 %: no plants (soil, roads, roofs, water).",
+        "Counts green colour only: dry grass and leafless trees count as not green.", "%",
+    ),
+    "greenness": Guide(
+        "Greenness of the plants", "Each plant place ranked against the other plants of this "
+        "flight, 0 (the palest) to 100 (the greenest), from GCC.",
+        "Finding paler or yellower plants than the rest: places to check on the ground.",
+        "Green: among the greenest of this flight; red: among the palest. Soil and roofs are "
+        "left blank.",
+        "Paler is not sicker: species, flowering, age and light differ. " + _NOT_HEALTH,
+        "rank (0-100)",
+    ),
+    "exgr": Guide(
+        "Plants or not (ExGR)", "Excess green minus excess red.",
+        "Telling plants from soil, roads and roofs: above 0 is plants (86 % right in tests).",
+        _RELATIVE, _NOT_HEALTH,
+    ),
+    "exg": Guide(
+        "Excess green (ExG)", "How much green stands out against red and blue.",
+        "Plants against bare ground; one of the oldest, most tested indices.", _RELATIVE,
+        _NOT_HEALTH,
+    ),
+    "gli": Guide(
+        "Green leaf index (GLI)", "Green against red and blue, scaled -1 to 1.",
+        "Relative greenness of leaves; followed crop biomass closely in tests.", _RELATIVE,
+        _NOT_HEALTH,
+    ),
+    "gcc": Guide(
+        "Green share (GCC)", "The green part of each colour (green / all three).",
+        "Following the same plants through a season: it cancels brightness.", _RELATIVE,
+        _NOT_HEALTH,
+    ),
+    "mgrvi": Guide(
+        "Modified green-red (MGRVI)", "Green against red, squared.",
+        "Relative crop greenness; did well for biomass in tests.", _RELATIVE, _NOT_HEALTH,
+    ),
+    "rgbvi": Guide(
+        "Red-green-blue (RGBVI)", "Green squared against red times blue.",
+        "Relative crop greenness; did well for biomass in tests.", _RELATIVE, _NOT_HEALTH,
+    ),
+    "ngrdi": Guide(
+        "Green-red difference (NGRDI)", "Green against red.",
+        "An older index; kept for comparison with published work.", _RELATIVE, _NOT_HEALTH,
+        experimental=True,
+    ),
+    "vari": Guide(
+        "VARI (experimental)", "Green against red, corrected with blue; made for reflectance.",
+        "Comparison with other software only: it split plants from soil poorly in tests.",
+        _RELATIVE, _NOT_HEALTH + " Unstable where blue is strong (water, shade).",
+        experimental=True,
+    ),
+    "tgi": Guide(
+        "TGI (experimental)", "Triangular greenness with generic camera colours.",
+        "Comparison with published work only: needs the real band centres of the camera.",
+        _RELATIVE, _NOT_HEALTH, experimental=True,
+    ),
+    "exr": Guide(
+        "Excess red (ExR)", "How much red stands out: soil, roofs, dry leaves.",
+        "Part of ExGR; red soil and dry plants show high.",
+        "Red: redder than most of this flight.", _NOT_HEALTH, experimental=True,
+    ),
+    "rcc": Guide(
+        "Red share (RCC)", "The red part of each colour (red / all three).",
+        "Following browning or drying of the same plants between flights (as ranks).",
+        "Red: redder than most of this flight.", _NOT_HEALTH, experimental=True,
+    ),
+}  # fmt: skip
+MAIN = ("green_cover", "greenness", "exgr", "exg", "gli", "gcc", "mgrvi", "rgbvi")

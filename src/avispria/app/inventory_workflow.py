@@ -51,7 +51,16 @@ from avispria.core.ground_sources import (
     ground_sigma,
 )
 from avispria.core.height_calibration import NONE, HeightCalibration, calibrate
-from avispria.core.indices import CAVEAT, INDICES, flight_summary, rank_change, vegetation_mask
+from avispria.core.indices import (
+    CAVEAT,
+    COVER_WINDOW_M,
+    INDICES,
+    flight_summary,
+    green_cover,
+    greenness_rank,
+    rank_change,
+    vegetation_mask,
+)
 from avispria.core.symptoms import SymptomReport, agreement, crown_symptoms
 from avispria.core.tree_edits import Tree
 
@@ -116,6 +125,11 @@ def _indices(rgb: np.ndarray, out: Path, grid: Affine, crs: object) -> dict[str,
     write_raster(folder / "vegetation_mask.tif", np.where(seen, mask, np.nan), grid, crs)
     share = float(mask[seen].mean()) * 100 if seen.any() else 0.0
     summary["vegetation_mask"] = {"rule": rule, "share_pct": round(share, 1)}
+    cover = np.where(seen, green_cover(mask & seen, abs(grid.a)), np.nan)
+    write_raster(folder / "green_cover.tif", cover, grid, crs)
+    write_raster(folder / "greenness.tif", greenness_rank(rgb, mask & seen), grid, crs)
+    summary["green_cover"] = {"unit": "%", "mean_pct": round(share, 1),
+                              "window_m": COVER_WINDOW_M}  # fmt: skip
     return summary
 
 

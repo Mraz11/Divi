@@ -40,6 +40,7 @@ from avispria.core.figure_spec import (
     nice_length,
     pixels,
 )
+from avispria.core.indices import GUIDE, MAIN
 from avispria.core.landcover import CLASSES
 from avispria.core.qml import RAMPS
 
@@ -52,6 +53,8 @@ class LayerInfo:
     ramp: str = "grey"
     unit: str = ""
     stretch: tuple[float, float] = (2.0, 98.0)
+    low_text: str = ""  # what the low end of the colours means, in words
+    high_text: str = ""
 
 
 LAYERS: dict[str, LayerInfo] = {
@@ -95,18 +98,31 @@ def layers(results: Path) -> dict[str, LayerInfo]:
     """The layers this project has, including one per colour index band."""
     found = {k: v for k, v in LAYERS.items() if (results / v.source).is_file()}
     indices = results / "analysis" / "indices"
-    for path in sorted(indices.glob("*.tif")) if indices.is_dir() else []:
-        mask = path.stem == "vegetation_mask"
-        found[f"index:{path.stem}"] = LayerInfo(
-            "Green vegetation (1) from the colours, the rest (0)"
-            if mask
-            else f"Colour index {path.stem} (relative within this flight)",
-            f"analysis/indices/{path.name}",
-            "continuous",
-            "greens" if mask else "diverging",
-            stretch=(0.0, 100.0) if mask else (2.0, 98.0),
-        )
+    present = {p.stem for p in indices.glob("*.tif")} if indices.is_dir() else set()
+    rest = sorted(present - set(GUIDE) - {"vegetation_mask"})
+    order = [*MAIN, *[k for k in GUIDE if k not in MAIN], *rest]  # the useful ones first
+    for name in (n for n in order if n in present):
+        found[f"index:{name}"] = index_layer(name)
     return found
+
+
+def index_layer(name: str) -> LayerInfo:
+    """A colour index band as a person reads it: its plain name, unit and what the colours
+    mean (core/indices.py GUIDE)."""
+    source = f"analysis/indices/{name}.tif"
+    guide = GUIDE.get(name)
+    if name == "green_cover":
+        return LayerInfo("Green cover (% of the ground within 5 m)", source, "continuous",
+                         "greens", "%", (0.0, 100.0), "no plants", "all plants")  # fmt: skip
+    if name == "greenness":
+        return LayerInfo("Greenness of the plants (rank in this flight)", source,
+                         "continuous", "diverging", "", (0.0, 100.0),
+                         "palest plants", "greenest plants")  # fmt: skip
+    title = guide.title if guide is not None else name
+    note = " (experimental)" if guide is not None and guide.experimental else ""
+    return LayerInfo(f"{title.replace(' (experimental)', '')}{note}, relative to this flight",
+                     source, "continuous", "diverging", "", (2.0, 98.0),
+                     "less green than most", "greener than most")  # fmt: skip
 
 
 def _read(path: Path, kind: str, long_px: int) -> tuple[np.ndarray, Any, Any]:

@@ -1421,3 +1421,15 @@ Next (0113): water flight planning: more overlap, glint warning, corridor along 
 - Overview: a card shows when any chosen kind is among `Analysis.profiles`. CLI `--profile`
   takes "+"-joined kinds.
 Next: colour indices made meaningful (units, classes, explanations), then the research roadmap.
+
+## Patch 0114: colour index maps that mean something (2026-12-26)
+
+- MD: index maps are calculations, not true bands; a new user needs their purpose, use and a
+  meaning beyond a colour gradient.
+- `core.indices`: `green_cover` (% plants within 5 m, from the vegetation mask),
+  `greenness_rank` (GCC rank among this flight's plants, 0-100; NaN off plants), `Guide` and
+  `GUIDE` for every index (what, use, read, limit, unit, experimental), `MAIN` order.
+- `inventory_workflow._indices` writes `green_cover.tif`, `greenness.tif`; summary
+  `green_cover`. `figure.index_layer`: plain titles, units, `low_text`/`high_text` on the legend;
+  the main ones first, experimental marked; the bare vegetation mask is no longer a map layer.
+- `pages/index_guide.py`: "How to use these maps" and a card per index on its page.

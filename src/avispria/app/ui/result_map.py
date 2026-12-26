@@ -264,9 +264,13 @@ class ResultMap:
                 source = await run.io_bound(STORE.source, self.token, self.layer)
                 low, high = (source.low, source.high) if source is not None else (0.0, 1.0)
                 unit = f" {info.unit}" if info.unit else ""
+                if info.low_text:  # what the colours mean, before their numbers
+                    ui.label(info.low_text).classes("text-sm")
                 ui.label(f"{low:.3g}{unit}").classes("text-sm av-data")
                 ui.element("div").classes("av-ramp").style(f"background:{_gradient(info.ramp)}")
                 ui.label(f"{high:.3g}{unit}").classes("text-sm av-data")
+                if info.high_text:
+                    ui.label(info.high_text).classes("text-sm")
 
 
 def _classes_present(results: Path) -> set[int]:
