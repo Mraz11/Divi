@@ -1455,3 +1455,14 @@ Next: tilted passes in the planner and a ground-support confidence layer.
   "Where heights can be trusted") and `analysis/height_trust.tif` (coloured classes, for GIS).
 - Inventory summary `height_trust` (shares of canopy >= 2 m); report methods say them.
 - To verify in the field: one flight with and one without the tilted pass, compare doming.
+
+## Patch 0117: crop height from the right floor (2026-12-26)
+
+- `core/crop_height.py`: `align` lines a bare-soil surface up on roads/roofs outside the fields
+  (median shift, LoD95 = 1.96 x robust sd; 200 cells needed); `crop_heights` per field: bare
+  soil, else water of a flooded field (20 cells, 5 %), else the ground model (CHM).
+- `app/reference_surface.py`: keeps a dsm.tif or maps folder on the analysis grid as
+  `reference/bare_soil.tif`. `Maps.dsm` added. `fields_workflow.save_fields`.
+- Fields: `height_from` column; summary `crop_height_from` {fields, reference}; tile "Crop height
+  from"; card "Bare soil for the crop height"; CLI `--bare-soil` / `--forget-bare-soil`.
+- To verify in the field: a bare-soil flight and a crop flight over the same farm.

@@ -84,6 +84,7 @@ class Maps:
     crs: Any
     rgb: np.ndarray  # rows, columns, 3 (float)
     height: np.ndarray  # height above ground; NaN without a canopy height model
+    dsm: np.ndarray | None = None  # the surface model on the same grid (None without one)
 
 
 def read_maps(results: Path) -> Maps | None:
@@ -91,6 +92,7 @@ def read_maps(results: Path) -> Maps | None:
     cover = results / "analysis" / "landcover.tif"
     ortho = results / "odm_orthophoto" / "odm_orthophoto.tif"
     chm = results / "canopy" / "chm.tif"
+    surface = results / "odm_dem" / "dsm.tif"
     if not cover.is_file() or not ortho.is_file():
         return None
     with rasterio.open(cover) as src:
@@ -99,4 +101,10 @@ def read_maps(results: Path) -> Maps | None:
     rgb = read_layer(ortho, crs, grid, shape, (1, 2, 3), Resampling.average).transpose(1, 2, 0)
     height = (read_layer(chm, crs, grid, shape, (1,), Resampling.bilinear)[0].astype(float)
               if chm.is_file() else np.full(shape, np.nan))  # fmt: skip
-    return Maps(classes, grid, crs, rgb.astype(float), height)
+    dsm = None
+    if surface.is_file():
+        dsm = read_layer(surface, crs, grid, shape, (1,), Resampling.bilinear)[0].astype(float)
+        with rasterio.open(surface) as src:
+            nodata = src.nodata
+        dsm[(dsm == 0) | ((dsm == nodata) if nodata is not None else False)] = np.nan
+    return Maps(classes, grid, crs, rgb.astype(float), height, dsm)

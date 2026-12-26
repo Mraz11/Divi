@@ -52,6 +52,7 @@ class Field:
     state: str
     crop_top_m: float | None = None  # the top of the crop: 90th percentile of plant height
     over_water: bool = False  # standing in water (30 % or more): heights are above the water
+    height_from: str = "ground"  # the floor of its crop height (core/crop_height.py)
 
 
 def _yellow(rgb: NDArray[Any]) -> NDArray[np.bool_]:

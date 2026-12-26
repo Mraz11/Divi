@@ -88,6 +88,7 @@ def farm_tiles(farm: Mapping[str, Any]) -> list[Tile]:
         return []
     top = farm.get("crop_top_m")
     middle = farm.get("crop_height_m")
+    floor = farm.get("height_from") or "ground"
     return [
         Tile("Green crop", f"{farm.get('green_pct', 0):.0f}%", "of the farm: green plants"),
         Tile("In flower", f"{farm.get('flowering_pct', 0):.0f}%", "yellow crop (e.g. mustard)"),
@@ -99,9 +100,37 @@ def farm_tiles(farm: Mapping[str, Any]) -> list[Tile]:
             "-" if middle is None else f"{middle:.1f} m",
             "median of the crop"
             + ("" if top is None else f"; its top {top:.1f} m")
-            + " (below 0.3 m: rough; in a flooded paddy it is the height above the water)",
+            + f", above the {floor}"
+            + (
+                " (below 0.3 m: rough; under a closed crop too low: give a bare-soil surface)"
+                if floor == "ground"
+                else ""
+            ),
         ),
     ]
+
+
+FLOORS = {
+    "bare soil": "a flight before planting or after harvest, lined up on roads and roofs",
+    "water": "the water of a flooded paddy: heights above the water, not the mud",
+    "ground": "the ground model: too low under a closed crop (no soil seen)",
+}
+
+
+def floor_tile(used: Mapping[str, Any]) -> list[Tile]:
+    """What each field's crop height was measured from (core/crop_height.py)."""
+    froms = sorted((used.get("fields") or {}).items(), key=lambda kv: -kv[1])
+    reference = used.get("reference") or {}
+    if not froms and not reference:
+        return [Tile("Crop height from", "ground", FLOORS["ground"])]
+    main = froms[0][0] if froms else "bare soil"
+    hint = "; ".join(f"{name}: {n} field{'s' if n != 1 else ''}" for name, n in froms)
+    if reference:
+        lod = reference.get("lod_m")
+        hint += f"{'; ' if hint else ''}bare soil {reference.get('note', '')}" + (
+            "" if lod is None else f", heights under {lod:.2f} m within the noise"
+        )
+    return [Tile("Crop height from", main, hint or FLOORS[main])]
 
 
 def field_tiles(fields: Mapping[str, Any]) -> list[Tile]:

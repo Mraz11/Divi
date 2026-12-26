@@ -54,3 +54,19 @@ def test_a_click_inside_a_field_finds_it() -> None:
     steps = [{"kind": "draw", "ring": square}, {"kind": "draw", "ring": square}]
     assert field_at(steps, 90.0005, 23.0005) == 1  # the last drawn, on top
     assert field_at(steps, 91.0, 23.0) is None
+
+
+async def test_a_bare_soil_surface_is_given_on_the_fields_page(
+    user: User, farm: Path, tmp_path: Path
+) -> None:
+    from avispria.app.reference_surface import reference_file
+
+    STATE.maps_folder = str(farm)
+    await user.open("/analyse/fields")
+    await user.should_see("Bare soil for the crop height", retries=100)
+    await user.should_see("Crop height from")
+    user.find(marker="bare-soil").click()
+    set_text(user, "bare-soil-file-input", str(farm / "results" / "odm_dem" / "dsm.tif"))
+    user.find(marker="bare-soil-keep").click()
+    await user.should_see("Bare-soil surface kept", retries=300)
+    assert reference_file(farm / "results") is not None

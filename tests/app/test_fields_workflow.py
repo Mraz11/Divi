@@ -103,3 +103,14 @@ def test_a_low_corner_of_a_crop_field_is_a_weak_patch(tmp_path: Path) -> None:
     with (root / "analysis" / "fields.csv").open(newline="", encoding="utf-8") as f:
         (row,) = list(csv.DictReader(f))
     assert float(row["weak_pct"]) > 0
+
+
+def test_the_fields_page_says_what_the_crop_was_measured_from() -> None:
+    from avispria.app.ui.pages.analysis_section import farm_tiles, floor_tile
+
+    assert floor_tile({})[0].value == "ground" and "too low" in floor_tile({})[0].hint
+    used = {"fields": {"bare soil": 3}, "reference": {"note": "lined up on roads", "lod_m": 0.08}}
+    (tile,) = floor_tile(used)
+    assert tile.value == "bare soil" and "3 fields" in tile.hint and "0.08 m" in tile.hint
+    crop = farm_tiles({"crop_height_m": 1.1, "height_from": "bare soil"})[-1]
+    assert "above the bare soil" in crop.hint and "too low" not in crop.hint

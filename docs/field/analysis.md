@@ -71,8 +71,23 @@ in place of those drawn) and `--forget`. Dīvi keeps them with the corrections
 | `trees_pct` | tree canopy, roofs and other tall things inside the field |
 | `crop_height_m` | median height above ground of its plants; rough below 0.3 m (the height model's noise) |
 | `crop_top_m` | the top of the crop: the 90th percentile of its plants' height |
+| `height_from` | what the crop height was measured from: `bare soil`, `water` or `ground` (below) |
 | `over_water` | the field is 30 % or more under water (a paddy): its crop heights are above the water, not the soil |
 | `weak_pct` | share of the field in weak patches |
+
+**What the crop height is measured from.** A closed crop hides its soil, so the ground model lies
+on the crop's top and the crop looks too short, often near zero. Best floor first:
+
+1. **Bare soil**: the surface model of a flight over the same farm before planting or after
+   harvest (Fields page, "Bare soil for the crop height", or `divi fields MAPS --bare-soil
+   dsm.tif`). It is copied onto this flight's grid (`reference/bare_soil.tif`) and lined up in
+   height on roads and roofs outside the fields (bare ground outside them if there are too few):
+   the median difference there is the shift, and 1.96 times its robust spread the level of
+   detection. Crop heights below it cannot be told from noise. Fly both flights with the same
+   plan and, if you can, the same ground points.
+2. **Water**: a field with open water (at least 20 cells and 5 % of it) is measured above its
+   water's surface: a flooded paddy's crop above the water, not the mud below.
+3. **Ground**: the ground model, as before; fine for a young crop with soil showing.
 
 **Weak patches** (`analysis/weak_patches.geojson`, dashed orange on the Fields map): places in a
 field clearly *thinner* (plant cover 30 points below the field's own) or *lower* (crop under

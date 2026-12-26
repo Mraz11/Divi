@@ -28,9 +28,11 @@ from avispria.app.ui.pages.analysis_section import (
     analysis_tiles,
     farm_tiles,
     field_tiles,
+    floor_tile,
     town_tiles,
     water_tiles,
 )
+from avispria.app.ui.pages.bare_soil_card import BareSoilCard
 from avispria.app.ui.pages.canopy_section import canopy_tiles, crown_tiles, inventory_tiles
 from avispria.app.ui.pages.drawn_editors import AREA_DRAW, FieldEditor, ZoneEditor
 from avispria.app.ui.pages.ground_editor import DRAW, GroundEditor
@@ -70,6 +72,7 @@ TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each
         "Water",
         "Trees in the fields",
         "Crop height",
+        "Crop height from",
         "Fields",
         "Field states",
         "Weak patches",
@@ -177,6 +180,8 @@ def tiles_for(key: str, folder: Path) -> list[Tile]:
         )
     every += farm_tiles((surface.get("fields") or {}).get("farm") or {})
     every += field_tiles(surface.get("fields") or {})
+    if (surface.get("fields") or {}).get("farm"):
+        every += floor_tile(surface["fields"].get("crop_height_from") or {})
     if key == "zones":  # its own All green and Sealed, for the whole map
         every = town_tiles(surface.get("zones") or {}, surface.get("planting") or {})
     if key == "water":
@@ -328,6 +333,8 @@ async def analysis_page(key: str) -> None:
                     ).classes("font-medium")
                 if card.issues:
                     issue_cards(explain_issues(list(card.issues)))
+                if key == "fields" and editing:
+                    BareSoilCard(folder)
                 _checked(card, folder)
                 _switch(card)
                 _files(key, folder)
