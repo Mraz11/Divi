@@ -44,6 +44,9 @@ class PlanForm:
     aoi_buffer_m: float = 0.0  # widen the area of a map file by this much on every side
     drawn_area_geojson: str = ""  # the area drawn on the map: a GeoJSON polygon (may have holes)
     drawn_area_problem: str = ""  # why there is none, in the map's own words
+    corridor_line: str = ""  # a corridor drawn alone: its centre line, JSON [[lon, lat], ...]
+    corridor_width_m: float = 0.0
+    over_water: bool = False  # a river, pond or flooded fields: more overlap, the glint hours
     # which kind of scan: "flat", "area_3d" or "object_3d" (see core/scan_types.py)
     scan_type: str = "flat"
     # the object of a 3D model of one object
@@ -160,6 +163,19 @@ def _area(form: PlanForm) -> tuple[Polygon, Path | None]:
         raise FormError(f"The survey area file could not be used: {exc}") from None
 
 
+def _corridor(form: PlanForm) -> tuple[tuple[float, float], ...] | None:
+    """The centre line of a corridor drawn alone (only for an area drawn on the map)."""
+    if form.area_mode != "drawn" or not form.corridor_line.strip():
+        return None
+    try:
+        points = tuple((float(lon), float(lat)) for lon, lat in json.loads(form.corridor_line))
+    except (ValueError, TypeError):
+        raise FormError("The corridor's centre line could not be read: draw it again.") from None
+    if len(points) < 2 or form.corridor_width_m <= 0:
+        return None
+    return points
+
+
 def build_inputs(form: PlanForm, profiles: dict[str, DroneProfile] | None = None) -> PlanInputs:
     """Validate the form (top to bottom, like the screen) and prepare what planning needs."""
     known = profiles if profiles is not None else load_profiles()
@@ -240,6 +256,9 @@ def build_inputs(form: PlanForm, profiles: dict[str, DroneProfile] | None = None
         crosshatch=form.crosshatch,
         tilt_deg=form.tilt_deg,
         tilted_pass=form.tilted_pass and form.tilt_deg == 0.0,
+        corridor_line=_corridor(form),
+        corridor_width_m=form.corridor_width_m,
+        over_water=form.over_water,
         photo_mode=PhotoMode.INTERVAL if form.photo_mode == "interval" else PhotoMode.WAYPOINT,
         dem_path=dem_path,
         flat_terrain=form.terrain != "model",

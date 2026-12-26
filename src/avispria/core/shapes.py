@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 import numpy as np
@@ -79,6 +79,9 @@ class DrawnShape:
 class AreaPiece:
     polygon: Polygon  # lon/lat; may have holes
     area_m2: float
+    # a corridor drawn alone: its centre line (lon, lat) and width, so the route can follow it
+    centre_line: tuple[tuple[float, float], ...] | None = None
+    corridor_width_m: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -180,6 +183,10 @@ def build_area(shapes: Sequence[DrawnShape]) -> AreaResult:
             f"What is left to map is too small (under {MIN_PIECE_M2:.0f} square metres)."
         )
     pieces.sort(key=lambda p: -p.area_m2)
+    alone = [s for s in shapes if s.role != Role.LEAVE_OUT]
+    if len(alone) == 1 and alone[0].role == Role.CORRIDOR and len(pieces) == 1:
+        pieces = [replace(pieces[0], centre_line=alone[0].points,
+                          corridor_width_m=alone[0].width_m)]  # fmt: skip
     return AreaResult(tuple(pieces), dropped)
 
 

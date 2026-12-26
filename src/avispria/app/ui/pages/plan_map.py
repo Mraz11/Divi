@@ -315,6 +315,15 @@ class AreaMap(EditingMixin, LayersMixin, PlacesMixin):
             return ""
         return json.dumps(mapping(self.result.pieces[self.chosen].polygon))
 
+    def corridor(self) -> tuple[str, float]:
+        """A corridor drawn alone: its centre line as JSON and its width (else empty)."""
+        if self.result is None:
+            return "", 0.0
+        piece = self.result.pieces[self.chosen]
+        if piece.centre_line is None:
+            return "", 0.0
+        return json.dumps(piece.centre_line), piece.corridor_width_m
+
     def takeoff_text(self) -> str:
         if self.takeoff is None:
             return ""

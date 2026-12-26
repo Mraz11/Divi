@@ -1477,3 +1477,13 @@ Next: tilted passes in the planner and a ground-support confidence layer.
   WaterBody gets width_median_m, width_p10_m, width_p90_m, stations.
 - `analysis/river_widths.geojson` (lon/lat lines), summary narrowest_river_m and stations, tile
   "Narrows", map layer "River widths". Not yet in the QGIS export (lines not supported there).
+
+## Patch 0119: water flight planning (2026-12-26)
+
+- `core/corridor.py`: a lone drawn corridor line is flown section by section (simplified at a
+  quarter of the width, blocks extended past bends). `AreaPiece.centre_line`, PlanRequest
+  `corridor_line`/`corridor_width_m`, PlanForm `corridor_line` (JSON) from `AreaMap.corridor()`.
+- "Over water" switch: overlap at least 85/75 (`WATER_FRONT/SIDE`), `core.sun.describe_glint`
+  card on the result (sun above 90 - half diagonal view - 10 degrees). Report keys `corridor`,
+  `over_water`. `CameraProfile.half_diagonal_view_deg`.
+- To verify in the field: a corridor mission along a canal; glint hours against the photos.

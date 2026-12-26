@@ -10,6 +10,7 @@ from dataclasses import replace
 
 import numpy as np
 from numpy.typing import NDArray
+from shapely.geometry import LineString
 
 from avispria.core.camera import (
     OBLIQUE_MIN_DEG,
@@ -20,6 +21,7 @@ from avispria.core.camera import (
     oblique_view,
     spacing_m,
 )
+from avispria.core.corridor import corridor_strips
 from avispria.core.errors import PlanningError
 from avispria.core.geometry import LocalFrame
 from avispria.core.grid import auto_heading, lawnmower
@@ -171,9 +173,19 @@ def _plan(req: PlanRequest, target_m: float, reference_m: float, spacing_m_: flo
         default_overrun = max(view.near_ahead_m, 0.0) + 2.0 * sp.photo_m
     heading = auto_heading(area) if req.heading_deg is None else req.heading_deg % 360.0
     overrun = default_overrun if req.overrun_m is None else req.overrun_m
-    strips = lawnmower(area, heading, sp.line_m, overrun)
-    if req.crosshatch:
-        strips += lawnmower(area, heading + 90.0, sp.line_m, overrun)
+    if req.corridor_line:
+        xs, ys = frame.to_local(
+            [p[0] for p in req.corridor_line], [p[1] for p in req.corridor_line]
+        )
+        centre = LineString(zip(xs.tolist(), ys.tolist(), strict=True))
+        strips = corridor_strips(centre, req.corridor_width_m, sp.line_m, overrun)
+        if strips:
+            first = strips[0]
+            heading = math.degrees(math.atan2(first.x1 - first.x0, first.y1 - first.y0)) % 180.0
+    else:
+        strips = lawnmower(area, heading, sp.line_m, overrun)
+        if req.crosshatch:
+            strips += lawnmower(area, heading + 90.0, sp.line_m, overrun)
     if not strips:
         raise PlanningError("the area is too small to fit a survey line")
 

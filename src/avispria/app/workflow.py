@@ -13,10 +13,12 @@ from pathlib import Path
 from avispria.adapters import safe_write
 from avispria.adapters.dem_file import load_dem_window
 from avispria.adapters.profiles import APP_TEXT, DroneProfile
+from avispria.core.corridor import lonlat_sections as corridor_sections
 from avispria.core.geometry import load_aoi
 from avispria.core.mission import PhotoMode
 from avispria.core.planner import PlanRequest, PlanResult, TerrainOptions, plan
 from avispria.core.safety import Issue, SafetyLimits
+from avispria.core.sun import glint_elevation_deg
 from avispria.core.version import __version__
 from avispria.core.wpml.lint import NO_WAYPOINT_CAP, LintLimits, lint_kmz
 from avispria.core.wpml.sheet import plan_hash, spot_check_csv
@@ -37,6 +39,7 @@ class PlanBlockedError(RuntimeError):
 
 TILTED_PASS_DEG = 25.0  # 20-30 degrees from straight down: below 15 the lens can drift
 TILTED_FRONT, TILTED_SIDE = 0.7, 0.5  # a lighter pass: it ties the views, it is not a second map
+WATER_FRONT, WATER_SIDE = 0.85, 0.75  # water and its banks match poorly: more photos of each
 
 
 @dataclass(frozen=True)
@@ -52,6 +55,9 @@ class PlanOptions:
     crosshatch: bool = False
     tilt_deg: float = 0.0  # camera tilt from straight down: 0 = a flat map, about 30 = a 3D model
     tilted_pass: bool = False  # a flat map: add lines across, camera tilted TILTED_PASS_DEG
+    corridor_line: tuple[tuple[float, float], ...] | None = None  # fly along it (core/corridor)
+    corridor_width_m: float = 0.0
+    over_water: bool = False  # more overlap (WATER_FRONT, WATER_SIDE) and the glint hours
     photo_mode: PhotoMode = PhotoMode.WAYPOINT  # a waypoint at every photo point
     dem_path: Path | None = None
     flat_terrain: bool = False
@@ -187,7 +193,7 @@ def run_plan(
         front_overlap=opts.front_overlap,
         side_overlap=opts.side_overlap,
         heading_deg=opts.heading_deg,
-        crosshatch=opts.crosshatch,
+        crosshatch=opts.crosshatch and not opts.corridor_line,
         gimbal_pitch_deg=-(90.0 - opts.tilt_deg),
         photo_mode=opts.photo_mode,
         dem=dem,
@@ -201,7 +207,15 @@ def run_plan(
         surface_height_m=opts.surface_height_m,
         calibrate_height=opts.calibrate_height,
         name=opts.name,
+        corridor_line=opts.corridor_line,
+        corridor_width_m=opts.corridor_width_m,
     )
+    if opts.over_water:
+        request = replace(
+            request,
+            front_overlap=max(request.front_overlap, WATER_FRONT),
+            side_overlap=max(request.side_overlap, WATER_SIDE),
+        )
     result = plan(request)
     tilted = None
     if opts.tilted_pass and opts.tilt_deg == 0.0 and result.ok:
@@ -277,6 +291,20 @@ def run_plan(
             for m, p in zip(result.missions, kmz_paths, strict=True)
         ],
         "warnings": [asdict(i) for i in warnings],
+        "corridor": None
+        if not opts.corridor_line
+        else {
+            "width_m": opts.corridor_width_m,
+            "sections": len(corridor_sections(opts.corridor_line, opts.corridor_width_m)),
+            "why": "flown along the centre line, section by section (core/corridor.py)",
+        },
+        "over_water": None
+        if not opts.over_water
+        else {
+            "front_overlap": request.front_overlap,
+            "side_overlap": request.side_overlap,
+            "glint_above_deg": round(glint_elevation_deg(camera.half_diagonal_view_deg), 1),
+        },
         "tilted_pass": None
         if tilted is None
         else {

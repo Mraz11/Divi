@@ -278,3 +278,10 @@ def test_a_circles_radius_can_change_but_not_to_nothing() -> None:
             with_radius(circle(1, 40), bad)
     with pytest.raises(ShapeError, match="Only a circle"):
         with_radius(rect(1, 10, 10), 5)
+
+
+def test_a_corridor_alone_keeps_its_centre_line_for_the_route() -> None:
+    (piece,) = build_area([line(1, 300, 40)]).pieces
+    assert piece.centre_line == line(1, 300, 40).points and piece.corridor_width_m == 40
+    mixed = build_area([line(1, 300, 40), rect(2, 50, 50, dx=500)]).pieces
+    assert all(p.centre_line is None for p in mixed)  # with other areas: a plain area

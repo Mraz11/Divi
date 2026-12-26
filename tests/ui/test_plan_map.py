@@ -699,3 +699,14 @@ async def test_typing_a_width_digit_by_digit_is_one_step_to_undo(user: User, map
     assert len(area._history) == steps + 1
     user.find(marker="map-undo").click()
     assert area.shapes[0].width_m == 30.0  # back to what it was before typing began
+
+
+async def test_a_line_drawn_alone_is_a_corridor_the_route_follows(user: User, maps) -> None:  # type: ignore[no-untyped-def]
+    area = await draw_mode(user, maps)
+    river = {"_latlngs": [{"lat": 51.4760, "lng": -0.0030}, {"lat": 51.4790, "lng": -0.0010}]}
+    area.add_drawn("polyline", river)
+    await user.should_see("Line 1")
+    line, width = area.corridor()
+    assert len(json.loads(line)) == 2 and width > 0
+    area.add_drawn("rectangle", FAR)  # with another area: one area, crossed by lines
+    assert area.corridor() == ("", 0.0)

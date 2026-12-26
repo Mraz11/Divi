@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Plan a flight for each kind of scan, through the screen like a person would."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -262,3 +263,18 @@ async def test_a_flat_map_can_add_the_tilted_pass_from_the_screen(
     assert pitches == {-65.0}
     choose(user, "area_3d")
     await user.should_not_see("Add a tilted pass across the lines")
+
+
+async def test_a_plan_over_water_says_when_the_sun_glints(user: User, plan_form: PlanForm) -> None:
+    await user.open("/plan")
+    choose(user, "flat")
+    await user.should_see("Over water: a river, canal, pond or flooded fields")
+    set_text(user, "centre-input", plan_form.centre)
+    set_text(user, "width-input", "80")
+    set_text(user, "length-input", "80")
+    next(iter(user.find(marker="water-switch").elements)).set_value(True)
+    fill_files(user, plan_form)
+    user.find(marker="run").click()
+    await user.should_see(marker="glint-window", retries=300)
+    report = json.loads((Path(plan_form.out_dir) / "plan_report.json").read_text("utf-8"))
+    assert report["over_water"]["front_overlap"] >= 0.85

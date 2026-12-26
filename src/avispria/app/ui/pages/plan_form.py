@@ -176,6 +176,11 @@ class PlanFormUi(TypeCard, ObjectCards, SettingsCards, AreaFileSection):
             return self.area_map.geojson()
         return ""
 
+    def _corridor(self) -> tuple[str, float]:
+        if self.mode.value == "drawn" and self.area_map is not None:
+            return self.area_map.corridor()
+        return "", 0.0
+
     def _drawn_problem(self) -> str:
         if self.mode.value == "drawn" and self.area_map is not None:
             return self.area_map.problem or ""
@@ -206,6 +211,9 @@ class PlanFormUi(TypeCard, ObjectCards, SettingsCards, AreaFileSection):
             aoi_file=self.aoi_file.value,
             aoi_buffer_m=self.buffer_m(),
             drawn_area_geojson=self._drawn_geojson(),
+            corridor_line=self._corridor()[0],
+            corridor_width_m=self._corridor()[1],
+            over_water=not is_object and bool(self.water.value),
             drawn_area_problem=self._drawn_problem(),
             takeoff=(self.object_takeoff.value if is_object else self.takeoff.value) or "",
             aircraft=self.aircraft.value,

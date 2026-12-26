@@ -27,6 +27,12 @@ class CameraProfile:
     min_interval_s: float
     readout_s: float
 
+    @property
+    def half_diagonal_view_deg(self) -> float:
+        """Half the angle the picture spans corner to corner."""
+        half = math.hypot(self.sensor_width_mm, self.sensor_height_mm) / 2
+        return math.degrees(math.atan(half / self.focal_mm))
+
     def __post_init__(self) -> None:
         for field in (
             "sensor_width_mm",

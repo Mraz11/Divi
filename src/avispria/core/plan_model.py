@@ -46,6 +46,10 @@ class PlanRequest:
     surface_height_m: float = 0.0  # trees or buildings standing this high above the ground model
     calibrate_height: bool = True  # tune the flight height and spacing to the real surface
     name: str = "divi"
+    # a corridor (core/corridor.py): fly along this centre line (lon, lat) instead of crossing
+    # the area; ``aoi`` is then the strip around it
+    corridor_line: tuple[tuple[float, float], ...] | None = None
+    corridor_width_m: float = 0.0
 
 
 @dataclass(frozen=True)

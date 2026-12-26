@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 import rasterio
 from rasterio.transform import from_origin
+from shapely.geometry import mapping
 
 from avispria.app.ui.plan_job import FormError, PlanForm, build_inputs, execute_plan
 from avispria.core.geometry import LocalFrame
@@ -207,3 +208,31 @@ def test_a_flat_map_can_add_a_tilted_pass_across_its_lines(plan_form: PlanForm) 
     report = json.loads((Path(tilted_form.out_dir) / "plan_report.json").read_text("utf-8"))
     assert report["tilted_pass"]["tilt_deg"] == TILTED_PASS_DEG
     assert report["tilted_pass"]["missions"] == len(tilted)
+
+
+def test_a_river_corridor_is_flown_along_it_with_more_overlap(plan_form: PlanForm) -> None:
+    from avispria.core.shapes import DrawnShape, Role, build_area
+
+    river = DrawnShape(1, "line", ((90.4120, 23.8090), (90.4125, 23.8115), (90.4145, 23.8125)),
+                       role=Role.CORRIDOR, width_m=50.0)  # fmt: skip
+    (piece,) = build_area([river]).pieces
+    form = replace(
+        plan_form,
+        area_mode="drawn",
+        drawn_area_geojson=json.dumps(mapping(piece.polygon)),
+        corridor_line=json.dumps(piece.centre_line),
+        corridor_width_m=piece.corridor_width_m,
+        over_water=True,
+        front_percent=75.0,
+        side_percent=65.0,
+    )
+    inputs = build_inputs(form)
+    assert inputs.options.corridor_line == piece.centre_line
+    assert inputs.options.over_water  # the overlap is raised when the plan is made
+    result = execute_plan(form, now_ms=1_793_200_000_000)
+    assert result.outputs is not None and not result.blocked
+    report = json.loads((Path(form.out_dir) / "plan_report.json").read_text("utf-8"))
+    assert report["corridor"]["width_m"] == 50.0 and report["corridor"]["sections"] == 2
+    assert report["over_water"]["front_overlap"] == 0.85
+    assert report["over_water"]["side_overlap"] == 0.75
+    assert 30 < report["over_water"]["glint_above_deg"] < 50

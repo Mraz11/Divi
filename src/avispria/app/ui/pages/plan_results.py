@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -18,7 +19,7 @@ from avispria.app.ui.views_results import dji_fly_should_show, plan_tiles, plan_
 from avispria.app.ui.widgets import echart, issue_cards, tile_row, verdict_banner
 from avispria.core.mission import Mission
 from avispria.core.safety import Issue
-from avispria.core.sun import describe_window, good_window
+from avispria.core.sun import describe_glint, describe_window, good_window
 
 FLY_FILE_HELP = (
     "On your phone, open DJI Fly, choose Waypoint Flight, add two points and save the mission "
@@ -46,7 +47,7 @@ HOW_TO_FLY = (
 )
 
 
-def light_note(first: object) -> None:
+def light_note(first: object, glint_deg: float | None = None) -> None:
     """When to fly here today: the sun decides how much ground and gap the photos see."""
     lat, lon = getattr(first, "lat", None), getattr(first, "lon", None)
     if lat is None or lon is None:
@@ -60,6 +61,20 @@ def light_note(first: object) -> None:
             "Low sun hides the ground in long shadows (canopy heights suffer) and forces slow, "
             "blurring shutters. Times are this computer's clock."
         ).classes("text-sm")
+    if glint_deg is not None:
+        with ui.card().classes("w-full av-note-caution").mark("glint-window"):
+            ui.label(describe_glint(today, lat, lon, zone, glint_deg)).classes(  # type: ignore[arg-type]
+                "font-medium"
+            )
+
+
+def _glint(report: Path) -> float | None:
+    """Above which sun elevation glint spoils this plan's photos (None: not over water)."""
+    try:
+        water = json.loads(report.read_text("utf-8")).get("over_water")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return float(water["glint_above_deg"]) if isinstance(water, dict) else None
 
 
 def show_plan(box: ui.column, result: PlanJobResult, out_dir: Path) -> None:
@@ -91,7 +106,9 @@ def show_plan(box: ui.column, result: PlanJobResult, out_dir: Path) -> None:
                         f"This plan is in {missions} missions, so you need {missions} placeholder "
                         "missions (slots) in DJI Fly. The Phone screen sends them all in one go."
                     ).classes("text-sm")
-        light_note(plan.missions[0].waypoints[0] if plan.missions else None)
+        light_note(
+            plan.missions[0].waypoints[0] if plan.missions else None, _glint(outputs.report_path)
+        )
         tile_row(plan_tiles(plan))
         ui.label("The route").classes("text-lg font-bold")
         ui.label(

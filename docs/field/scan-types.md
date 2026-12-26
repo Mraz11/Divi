@@ -47,6 +47,24 @@ switch "Add a tilted pass across the lines", a flat map gets a second, lighter s
 - Not verified by a flight yet that the doming check improves on the Lito X1; fly one with and one without
   over the same area and compare the doming finding in the report.
 
+## Over water, and along a river
+
+**Over water** (switch on Plan a flight): water gives the map engine little to match, so overlap is
+raised to at least 85% along the line and 75% between lines. The result says when the sun's
+reflection off the water (glint) lands in straight-down photos: its mirror point is as far from
+straight down as the sun is from overhead, and is in the frame within half the camera's diagonal
+view (about 40 degrees for a 24 mm-equivalent camera) plus 10 degrees for waves. So with that
+camera glint spoils photos while the sun is above about 40 degrees: fly earlier or later, with the
+sun still well up, or under an even overcast sky (`plan_report.json`: `over_water`).
+
+**Along a river** (draw a line on the map, alone; set its width): the route follows the river.
+The centre line is simplified into straight sections (wiggles under a quarter of the width are
+flown straight) and each section is flown as a small block of lines parallel to it, running past
+its ends by half the width (more at sharp bends), so the outer side of every bend is covered and
+the inner side twice. Blocks are flown in order along the river (`core/corridor.py`;
+`plan_report.json`: `corridor`). A line drawn together with other areas, or a band, is planned as
+one area crossed by parallel lines, as before. Parts left out are still flown over.
+
 ## 3D model of an area (`avispria plan ... --tilt 30 --crosshatch`)
 
 - The resolution you ask for is the one at the CENTRE of a picture. A tilted picture is finest at its bottom

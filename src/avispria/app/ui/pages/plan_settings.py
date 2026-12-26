@@ -30,6 +30,13 @@ PHOTO_MODE_HELP = (
 )
 
 AREA_KINDS = ("flat", "area_3d")
+WATER_LABEL = "Over water: a river, canal, pond or flooded fields"
+WATER_HELP = (
+    "Water gives the map engine little to match, so each place needs more photos: overlap is "
+    "raised to at least 85% along the line and 75% between lines. The plan also says when the "
+    "sun's reflection off the water (glint) will spoil the photos. For a river, draw its centre "
+    "line on the map and set its width: the route follows the river instead of crossing it."
+)
 TILTED_LABEL = "Add a tilted pass across the lines (truer heights, about a third more photos)"
 TILTED_HELP = (
     "Straight-down photos alone can bend the whole height map into a slight dome or bowl. "
@@ -135,6 +142,8 @@ class SettingsCards:
                 self.side = number(
                     "Overlap between lines (%)", 70.0, "side-input", "w-60", min=10, max=95
                 )
+            self.water = ui.switch(WATER_LABEL).mark("water-switch")
+            ui.label(WATER_HELP).classes("text-sm av-muted").mark("water-help")
             with show_when(self.scan_type, "area_3d", gap="gap-1"):
                 self.tilt = number(
                     "Camera tilt (degrees from straight down)",

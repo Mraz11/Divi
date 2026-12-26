@@ -84,6 +84,42 @@ def good_window(
     return Window(good[0], good[-1], times[best], elevations[best], min_elevation_deg)
 
 
+GLINT_MARGIN_DEG = 10.0  # waves spread the sun's reflection this far around its mirror point
+
+
+def glint_elevation_deg(half_diagonal_view_deg: float) -> float:
+    """The sun's elevation above which its reflection off calm water lands in a straight-down
+    photo: the mirror point is as far off straight down as the sun is from overhead, and is in
+    the frame within half the camera's diagonal view (plus a margin for waves)."""
+    return 90.0 - half_diagonal_view_deg - GLINT_MARGIN_DEG
+
+
+def glint_hours(
+    day: date, lat: float, lon: float, zone: timezone, glint_deg: float
+) -> tuple[datetime, datetime] | None:
+    """When on ``day`` the sun is above ``glint_deg`` (None: never)."""
+    start = datetime(day.year, day.month, day.day, tzinfo=zone)
+    times = [start + timedelta(minutes=2 * k) for k in range(721)]
+    high = [t for t in times if sun_position(t, lat, lon)[0] > glint_deg]
+    return (high[0], high[-1]) if high else None
+
+
+def describe_glint(day: date, lat: float, lon: float, zone: timezone, glint_deg: float) -> str:
+    """One line for a flight over water: when the sun's glint spoils the photos."""
+    hours = glint_hours(day, lat, lon, zone, glint_deg)
+    if hours is None:
+        return (
+            f"On {day:%d %b} the sun stays below {glint_deg:.0f} degrees here: no sun glint off "
+            "the water in straight-down photos."
+        )
+    return (
+        f"Sun glint on {day:%d %b}: from {hours[0]:%H:%M} to {hours[1]:%H:%M} the sun is above "
+        f"{glint_deg:.0f} degrees and its reflection off the water lands in the photos (bright "
+        f"patches, no matches). Fly before {hours[0]:%H:%M} or after {hours[1]:%H:%M}, with the "
+        "sun still well up, or under an even overcast sky."
+    )
+
+
 def utc_offset_for(lon: float, computer: timedelta | None = None) -> timedelta:
     """The likely UTC offset of a camera clock at ``lon``: the computer's own offset when it is
     within two hours of the longitude's solar zone (true for a PC in the same country), else the

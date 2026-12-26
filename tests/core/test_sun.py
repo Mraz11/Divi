@@ -68,3 +68,17 @@ def test_photo_light_at_sunset_and_noon() -> None:
     aware = [replace(p, time=datetime(2026, 3, 20, 15, 0, tzinfo=UTC)) for p in noon]
     assert photo_light(aware).time_basis == "time zone written in the photos"
     assert photo_light([]).elevation_deg is None
+
+
+def test_the_sun_glints_off_water_into_the_photos_when_it_is_high() -> None:
+    from avispria.core.sun import GLINT_MARGIN_DEG, describe_glint, glint_elevation_deg, glint_hours
+
+    limit = glint_elevation_deg(39.8)  # half the diagonal view of a 24 mm-equivalent camera
+    assert limit == pytest.approx(90 - 39.8 - GLINT_MARGIN_DEG)
+    zone = UTC
+    summer = glint_hours(date(2026, 6, 21), 51.48, 0.0, zone, limit)
+    assert summer is not None and summer[0].hour < 12 < summer[1].hour
+    text = describe_glint(date(2026, 6, 21), 51.48, 0.0, zone, limit)
+    assert "glint" in text and f"{summer[0]:%H:%M}" in text and "before" in text
+    assert glint_hours(date(2026, 12, 21), 51.48, 0.0, zone, limit) is None  # winter: low sun
+    assert "no sun glint" in describe_glint(date(2026, 12, 21), 51.48, 0.0, zone, limit)

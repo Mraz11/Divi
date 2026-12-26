@@ -150,3 +150,13 @@ def test_strip_ends_stop_and_mid_points_pass() -> None:
     stops = sum(w.stop for w in m.waypoints)
     assert stops == 2 * res.summary.strips
     assert any(not w.stop for w in m.waypoints)
+
+
+def test_a_corridor_is_flown_along_its_centre_line() -> None:
+    line = ((90.4015, 23.8000), (90.4015, 23.8027))  # about 300 m due north
+    result = plan(request(corridor_line=line, corridor_width_m=60.0, flat_terrain=True,
+                          heading_deg=90.0))  # fmt: skip
+    heading = result.summary.heading_deg % 180.0  # along the line, not the heading asked
+    assert min(heading, 180.0 - heading) < 2.0  # (the map grid is about a degree off north)
+    lons = [w.lon for m in result.missions for w in m.waypoints]
+    assert max(lons) - min(lons) < 0.0008  # stays within the corridor (about 60 m wide)
