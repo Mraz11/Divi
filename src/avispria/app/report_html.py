@@ -22,6 +22,7 @@ from avispria.app.ui.theme import LIGHT
 from avispria.core import report_tables as tables
 from avispria.core.citation import REQUEST, citation
 from avispria.core.pipeline import diagram
+from avispria.core.report_change import change_methods, change_numbers
 from avispria.core.report_text import LIMITS, findings, key_numbers, methods, num, references
 from avispria.core.version import __version__
 
@@ -187,6 +188,19 @@ def _results(data: ReportData) -> str:
     )
 
 
+def _change(data: ReportData) -> str:
+    rows = change_numbers(data.surface)
+    if not rows:
+        return ""
+    earlier = str((data.surface or {}).get("change", {}).get("earlier", ""))
+    name = escape(Path(earlier).name)  # the folder's name only: no paths of this computer
+    intro = f'<p class="muted">Compared with the flight in "{name}".</p>' if name else ""
+    return _section(
+        "Change since the earlier flight",
+        intro + _rows([list(r) for r in rows], ["What", "Value", "Note"], 1, "numbers"),
+    )
+
+
 def _image(found: ReportMap) -> str:
     data = base64.b64encode(found.image).decode()
     return f'<img alt="{escape(found.title)}" src="data:{found.mime};base64,{data}">'
@@ -237,6 +251,9 @@ def _corrections(data: ReportData) -> str:
 
 def _methods(data: ReportData) -> str:
     parts = methods(data.provenance, data.canopy, data.surface, data.inventory)
+    compared = change_methods(data.surface)
+    if compared:
+        parts.append(("Change since an earlier flight", compared))
     if not parts:
         return ""
     body = "".join(
@@ -305,6 +322,7 @@ def render(data: ReportData) -> str:
         (
             _header(data),
             _results(data),
+            _change(data),
             _corrections(data),
             _maps(data),
             _methods(data),

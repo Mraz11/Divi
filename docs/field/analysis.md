@@ -193,6 +193,10 @@ is larger, so a small change in a crown is less sure than the same change on a r
 flights with the same plan, and in the same season for crops and water levels; near the same
 time of day helps the colours (the shadows fall the same way).
 
+The report gets a section **Change since the earlier flight** (after Results) with these numbers,
+a paragraph in Methods with both levels of detection, and the two change maps when they were
+made. It names the earlier flight by its folder's name only, never its path on your computer.
+
 ## Objects and numbers
 
 - **Buildings** (`buildings.geojson`): footprint, height (median over the roof), floors (height /

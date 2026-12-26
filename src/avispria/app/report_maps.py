@@ -36,6 +36,8 @@ DEFAULT = (
     f"{OUTLINE}bare_land",
     f"{OUTLINE}roads",
     f"{OUTLINE}buildings",
+    "height_change",  # only when compared with an earlier flight
+    "greenness_change",
 )
 GROUPS = ("Pictures", "Heights and ground", "Cover", "Climate", "Colour indices", "Outlines")
 _GROUP_OF = {

@@ -181,3 +181,23 @@ def test_the_methods_say_how_much_canopy_rests_on_seen_ground() -> None:
     lidar = {"ground_choice": {"kind": "lidar"}, "height_trust": trust}
     text = dict(methods(None, None, None, lidar))["Trees, biomass and carbon"][0]
     assert "do not rest on the ground seen" in text
+
+
+def test_a_comparison_with_an_earlier_flight_goes_in_the_report(measured: Path) -> None:
+    from report_change_data import COMPARED
+
+    data = gather(Links(maps_folder=str(measured)), "Sal")
+    data.surface = {**(data.surface or {}), "change": COMPARED}
+    html = render(data)
+    assert "Change since the earlier flight" in html and "Water to land" in html
+    assert "not a diagnosis" in html and "1.96" in html  # the table and the method
+    assert 'the flight in "maps"' in html and "D:/flights" not in html  # no local paths
+    assert "Change since the earlier flight" not in render(
+        gather(Links(maps_folder=str(measured)), "Sal")
+    )
+
+
+def test_the_change_maps_are_in_the_report_when_made() -> None:
+    from avispria.app.report_maps import DEFAULT
+
+    assert {"height_change", "greenness_change"} <= set(DEFAULT)

@@ -1505,3 +1505,10 @@ Next: tilted passes in the planner and a ground-support confidence layer.
 - `change_workflow._colour`: earlier orthophoto moved like the heights, matched, compared on
   plants (grass, shrub, tree then or now) -> `analysis/change/greenness_change.tif`, summary
   `change.colour`; layer `greenness_change` (centred).
+
+## Patch 0122: the change in the report (2026-12-26)
+
+- `core/report_change.py`: `change_numbers` (table rows) and `change_methods` (one paragraph);
+  `report_html._change` section after Results; methods gain "Change since an earlier flight".
+- Report maps DEFAULT add `height_change`, `greenness_change` (only drawn when present).
+- The earlier flight is named by its folder name only (no local paths in a shared report).
