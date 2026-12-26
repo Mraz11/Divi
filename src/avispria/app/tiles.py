@@ -116,8 +116,8 @@ def _source(path: Path, info: LayerInfo) -> Source:
     if info.kind == "continuous":
         values = data[0][np.isfinite(data[0])]
         if values.size:
-            found.low, found.high = (float(v) for v in np.percentile(values, info.stretch))
-            found.high = max(found.high, found.low + 1e-6)
+            low, high = (float(v) for v in np.percentile(values, info.stretch))
+            found.low, found.high = info.limits(low, high)
     return found
 
 

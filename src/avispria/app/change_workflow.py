@@ -1,0 +1,132 @@
+# SPDX-FileCopyrightText: 2026 Dīvi contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What changed since an earlier flight over the same place (core/change.py on two sets of
+maps).
+
+The earlier flight's surface model and land cover are read onto this flight's analysis grid,
+lined up on unchanging ground, and compared. Written to ``analysis/change/``:
+``height_change.tif`` (now minus then, m; empty where the difference is within the level of
+detection) and ``change.tif`` (1 raised, 2 lowered); the numbers go into the analysis summary
+as ``change``."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import rasterio
+from rasterio.enums import Resampling
+
+from avispria.adapters import safe_write
+from avispria.app import drawn_areas as D
+from avispria.app.labels_sources import results_of
+from avispria.core import change as C
+
+CHANGE_DIR = "analysis/change"
+COLOURS = {C.RAISED: (40, 110, 220), C.LOWERED: (220, 70, 40)}
+
+
+class ChangeError(ValueError):
+    """The flights could not be compared; the message says why."""
+
+
+def _earlier(earlier: Path) -> tuple[Path, Path]:
+    results = results_of(earlier)
+    dsm, cover = results / "odm_dem" / "dsm.tif", results / "analysis" / "landcover.tif"
+    if not dsm.is_file():
+        raise ChangeError(f"no surface model in {earlier}: give the earlier flight's maps folder")
+    if not cover.is_file():
+        raise ChangeError(f"no land cover in {earlier}: run the analyses on that flight first")
+    return dsm, cover
+
+
+def _surface(path: Path, maps: D.Maps) -> np.ndarray:
+    values = D.read_layer(path, maps.crs, maps.grid, maps.classes.shape, (1,),
+                          Resampling.bilinear)[0].astype(float)  # fmt: skip
+    with rasterio.open(path) as src:
+        nodata = src.nodata
+    values[values == 0] = np.nan  # outside that flight's map
+    if nodata is not None:
+        values[values == nodata] = np.nan
+    return values
+
+
+def _write(path: Path, values: np.ndarray, maps: D.Maps, dtype: str, colours: bool) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(
+        path, "w", driver="GTiff", height=values.shape[0], width=values.shape[1], count=1,
+        dtype=dtype, crs=maps.crs, transform=maps.grid, compress="deflate",
+        nodata=0 if colours else np.nan,
+    ) as dst:  # fmt: skip
+        dst.write(values.astype(dtype), 1)
+        if colours:
+            dst.write_colormap(1, {k: (*rgb, 255) for k, rgb in COLOURS.items()})
+
+
+def run_change(results: Path, earlier: Path) -> dict[str, Any]:
+    """Compare these maps with an earlier flight's; returns the summary's ``change`` part."""
+    dsm_then, cover_then = _earlier(earlier)
+    maps = D.read_maps(results)
+    if maps is None or maps.dsm is None:
+        raise ChangeError("comparing needs this flight's maps and land cover: run the analyses")
+    cell = abs(maps.grid.a)
+    before = _surface(dsm_then, maps)
+    classes_then = D.read_layer(cover_then, maps.crs, maps.grid, maps.classes.shape, (1,),
+                                Resampling.nearest)[0]  # fmt: skip
+    a = C.align(maps.dsm, before, C.stable_ground(classes_then, maps.classes), cell)
+    found: dict[str, Any] = {"earlier": str(earlier), "alignment": _clean(asdict(a))}
+    out = results / CHANGE_DIR
+    if not a.ok:
+        for name in ("height_change.tif", "change.tif"):
+            (out / name).unlink(missing_ok=True)
+        return found | {"note": a.note}
+    change = C.height_change(maps.dsm, before, a)
+    _write(out / "height_change.tif", change.dz, maps, "float32", colours=False)
+    _write(out / "change.tif", change.code, maps, "uint8", colours=True)
+    return found | {
+        "raised_m2": round(change.raised_m2, 1),
+        "lowered_m2": round(change.lowered_m2, 1),
+        "raised_m3": round(change.raised_m3, 1),
+        "lowered_m3": round(change.lowered_m3, 1),
+        "transitions": C.transitions(classes_then, maps.classes, change.dz, cell),
+        "method": "lined up on unchanging ground, changes beyond 1.96 x the spread left there "
+        "(core/change.py)",
+    }
+
+
+def _clean(record: dict[str, Any]) -> dict[str, Any]:
+    return {k: None if isinstance(v, float) and v != v else v for k, v in record.items()}
+
+
+def save_change(results: Path, earlier: Path) -> dict[str, Any]:
+    """``run_change``, and its part of the analysis summary brought up to date."""
+    found = run_change(results, earlier)
+    path = results / "analysis" / "surface_summary.json"
+    if path.is_file():
+        summary = json.loads(path.read_text("utf-8"))
+        summary["change"] = found
+        safe_write.write_text(path, json.dumps(summary, indent=2))
+    return found
+
+
+def describe_change(found: dict[str, Any]) -> list[str]:
+    """The comparison in plain lines (command line, screen)."""
+    lines = [str(found["alignment"]["note"])]
+    if found.get("note"):
+        return lines
+    lod = found["alignment"]["lod_m"]
+    t = found["transitions"]
+    lines += [
+        f"Changes smaller than {lod:.2f} m are within the noise and not counted.",
+        f"Raised: {found['raised_m2']:,.0f} m2, {found['raised_m3']:,.0f} m3 (growth, building, "
+        "deposits)",
+        f"Lowered: {found['lowered_m2']:,.0f} m2, {found['lowered_m3']:,.0f} m3 (felling, "
+        "erosion, harvest)",
+        f"Water to land: {t['water_to_land_m2']:,.0f} m2; land to water: "
+        f"{t['land_to_water_m2']:,.0f} m2",
+        f"Trees lost: {t['trees_lost_m2']:,.0f} m2; trees gained: {t['trees_gained_m2']:,.0f} m2",
+    ]
+    return lines

@@ -45,6 +45,7 @@ _GROUP_OF = {
     "dtm": "Heights and ground",
     "ground_sigma": "Heights and ground",
     "ground_distance": "Heights and ground",
+    "height_change": "Heights and ground",
     "landcover": "Cover",
     "confidence": "Cover",
     "heat_index": "Climate",
@@ -59,6 +60,8 @@ ABOUT = {
     "closed canopy for the canopy height).",
     "ground_sigma": "How uncertain the ground under each place is (1 standard deviation): it "
     "grows with the distance to where the ground was seen.",
+    "height_change": "Now minus the earlier flight, after lining the two up on roads and "
+    "roofs. Only changes larger than the noise left there are shown; the rest is blank.",
     "ground_distance": "How far each place is from where the photos saw bare ground. Within "
     "10 m the heights are reliable; from 10 to 50 m usable but worth checking; beyond 50 m the "
     "ground under the canopy is guessed and heights may be off by metres (unless the ground "

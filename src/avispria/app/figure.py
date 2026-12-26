@@ -12,7 +12,6 @@ from __future__ import annotations
 import io
 import json
 import textwrap
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +29,12 @@ from rasterio.enums import Resampling
 from avispria.adapters import overviews
 from avispria.adapters.safe_write import saving
 from avispria.app.corrections import lines_of
+from avispria.app.figure_layers import (  # noqa: F401  (LAYERS, index_layer: used from here)
+    LAYERS,
+    LayerInfo,
+    index_layer,
+    layers,
+)
 from avispria.core.figure_spec import (
     PREVIEW_DPI,
     FigureError,
@@ -40,99 +45,8 @@ from avispria.core.figure_spec import (
     nice_length,
     pixels,
 )
-from avispria.core.indices import GUIDE, MAIN
 from avispria.core.landcover import CLASSES
 from avispria.core.qml import RAMPS
-
-
-@dataclass(frozen=True)
-class LayerInfo:
-    title: str
-    source: str  # relative to the results folder
-    kind: str  # rgb, continuous or classes
-    ramp: str = "grey"
-    unit: str = ""
-    stretch: tuple[float, float] = (2.0, 98.0)
-    low_text: str = ""  # what the low end of the colours means, in words
-    high_text: str = ""
-
-
-LAYERS: dict[str, LayerInfo] = {
-    "orthophoto": LayerInfo("Orthophoto", "odm_orthophoto/odm_orthophoto.tif", "rgb"),
-    "chm": LayerInfo("Canopy height", "canopy/chm.tif", "continuous", "greens", "m", (0.0, 99.0)),
-    "dsm": LayerInfo("Surface height (DSM)", "odm_dem/dsm.tif", "continuous", "terrain", "m"),
-    "dtm": LayerInfo("Ground height (DTM)", "odm_dem/dtm.tif", "continuous", "terrain", "m"),
-    "ground_sigma": LayerInfo(
-        "Ground uncertainty (1 sd)", "analysis/ground_sigma.tif", "continuous", "magma", "m"
-    ),
-    "ground_distance": LayerInfo(
-        "Where heights can be trusted (distance to seen ground)",
-        "analysis/ground_distance.tif",
-        "continuous",
-        "magma",
-        "m",
-        (0.0, 99.0),
-        "ground seen here: heights reliable",
-        "far from seen ground (over 50 m): heights guessed",
-    ),
-    "landcover": LayerInfo("Land cover", "analysis/landcover.tif", "classes"),
-    "heat_index": LayerInfo(
-        "Sun and brightness rank (not temperature)",
-        "analysis/heat/heat_index.tif",
-        "continuous",
-        "magma",
-        "",
-        (0.0, 100.0),
-    ),
-    "sun_hours": LayerInfo(
-        "Share of 09-16 h in sun",
-        "analysis/heat/sun_hours.tif",
-        "continuous",
-        "viridis",
-        "",
-        (0.0, 100.0),
-    ),
-    "sky_view": LayerInfo(
-        "Sky view factor", "analysis/heat/sky_view.tif", "continuous", "grey", "", (0.0, 100.0)
-    ),
-    "confidence": LayerInfo(
-        "Land cover confidence", "analysis/confidence.tif", "continuous", "grey", "%"
-    ),
-    "landcover_preview": LayerInfo(
-        "Land cover, preview (not applied yet)", "edits/landcover_preview.tif", "classes"
-    ),
-}
-
-
-def layers(results: Path) -> dict[str, LayerInfo]:
-    """The layers this project has, including one per colour index band."""
-    found = {k: v for k, v in LAYERS.items() if (results / v.source).is_file()}
-    indices = results / "analysis" / "indices"
-    present = {p.stem for p in indices.glob("*.tif")} if indices.is_dir() else set()
-    rest = sorted(present - set(GUIDE) - {"vegetation_mask"})
-    order = [*MAIN, *[k for k in GUIDE if k not in MAIN], *rest]  # the useful ones first
-    for name in (n for n in order if n in present):
-        found[f"index:{name}"] = index_layer(name)
-    return found
-
-
-def index_layer(name: str) -> LayerInfo:
-    """A colour index band as a person reads it: its plain name, unit and what the colours
-    mean (core/indices.py GUIDE)."""
-    source = f"analysis/indices/{name}.tif"
-    guide = GUIDE.get(name)
-    if name == "green_cover":
-        return LayerInfo("Green cover (% of the ground within 5 m)", source, "continuous",
-                         "greens", "%", (0.0, 100.0), "no plants", "all plants")  # fmt: skip
-    if name == "greenness":
-        return LayerInfo("Greenness of the plants (rank in this flight)", source,
-                         "continuous", "diverging", "", (0.0, 100.0),
-                         "palest plants", "greenest plants")  # fmt: skip
-    title = guide.title if guide is not None else name
-    note = " (experimental)" if guide is not None and guide.experimental else ""
-    return LayerInfo(f"{title.replace(' (experimental)', '')}{note}, relative to this flight",
-                     source, "continuous", "diverging", "", (2.0, 98.0),
-                     "less green than most", "greener than most")  # fmt: skip
 
 
 def _read(path: Path, kind: str, long_px: int) -> tuple[np.ndarray, Any, Any]:
@@ -166,8 +80,9 @@ def _range(data: np.ndarray, spec: FigureSpec, info: LayerInfo) -> tuple[float, 
     found = np.ma.compressed(data) if np.ma.isMaskedArray(data) else data.ravel()
     found = found[np.isfinite(found)]
     low, high = np.percentile(found, list(info.stretch)) if found.size else (0.0, 1.0)
-    low = spec.low if spec.low is not None else float(low)
-    high = spec.high if spec.high is not None else float(high)
+    low, high = info.limits(float(low), float(high))
+    low = spec.low if spec.low is not None else low
+    high = spec.high if spec.high is not None else high
     return low, max(high, low + 1e-6)
 
 

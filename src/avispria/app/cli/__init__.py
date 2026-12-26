@@ -10,6 +10,7 @@ from avispria.app.cli import (  # noqa: F401  (register commands)
     bench,
     canopy,
     capture,
+    change,
     doctor,
     engine,
     fields,

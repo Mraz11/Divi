@@ -158,6 +158,28 @@ cover brush, then apply.
 Not measured: depth (photogrammetry does not see through water) and the water's own height
 (the smooth surface gives the matching nothing to hold).
 
+## Change since an earlier flight
+
+Analyse screen, Tools, **Compare with an earlier flight** (or `divi change MAPS EARLIER`): both
+flights must be made into maps and analysed. Two flights never line up exactly (consumer GNSS:
+a metre or more across, as much in height), so subtracting them as they are shows the error,
+not the change. Dīvi:
+
+1. lines them up on what did not change: road and roof in both land covers (bare ground and grass
+   in both when there are too few, 500 cells at least). The earlier surface is moved by whole
+   cells, up to 3 m each way, to where the difference there is least spread, then by the median
+   height difference;
+2. takes the spread left there (NMAD, a robust standard deviation) times 1.96 as the level of
+   detection: smaller differences are not counted (95 %);
+3. writes `analysis/change/height_change.tif` (now minus then, m, blank within the noise; the map
+   layer "Height change since the earlier flight", coloured alike up and down) and `change.tif`
+   (1 higher, 2 lower), with the areas and volumes raised and lowered, and what turned into what:
+   water to land, land to water, trees lost (and lower), trees gained.
+
+The level of detection is one number for the whole map; on steep or leafy ground the real noise
+is larger, so a small change in a crown is less sure than the same change on a road. Fly both
+flights with the same plan, and in the same season for crops and water levels.
+
 ## Objects and numbers
 
 - **Buildings** (`buildings.geojson`): footprint, height (median over the roof), floors (height /

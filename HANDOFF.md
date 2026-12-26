@@ -1487,3 +1487,13 @@ Next: tilted passes in the planner and a ground-support confidence layer.
   card on the result (sun above 90 - half diagonal view - 10 degrees). Report keys `corridor`,
   `over_water`. `CameraProfile.half_diagonal_view_deg`.
 - To verify in the field: a corridor mission along a canal; glint hours against the photos.
+
+## Patch 0120: change since an earlier flight (2026-12-26)
+
+- `core/change.py`: `stable_ground` (road/roof in both, else low ground), `align` (whole-cell
+  shift search up to 3 m by least NMAD, then median dz; LoD95 = 1.96 NMAD), `height_change`,
+  `transitions` (water/land, trees lost/gained).
+- `app/change_workflow.py` -> `analysis/change/height_change.tif`, `change.tif`, summary
+  `change`; CLI `divi change MAPS EARLIER`; Analyse tool "Compare with an earlier flight";
+  layer `height_change` (`LayerInfo.centred`: colours centred on zero).
+- Not yet: M3C2 on point clouds, per-cell LoD, the change in the report.
