@@ -19,6 +19,7 @@ from avispria.app.clip_workflow import is_cut
 from avispria.app.ui.after_job import AfterError, maps_folder
 from avispria.app.ui.explain import explain
 from avispria.app.ui.layout import frame
+from avispria.app.ui.pages.accuracy_card import AccuracyCard
 from avispria.app.ui.pages.after import Done, RunAgain, StudyArea
 from avispria.app.ui.pages.carry_over import CarryOver
 from avispria.app.ui.pages.change_card import ChangeCard
@@ -162,6 +163,7 @@ async def _hub(folder: Path, found: Overview, field: PathField, refresh: Done) -
     CarryOver(lambda: field.value, refresh)
     CheckedAreas(lambda: field.value, refresh)
     ChangeCard(lambda: field.value, refresh)
+    AccuracyCard(lambda: field.value, refresh)
     ui.label("Use the results").classes("av-group-title")
     with ui.row().classes("gap-2"):
         for title, icon, path in (

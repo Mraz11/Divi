@@ -22,6 +22,7 @@ from avispria.app.ui.theme import LIGHT
 from avispria.core import report_tables as tables
 from avispria.core.citation import REQUEST, citation
 from avispria.core.pipeline import diagram
+from avispria.core.report_accuracy import accuracy_numbers
 from avispria.core.report_change import change_methods, change_numbers
 from avispria.core.report_text import LIMITS, findings, key_numbers, methods, num, references
 from avispria.core.version import __version__
@@ -201,6 +202,17 @@ def _change(data: ReportData) -> str:
     )
 
 
+def _accuracy(data: ReportData) -> str:
+    rows, notes = accuracy_numbers(data.surface)
+    if not rows and not notes:
+        return ""
+    body = _rows([list(r) for r in rows], ["What", "Value", "Note"], 1, "numbers") if rows else ""
+    return _section(
+        "Accuracy against points measured on the ground",
+        body + (f'<div class="note">{_list(notes)}</div>' if notes else ""),
+    )
+
+
 def _image(found: ReportMap) -> str:
     data = base64.b64encode(found.image).decode()
     return f'<img alt="{escape(found.title)}" src="data:{found.mime};base64,{data}">'
@@ -323,6 +335,7 @@ def render(data: ReportData) -> str:
             _header(data),
             _results(data),
             _change(data),
+            _accuracy(data),
             _corrections(data),
             _maps(data),
             _methods(data),

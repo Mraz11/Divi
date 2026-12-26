@@ -201,3 +201,14 @@ def test_the_change_maps_are_in_the_report_when_made() -> None:
     from avispria.app.report_maps import DEFAULT
 
     assert {"height_change", "greenness_change"} <= set(DEFAULT)
+
+
+def test_the_check_against_checkpoints_goes_in_the_report(measured: Path) -> None:
+    data = gather(Links(maps_folder=str(measured)), "Sal")
+    vertical = {"n": 3, "rmse_m": 0.1, "accuracy95_m": 0.196, "mean_m": 0.0, "sd_m": 0.1}
+    notes = ["3 checkpoints: fewer than 20, so these figures are rough."]
+    checked = {"vertical": vertical, "horizontal": None, "notes": notes}
+    data.surface = {**(data.surface or {}), "accuracy": checked}
+    html = render(data)
+    assert "Accuracy against points measured on the ground" in html and "RMSEz" in html
+    assert "fewer than 20" in html

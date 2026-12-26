@@ -1512,3 +1512,11 @@ Next: tilted passes in the planner and a ground-support confidence layer.
   `report_html._change` section after Results; methods gain "Change since an earlier flight".
 - Report maps DEFAULT add `height_change`, `greenness_change` (only drawn when present).
 - The earlier flight is named by its folder name only (no local paths in a shared report).
+
+## Patch 0123: accuracy against checkpoints (2026-12-26)
+
+- `core/accuracy.py`: RMSEz, mean, sd, 1.96 RMSEz; RMSEx/y/r, 1.7308 RMSEr; notes (bias over
+  0.1 m, fewer than 20 points, points off the map). `core/report_accuracy.py` for the report.
+- `app/accuracy_workflow.py`: CSV (usual column names), DSM sampled at each point, map position
+  from map_lat/map_lon -> `analysis/accuracy/checkpoints.csv`, summary `accuracy`.
+- CLI `divi accuracy MAPS POINTS`; Analyse tool "Check against points measured on the ground".

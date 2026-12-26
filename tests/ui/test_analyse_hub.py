@@ -28,3 +28,21 @@ async def test_an_earlier_flight_is_compared_from_the_analyse_screen(
     from avispria.app.figure import layers
 
     assert "height_change" in layers(root)  # offered on the maps from now on
+
+
+async def test_the_maps_are_checked_against_checkpoints_from_the_analyse_screen(
+    user: User, tmp_path: Path
+) -> None:
+    from avispria.app.surface_workflow import run_analysis
+    from checkpointscene import checkpoints
+    from forestscene import scene
+
+    root, _ = scene(tmp_path)
+    run_analysis(root, "forest")
+    STATE.maps_folder = str(root.parent)
+    await user.open("/analyse")
+    await user.should_see("Check against points measured on the ground", retries=100)
+    user.find(marker="accuracy").click()
+    set_text(user, "accuracy-file-input", str(checkpoints(root, tmp_path)))
+    user.find(marker="accuracy-run").click()
+    await user.should_see("RMSEz", retries=300)

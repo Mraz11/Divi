@@ -229,6 +229,23 @@ Before using the numbers in a study, check a sample:
 The synthetic test town in `tests/cityscene.py` gets 98-99% of cells right. A real town is
 harder: shadows, glass, tin roofs and trees over roads all lower the accuracy.
 
+**Positions and heights against checkpoints** (Analyse screen, Tools, "Check against points
+measured on the ground", or `divi accuracy MAPS checkpoints.csv`). Measure 20 or more points with
+an RTK GNSS or a total station, on open, hard, flat ground, spread over the map and not used to
+make it. The CSV: `name, latitude, longitude, height`, and `map_lat, map_lon` where you read the
+point's target off the orthophoto (in QGIS) to check positions too. Dīvi reports, as the ASPRS
+Positional Accuracy Standards (2023) and the NSSDA ask:
+
+- vertically: RMSEz, the 95 % accuracy (1.96 x RMSEz), the mean error and the spread about it.
+  A mean error well away from zero is most often a different height reference (ellipsoid
+  against geoid, or heights above takeoff) rather than a poor map: Dīvi says so;
+- horizontally: RMSE east, north and radial, and the 95 % accuracy (1.7308 x RMSEr, which assumes
+  the errors east and north are alike).
+
+Each point's errors are in `analysis/accuracy/checkpoints.csv`; the report gets a section
+"Accuracy against points measured on the ground". With fewer than 20 points the figures are
+rough, and Dīvi says so.
+
 ## Known limits
 
 - Glass, shiny metal roofs and water break the 3D model: heights there are unreliable. Water
