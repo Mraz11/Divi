@@ -23,7 +23,10 @@ def test_every_analysis_has_a_group_a_question_and_a_real_switch() -> None:
     assert {a.switch for a in CATALOGUE if a.switch} == switches  # every switch has a card
     always = [a.key for a in CATALOGUE if a.switch is None and a.profiles is None]
     assert always == ["ground", "trees"]
-    assert [(a.key, a.profiles) for a in CATALOGUE if a.profiles] == [("fields", ("farm",))]
+    assert [(a.key, a.profiles) for a in CATALOGUE if a.profiles] == [
+        ("fields", ("farm",)),
+        ("zones", ("urban",)),
+    ]
 
 
 def test_issue_codes_belong_to_the_analyses_they_concern() -> None:

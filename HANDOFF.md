@@ -1372,3 +1372,15 @@ Next (0109): weak patches inside each field; then the town profile.
 - `run_fields` writes `analysis/weak_patches.geojson` (field, area_m2, why), `weak_pct` per
   field (CSV, GeoJSON), summary `weak_patches`, `weak_ha`. Map layer "Weak patches", tile.
 Next: the town profile (summary, zones, places to plant).
+
+## Patch 0110: a town gets its own page: Town and zones (2026-12-26)
+
+- `app/drawn_areas.py`: drawn areas of any kind (edit file of `draw` steps, `keep_drawn`,
+  `labels_of`, `read_maps`); fields_workflow uses it.
+- `core/zones.py`: `zone_stats`, `whole_town` (canopy, green, sealed = paved + buildings, green
+  roofs green; buildings, water, bare; median building and tree height; `meets_30`).
+- `app/zones_workflow.py` (`edits/zones.json`, `analysis/zones.geojson|csv`, summary `zones`
+  with `town`), `Profile.zones` (urban), `divi zones MAPS --drawn | --forget`.
+- Catalogue "zones" (group "Town", urban only). `pages/drawn_editors.py` (was field_editor.py):
+  `DrawnAreaEditor`, `FieldEditor`, `ZoneEditor`. `analysis_section.town_tiles`.
+Next (0111): places to plant in a town.

@@ -9,7 +9,7 @@ from nicegui.testing import User
 
 from avispria.app.fields_workflow import drawn
 from avispria.app.surface_workflow import run_analysis
-from avispria.app.ui.pages.field_editor import field_at
+from avispria.app.ui.pages.drawn_editors import field_at
 from avispria.app.ui.state import STATE
 from forestscene import area_file, scene
 from uihelpers import set_text

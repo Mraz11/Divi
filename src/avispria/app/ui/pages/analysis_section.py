@@ -121,6 +121,31 @@ def field_tiles(fields: Mapping[str, Any]) -> list[Tile]:
     ]
 
 
+def town_tiles(zones: Mapping[str, Any]) -> list[Tile]:
+    """The whole town read as one (app/zones_workflow.py), and its zones once drawn."""
+    town = zones.get("town") or {}
+    if not town:
+        return []
+    height = town.get("building_height_m")
+    tiles = [
+        Tile("Tree canopy", f"{town.get('canopy_pct', 0):.0f}%",
+             "of the map; 30% or more meets the 3-30-300 rule" if town.get("meets_30")
+             else "of the map; under the 30% of the 3-30-300 rule"),
+        Tile("All green", f"{town.get('green_pct', 0):.0f}%", "grass, shrubs, trees, green roofs"),
+        Tile("Sealed", f"{town.get('sealed_pct', 0):.0f}%", "paving and roofs (water runs off)"),
+        Tile("Buildings", f"{town.get('buildings_pct', 0):.0f}%",
+             "of the map under roofs" + ("" if height is None else f"; median {height:.0f} m")),
+    ]  # fmt: skip
+    if zones.get("error") or zones.get("note"):
+        return [*tiles, Tile("Zones", "-", str(zones.get("error") or zones.get("note")))]
+    return [
+        *tiles,
+        Tile("Zones", f"{zones.get('zones', 0)}", f"{zones.get('zones_ha', 0):g} ha, drawn"),
+        Tile("Zones at 30% canopy", f"{zones.get('meeting_30', 0)}",
+             "of the zones drawn; the rest fall short (zones.csv has each)"),
+    ]  # fmt: skip
+
+
 def show_analysis(out_dir: Path) -> None:
     summary = read_summary(out_dir)
     metrics = summary.get("metrics")

@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-GROUPS = ("Farm", "Foundations", "Cover", "Climate", "Carbon", "Plant health")
+GROUPS = ("Farm", "Town", "Foundations", "Cover", "Climate", "Carbon", "Plant health")
 
 
 @dataclass(frozen=True)
@@ -43,6 +43,18 @@ CATALOGUE: tuple[Analysis, ...] = (
         ("fields", "weak_patches"),
         (),
         ("farm",),
+    ),
+    Analysis(
+        "zones",
+        "Town and zones",
+        "Town",
+        "How much of the town is tree canopy, green or sealed, and how does each zone (a ward, "
+        "a block) compare?",
+        None,
+        ("landcover", "orthophoto"),
+        ("zones",),
+        (),
+        ("urban",),
     ),
     Analysis(
         "ground",
@@ -183,6 +195,17 @@ def _farm_line(fields: Mapping[str, Any], farm: Mapping[str, Any]) -> tuple[str,
     )
 
 
+def _town_line(zones: Mapping[str, Any], town: Mapping[str, Any]) -> tuple[str, str]:
+    """The Town card: the whole map, and the zones once drawn."""
+    sealed = f"sealed {_num(town.get('sealed_pct'))}%, green {_num(town.get('green_pct'))}%"
+    if zones.get("zones"):
+        return f"{_num(town.get('canopy_pct'))}% tree canopy", (
+            f"{sealed}; {_num(zones['zones'])} zones, {_num(zones.get('meeting_30'))} with 30% "
+            "canopy"
+        )
+    return f"{_num(town.get('canopy_pct'))}% tree canopy", f"{sealed}; draw zones to compare them"
+
+
 def headline(
     key: str,
     surface: Mapping[str, Any],
@@ -201,8 +224,11 @@ def headline(
     heat = surface.get("heat") or {}
     fields = surface.get("fields") or {}
     farm = fields.get("farm") or {}
+    zones = surface.get("zones") or {}
+    town = zones.get("town") or {}
     found: dict[str, tuple[bool, str, str]] = {
         "fields": (bool(farm), *_farm_line(fields, farm)),
+        "zones": (bool(town), *_town_line(zones, town)),
         "ground": (
             "height_p95_m" in canopy,
             f"{_num(canopy.get('height_p95_m'), 1)} m",

@@ -21,6 +21,7 @@ from avispria.app.cli import (  # noqa: F401  (register commands)
     process,
     project,
     scan,
+    zones,
 )
 from avispria.app.cli._base import app
 

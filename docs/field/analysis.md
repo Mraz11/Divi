@@ -79,6 +79,17 @@ holds, are tasks for a trained model (BrODi), from fields you draw and label.
 `analysis/confidence.tif` (0-100) shows how sure each cell is: lower in shadow, in low sun, where
 the ground was estimated, close to a height limit, and for green lying flat on a roof.
 
+## A town, whole and zone by zone (town)
+
+A town gets **Town and zones** (first on the Analyse screen): the whole map's tree canopy, all
+green (grass, shrubs, trees, green roofs), sealed surface (paving and roofs; green roofs count as
+green, not sealed) and buildings (share under roofs, median height), and whether the tree canopy
+reaches the 30 % of the 3-30-300 rule. Draw zones (wards, campus blocks, a neighbourhood's
+streets) on its map, or add a file of them, then **Apply**: each zone gets the same numbers,
+`analysis/zones.csv` (one row a zone: `canopy_pct`, `green_pct`, `sealed_pct`, `buildings_pct`,
+`water_pct`, `bare_pct`, `building_height_m`, `tree_height_m`, `meets_30`) and
+`analysis/zones.geojson`. On the command line: `divi zones <maps> --drawn zones.kml`, `--forget`.
+
 ## Objects and numbers
 
 - **Buildings** (`buildings.geojson`): footprint, height (median over the roof), floors (height /

@@ -31,6 +31,7 @@ class Profile:
     grey_is_soil: bool = False  # grey ground away from buildings is bare soil, not paving
     not_here: tuple[str, ...] = ()  # analyses (core/analyses.py) that mean nothing here
     fields: bool = False  # outline the fields one by one (core/fields.py)
+    zones: bool = False  # read the town zone by zone (core/zones.py)
 
 
 PROFILES: dict[ProfileName, Profile] = {
@@ -74,6 +75,7 @@ PROFILES: dict[ProfileName, Profile] = {
         building_min_m2=12.0,  # a small room or kiosk
         roads=True,
         buildings=True,
+        zones=True,
     ),
 }
 

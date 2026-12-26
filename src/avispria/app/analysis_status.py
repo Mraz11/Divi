@@ -20,6 +20,7 @@ from avispria.app.fields_workflow import FIELDS
 from avispria.app.landcover_edits import LANDCOVER
 from avispria.app.map_edits import BUILDINGS, ROADS, RULE, SYMPTOMS
 from avispria.app.paths import provenance_file
+from avispria.app.zones_workflow import ZONES
 from avispria.core.analysis_catalogue import (
     CATALOGUE,
     TREE_EDITS,
@@ -166,6 +167,7 @@ AFFECTS: dict[str, frozenset[str] | None] = {  # corrections -> analyses (None: 
     RULE: frozenset({"rule_3_30_300"}),
     SYMPTOMS: frozenset({"symptoms"}),
     FIELDS: frozenset({"fields"}),
+    ZONES: frozenset({"zones"}),
 }
 
 
@@ -204,6 +206,8 @@ def _edits(
             edited |= AFFECTS[name] or after_cover
     if (surface.get("fields") or {}).get("fields"):
         edited |= {"fields"}  # fields are drawn by hand
+    if (surface.get("zones") or {}).get("zones"):
+        edited |= {"zones"}
     if ((inventory.get("symptoms") or {}).get("checked_by_hand") or {}).get("checked"):
         edited |= {"symptoms"}
     counts = (inventory.get("trees") or {}).get("edits") or {}

@@ -56,6 +56,7 @@ from avispria.app.map_files import write_outlines as _polygons
 from avispria.app.map_files import write_raster as _write_raster
 from avispria.app.paths import provenance_file
 from avispria.app.timing import timed
+from avispria.app.zones_workflow import zones_or_why
 from avispria.core.analyses import checked, on, trim_metrics
 from avispria.core.cover_parts import Piece
 from avispria.core.landcover import CLASSES
@@ -248,6 +249,9 @@ def run_analysis(
     if prof.fields and on("landcover", off):
         with timed("analysis: fields"):
             summary["fields"] = fields_or_why(results_dir)
+    if prof.zones and on("landcover", off):
+        with timed("analysis: zones"):
+            summary["zones"] = zones_or_why(results_dir)
     if on("heat", off):
         with timed("analysis: heat"):
             summary["heat"] = write_heat(out, dsm, rgb, cell, grid, crs, record)

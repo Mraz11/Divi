@@ -24,9 +24,14 @@ from avispria.app.ui.jobs import run_job
 from avispria.app.ui.layout import frame
 from avispria.app.ui.pages.after import RunAgain
 from avispria.app.ui.pages.analyse_hub import state_chip
-from avispria.app.ui.pages.analysis_section import analysis_tiles, farm_tiles, field_tiles
+from avispria.app.ui.pages.analysis_section import (
+    analysis_tiles,
+    farm_tiles,
+    field_tiles,
+    town_tiles,
+)
 from avispria.app.ui.pages.canopy_section import canopy_tiles, crown_tiles, inventory_tiles
-from avispria.app.ui.pages.field_editor import FIELD_DRAW, FieldEditor
+from avispria.app.ui.pages.drawn_editors import AREA_DRAW, FieldEditor, ZoneEditor
 from avispria.app.ui.pages.ground_editor import DRAW, GroundEditor
 from avispria.app.ui.pages.landcover_editor import LandCoverEditor
 from avispria.app.ui.pages.map_editor import MapEditor
@@ -46,7 +51,8 @@ from avispria.core.analysis_catalogue import BY_KEY
 
 TREE_PAGES = ("trees", "biomass")  # pages where the trees can be corrected
 EDITORS: dict[str, tuple[type[MapEditor], dict[str, Any] | None]] = {
-    "fields": (FieldEditor, FIELD_DRAW),
+    "fields": (FieldEditor, AREA_DRAW),
+    "zones": (ZoneEditor, AREA_DRAW),
     "buildings": (BuildingEditor, BUILDING_DRAW),
     "roads": (RoadEditor, ROAD_DRAW),
     "rule_3_30_300": (RuleEditor, RULE_DRAW),
@@ -65,6 +71,14 @@ TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each
         "Fields",
         "Field states",
         "Weak patches",
+    ),
+    "zones": (
+        "Tree canopy",
+        "All green",
+        "Sealed",
+        "Buildings",
+        "Zones",
+        "Zones at 30% canopy",
     ),
     "landcover": ("All green", "Sealed", "Tree canopy", "Confidence"),
     "buildings": ("Buildings",),
@@ -89,6 +103,7 @@ FILES: dict[str, tuple[str, ...]] = {
         "analysis/roads.geojson",
     ),
     "fields": ("analysis/fields.csv", "analysis/fields.geojson", "analysis/weak_patches.geojson"),
+    "zones": ("analysis/zones.csv", "analysis/zones.geojson"),
     "buildings": ("analysis/buildings.geojson",),
     "roads": ("analysis/roads.geojson",),
     "street_shade": ("analysis/surface_summary.json",),
@@ -144,6 +159,8 @@ def tiles_for(key: str, folder: Path) -> list[Tile]:
         )
     every += farm_tiles((surface.get("fields") or {}).get("farm") or {})
     every += field_tiles(surface.get("fields") or {})
+    if key == "zones":  # its own All green and Sealed, for the whole map
+        every = town_tiles(surface.get("zones") or {})
     metrics = surface.get("metrics") or {}
     if "canopy_30_rule_met" in metrics:
         near = metrics.get("buildings_near_green_space_pct")
