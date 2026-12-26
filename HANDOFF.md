@@ -1542,3 +1542,10 @@ Next: tilted passes in the planner and a ground-support confidence layer.
   weak_patches, zones, places_to_plant, water_bodies, checked_areas (polygons), river_widths
   (LINESTRING), checkpoints (POINT); rasters height_trust.tif and change.tif copied whole,
   height_change/greenness_change as bands. Only what exists is exported (no "not exported" line).
+
+## Patch 0127: a level of detection for each place (2026-12-26)
+
+- `core.change.local_lod`: 1.96 sqrt(NMAD^2 + r_now^2 + r_then^2 - median on stable ground),
+  r = plane_spread (1.5 m); `height_change(..., stable)` uses it; `Change.lod`.
+- Workflow writes `analysis/change/lod.tif`, summary `lod_median_m`, `lod_p90_m`; layer
+  `change_lod`; exported; methods and screen lines say smooth vs rough.

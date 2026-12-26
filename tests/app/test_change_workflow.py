@@ -34,6 +34,9 @@ def test_two_flights_are_compared_beyond_the_noise(tmp_path: Path) -> None:
     with rasterio.open(root / CHANGE_DIR / "height_change.tif") as src:
         dz = src.read(1)
     assert np.nanmax(dz) > 5.0 and np.isnan(dz).any()  # small differences are not change
+    with rasterio.open(root / CHANGE_DIR / "lod.tif") as src:
+        lod = src.read(1)
+    assert np.nanmin(lod) > 0 and found["lod_p90_m"] >= found["lod_median_m"] > 0
     with rasterio.open(root / CHANGE_DIR / "change.tif") as src:
         assert set(np.unique(src.read(1))) <= {0, 1, 2}
     save_change(root, earlier)

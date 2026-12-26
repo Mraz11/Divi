@@ -41,6 +41,7 @@ CLASS_RASTERS = (  # copied whole: their colours travel with the file
 CHANGE_RASTERS = (  # file, title, unit
     ("analysis/change/height_change.tif", "height change since the earlier flight", "m"),
     ("analysis/change/greenness_change.tif", "greenness change of the plants", "points"),
+    ("analysis/change/lod.tif", "smallest height change that counts, by place", "m"),
 )
 
 

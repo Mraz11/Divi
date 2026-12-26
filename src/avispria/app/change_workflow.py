@@ -80,15 +80,19 @@ def run_change(results: Path, earlier: Path) -> dict[str, Any]:
     before = _surface(dsm_then, maps)
     classes_then = D.read_layer(cover_then, maps.crs, maps.grid, maps.classes.shape, (1,),
                                 Resampling.nearest)[0]  # fmt: skip
-    a = C.align(maps.dsm, before, C.stable_ground(classes_then, maps.classes), cell)
+    stable = C.stable_ground(classes_then, maps.classes)
+    a = C.align(maps.dsm, before, stable, cell)
     found: dict[str, Any] = {"earlier": str(earlier), "alignment": _clean(asdict(a))}
     out = results / CHANGE_DIR
     if not a.ok:
-        for name in ("height_change.tif", "change.tif"):
+        for name in ("height_change.tif", "change.tif", "lod.tif"):
             (out / name).unlink(missing_ok=True)
         return found | {"note": a.note}
     colour = _colour(results, earlier, maps, a, classes_then, out)
-    change = C.height_change(maps.dsm, before, a)
+    change = C.height_change(maps.dsm, before, a, stable)
+    lod = change.lod if change.lod is not None else np.full(maps.dsm.shape, a.lod_m)
+    lod = np.where(np.isfinite(maps.dsm), lod, np.nan)
+    _write(out / "lod.tif", lod, maps, "float32", colours=False)
     _write(out / "height_change.tif", change.dz, maps, "float32", colours=False)
     _write(out / "change.tif", change.code, maps, "uint8", colours=True)
     return found | {
@@ -99,7 +103,10 @@ def run_change(results: Path, earlier: Path) -> dict[str, Any]:
         "transitions": C.transitions(classes_then, maps.classes, change.dz, cell),
         "colour": colour,
         "water_levels": _levels(maps, before, a, classes_then),
-        "method": "lined up on unchanging ground, changes beyond 1.96 x the spread left there "
+        "lod_median_m": round(float(np.nanmedian(lod)), 3),
+        "lod_p90_m": round(float(np.nanpercentile(lod, 90)), 3),
+        "method": "lined up on unchanging ground, changes beyond 1.96 x the spread left there, "
+        "widened where the surfaces are rough "
         "(core/change.py)",
     }
 
@@ -173,9 +180,17 @@ def describe_change(found: dict[str, Any]) -> list[str]:
     if found.get("note"):
         return lines
     lod = found["alignment"]["lod_m"]
+    rough = found.get("lod_p90_m")
     t = found["transitions"]
     lines += [
-        f"Changes smaller than {lod:.2f} m are within the noise and not counted.",
+        f"Changes smaller than {lod:.2f} m on smooth ground are within the noise and not "
+        "counted"
+        + (
+            "."
+            if rough is None
+            else f"; on rough ground (crowns, steep banks) up to "
+            f"{rough:.2f} m or more (the map lod.tif)."
+        ),
         f"Raised: {found['raised_m2']:,.0f} m2, {found['raised_m3']:,.0f} m3 (growth, building, "
         "deposits)",
         f"Lowered: {found['lowered_m2']:,.0f} m2, {found['lowered_m3']:,.0f} m3 (felling, "

@@ -68,7 +68,11 @@ def change_methods(surface: Record | None) -> list[str]:
         "models were lined up on ground that did not change (road and roof in both land covers, "
         f"else bare ground): {alignment.get('note', '')}. The spread of the difference left there "
         "(a robust standard deviation) times 1.96 is the 95 % level of detection, "
-        f"{alignment.get('lod_m', 0):.2f} m: smaller height changes are not counted."
+        f"{alignment.get('lod_m', 0):.2f} m on smooth ground, widened cell by cell where the "
+        "surfaces are rough (the spread of heights about a plane fitted in 1.5 m), as M3C2 widens "
+        "it by local roughness"
+        + (f"; 90 % of the map below {found['lod_p90_m']:.2f} m" if found.get("lod_p90_m") else "")
+        + ": smaller height changes are not counted."
     )
     colour = found.get("colour") or {}
     if colour and not colour.get("note"):

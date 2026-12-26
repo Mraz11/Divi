@@ -50,6 +50,16 @@ LAYERS: dict[str, LayerInfo] = {
         "higher now (grown, built, deposited)",
         centred=True,
     ),
+    "change_lod": LayerInfo(
+        "Smallest height change that counts, by place",
+        "analysis/change/lod.tif",
+        "continuous",
+        "magma",
+        "m",
+        (2.0, 98.0),
+        "smooth ground: small changes count",
+        "rough ground (crowns, steep banks): only large changes count",
+    ),
     "greenness_change": LayerInfo(
         "Greenness change of the plants since the earlier flight",
         "analysis/change/greenness_change.tif",

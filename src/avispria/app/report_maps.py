@@ -48,6 +48,7 @@ _GROUP_OF = {
     "ground_sigma": "Heights and ground",
     "ground_distance": "Heights and ground",
     "height_change": "Heights and ground",
+    "change_lod": "Heights and ground",
     "greenness_change": "Colour indices",
     "landcover": "Cover",
     "confidence": "Cover",
@@ -65,6 +66,9 @@ ABOUT = {
     "grows with the distance to where the ground was seen.",
     "height_change": "Now minus the earlier flight, after lining the two up on roads and "
     "roofs. Only changes larger than the noise left there are shown; the rest is blank.",
+    "change_lod": "The level of detection of the height change at each place: the spread on "
+    "roads and roofs, widened where the surfaces are rough. Changes smaller than this are left "
+    "blank in the height change map.",
     "greenness_change": "The plants' share of green now minus then, in percentage points, after "
     "matching the earlier flight's colours to this one's on roads and roofs. Only changes "
     "larger than the noise left there are shown. A colour change, not a diagnosis.",

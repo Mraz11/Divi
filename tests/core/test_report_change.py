@@ -27,3 +27,4 @@ def test_nothing_compared_or_not_lined_up_says_so() -> None:
 def test_the_method_is_described_with_its_level_of_detection() -> None:
     (text,) = change_methods({"change": COMPARED})
     assert "1.96" in text and "0.12 m" in text and "1.8 percentage points" in text
+    assert "rough" in text

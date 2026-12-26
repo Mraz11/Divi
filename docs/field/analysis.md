@@ -189,7 +189,11 @@ not the change. Dīvi:
    cells, up to 3 m each way, to where the difference there is least spread, then by the median
    height difference;
 2. takes the spread left there (NMAD, a robust standard deviation) times 1.96 as the level of
-   detection: smaller differences are not counted (95 %);
+   detection on smooth ground, and widens it cell by cell where either surface is rougher than
+   that ground (the spread of heights about a plane fitted in 1.5 m: leaf and gap in a crown, the
+   edge of a steep bank), as M3C2 widens it by the local roughness of the point clouds. Smaller
+   differences are not counted (95 %). The map `analysis/change/lod.tif` (layer "Smallest height
+   change that counts, by place") shows it;
 3. writes `analysis/change/height_change.tif` (now minus then, m, blank within the noise; the map
    layer "Height change since the earlier flight", coloured alike up and down) and `change.tif`
    (1 higher, 2 lower), with the areas and volumes raised and lowered, and what turned into what:
@@ -207,8 +211,8 @@ points) is compared; its spread on the unchanging ground times 1.96 is the level
 greener and paler. A colour change, not a diagnosis: greener may be growth, weeds or a wetter soil
 between the rows; paler, harvest, drought or disease alike.
 
-The level of detection is one number for the whole map; on steep or leafy ground the real noise
-is larger, so a small change in a crown is less sure than the same change on a road. Fly both
+So a 15 cm change on a road counts where the same change in a crown does not: leaves move
+between flights. Fly both
 flights with the same plan, and in the same season for crops and water levels; near the same
 time of day helps the colours (the shadows fall the same way).
 

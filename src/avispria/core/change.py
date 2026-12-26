@@ -18,8 +18,11 @@ change. So:
    (a char, a bank built up, a pond filled), land that became water (a bank washed away,
    flooding), trees lost (and lower by more than the level of detection) and trees gained.
 
-The level of detection is one number for the whole map: it is larger on steep and vegetated
-ground, so a change on a bare road counts sooner than the same change in a crown.
+The level of detection is worked out for each cell (``local_lod``): the spread on unchanging
+ground, widened by how rough each surface is there beyond the unchanging ground's own roughness
+(the spread of heights about a plane fitted in 1.5 m: leaf and gap in a crown, the edge of a
+steep bank), as M3C2 widens it by the local roughness of the point clouds. So a change on a bare
+road counts sooner than the same change in a crown.
 """
 
 from __future__ import annotations
@@ -32,6 +35,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from avispria.core import landcover as lc
+from avispria.core.cover_parts import plane_spread
 
 STABLE = (lc.PAVED, lc.BUILDING)
 LOW = (lc.SOIL, lc.GROUND, lc.GRASS)  # second best: changes little in height
@@ -63,6 +67,7 @@ class Change:
     lowered_m2: float
     raised_m3: float
     lowered_m3: float
+    lod: NDArray[np.float64] | None = None  # per-cell level of detection (m), when worked out
 
 
 def stable_ground(before: NDArray[Any], now: NDArray[Any]) -> NDArray[np.bool_]:
@@ -130,13 +135,36 @@ def align(
     )  # fmt: skip
 
 
-def height_change(now: NDArray[Any], before: NDArray[Any], a: Alignment) -> Change:
-    """The changes above the level of detection, and how much ground rose and fell."""
+def local_lod(
+    now: NDArray[Any], aligned: NDArray[Any], stable: NDArray[Any], a: Alignment
+) -> NDArray[np.float64]:
+    """The level of detection of each cell: the spread on unchanging ground, widened by how
+    rough each surface is there beyond what unchanging ground is (a crown's leaf and gap, a
+    steep bank's edge), as M3C2 widens it by the local roughness of the point clouds."""
+
+    def rough(surface: NDArray[Any]) -> NDArray[np.float64]:
+        filled = np.where(np.isfinite(surface), surface, np.nanmedian(surface))
+        return np.asarray(plane_spread(filled, a.cell_m), dtype=np.float64)
+
+    r_now, r_then = rough(now), rough(aligned)
+    usable = stable & np.isfinite(now) & np.isfinite(aligned)
+    base = float(np.median(r_now[usable] ** 2 + r_then[usable] ** 2)) if usable.any() else 0.0
+    extra = np.clip(r_now**2 + r_then**2 - base, 0.0, None)
+    return np.asarray(LOD_Z * np.sqrt(a.nmad_m**2 + extra), dtype=np.float64)
+
+
+def height_change(
+    now: NDArray[Any], before: NDArray[Any], a: Alignment, stable: NDArray[Any] | None = None
+) -> Change:
+    """The changes above the level of detection, and how much ground rose and fell. With
+    ``stable`` the level of detection is worked out for each cell (``local_lod``); without, it
+    is one number for the whole map."""
     cell = a.cell_m * a.cell_m
     aligned = moved(before, a.shift_rows, a.shift_cols) + a.dz_m
+    lod = None if stable is None else local_lod(now, aligned, stable, a)
     with np.errstate(invalid="ignore"):
         dz = now - aligned
-        real = np.isfinite(dz) & (np.abs(dz) > a.lod_m)
+        real = np.isfinite(dz) & (np.abs(dz) > (a.lod_m if lod is None else lod))
     code = np.zeros(dz.shape, np.uint8)
     code[real & (dz > 0)] = RAISED
     code[real & (dz < 0)] = LOWERED
@@ -149,6 +177,7 @@ def height_change(now: NDArray[Any], before: NDArray[Any], a: Alignment) -> Chan
         float(down.sum()) * cell,
         float(np.nansum(kept[up])) * cell,
         float(-np.nansum(kept[down])) * cell,
+        lod,
     )
 
 
