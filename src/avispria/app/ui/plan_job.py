@@ -89,6 +89,7 @@ class PlanForm:
     photo_interval_s: float = 0.0  # the camera's shortest time between photos; 0: the profile's
     crosshatch: bool = False
     tilt_deg: float = 0.0  # camera tilt from straight down (0 = a flat map)
+    tilted_pass: bool = False  # a flat map: add tilted lines across (workflow.TILTED_PASS_DEG)
     heading_text: str = ""  # empty: automatic
     calibrate: bool = True
     straight_legs: bool = True
@@ -238,6 +239,7 @@ def build_inputs(form: PlanForm, profiles: dict[str, DroneProfile] | None = None
         heading_deg=heading,
         crosshatch=form.crosshatch,
         tilt_deg=form.tilt_deg,
+        tilted_pass=form.tilted_pass and form.tilt_deg == 0.0,
         photo_mode=PhotoMode.INTERVAL if form.photo_mode == "interval" else PhotoMode.WAYPOINT,
         dem_path=dem_path,
         flat_terrain=form.terrain != "model",

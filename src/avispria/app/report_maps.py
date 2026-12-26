@@ -44,6 +44,7 @@ _GROUP_OF = {
     "dsm": "Heights and ground",
     "dtm": "Heights and ground",
     "ground_sigma": "Heights and ground",
+    "ground_distance": "Heights and ground",
     "landcover": "Cover",
     "confidence": "Cover",
     "heat_index": "Climate",
@@ -58,6 +59,10 @@ ABOUT = {
     "closed canopy for the canopy height).",
     "ground_sigma": "How uncertain the ground under each place is (1 standard deviation): it "
     "grows with the distance to where the ground was seen.",
+    "ground_distance": "How far each place is from where the photos saw bare ground. Within "
+    "10 m the heights are reliable; from 10 to 50 m usable but worth checking; beyond 50 m the "
+    "ground under the canopy is guessed and heights may be off by metres (unless the ground "
+    "came from LiDAR, a leaf-off flight or survey points).",
     "landcover": "What covers each place, by rules on height, colour and shadow.",
     "confidence": "How sure the land cover is at each place (0 to 100).",
     "heat_index": "Relative rank of sun and darkness by day within this map, not a temperature.",

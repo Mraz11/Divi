@@ -32,6 +32,21 @@ position in DJI Fly and the camera needs no setting. DJI Fly takes about 99 wayp
 area is several missions, each needing a slot on the phone. `--photo-mode interval` (timed shot) gives one
 mission with only the line ends as waypoints, and you set the camera's timer yourself.
 
+## A flat map with a tilted pass (`divi plan ... --tilted-pass`)
+
+Straight-down photos from parallel lines leave the camera's lens model loosely pinned, and the whole height
+map can bend into a slight dome or bowl (James and Robson 2014). Photos from another angle pin it. With the
+switch "Add a tilted pass across the lines", a flat map gets a second, lighter set of missions (names ending
+`_tilted_NN`): lines at right angles to the first, camera tilted 25 degrees from straight down, 70% front and
+50% side overlap. The orthophoto still comes from the whole set; the pass is there for truer heights.
+
+- About a third more photos (measured on an 80 x 120 m test area: 44 straight down, 15 tilted).
+- 20 to 30 degrees: gentler tilts help less (the views barely differ).
+- Worth it for forests, towns and riverbanks, where heights matter. Not needed for a quick look at a
+  flat field.
+- Not verified by a flight yet that the doming check improves on the Lito X1; fly one with and one without
+  over the same area and compare the doming finding in the report.
+
 ## 3D model of an area (`avispria plan ... --tilt 30 --crosshatch`)
 
 - The resolution you ask for is the one at the CENTRE of a picture. A tilted picture is finest at its bottom

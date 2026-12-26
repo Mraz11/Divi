@@ -35,6 +35,10 @@ class PlanBlockedError(RuntimeError):
         self.issues = issues
 
 
+TILTED_PASS_DEG = 25.0  # 20-30 degrees from straight down: below 15 the lens can drift
+TILTED_FRONT, TILTED_SIDE = 0.7, 0.5  # a lighter pass: it ties the views, it is not a second map
+
+
 @dataclass(frozen=True)
 class PlanOptions:
     takeoff_lat: float
@@ -47,6 +51,7 @@ class PlanOptions:
     heading_deg: float | None = None
     crosshatch: bool = False
     tilt_deg: float = 0.0  # camera tilt from straight down: 0 = a flat map, about 30 = a 3D model
+    tilted_pass: bool = False  # a flat map: add lines across, camera tilted TILTED_PASS_DEG
     photo_mode: PhotoMode = PhotoMode.WAYPOINT  # a waypoint at every photo point
     dem_path: Path | None = None
     flat_terrain: bool = False
@@ -171,34 +176,49 @@ def run_plan(
     camera = profile.modes[opts.mode]
     if opts.photo_interval_s is not None:
         camera = replace(camera, min_interval_s=opts.photo_interval_s)
-    result = plan(
-        PlanRequest(
-            aoi=aoi,
-            camera=camera,
-            drone_max_speed_ms=profile.max_speed_ms,
-            takeoff_lon=opts.takeoff_lon,
-            takeoff_lat=opts.takeoff_lat,
-            target_gsd_m=opts.target_gsd_m,
-            agl_m=opts.agl_m,
-            front_overlap=opts.front_overlap,
-            side_overlap=opts.side_overlap,
-            heading_deg=opts.heading_deg,
-            crosshatch=opts.crosshatch,
-            gimbal_pitch_deg=-(90.0 - opts.tilt_deg),
-            photo_mode=opts.photo_mode,
-            dem=dem,
-            flat_terrain=opts.flat_terrain,
-            takeoff_elevation_m=opts.takeoff_elevation_m,
-            terrain=opts.terrain,
-            shutter_s=opts.shutter_s,
-            wind_ms=opts.wind_ms,
-            speed_limit_ms=opts.speed_limit_ms,
-            limits=limits,
-            surface_height_m=opts.surface_height_m,
-            calibrate_height=opts.calibrate_height,
-            name=opts.name,
-        )
+    request = PlanRequest(
+        aoi=aoi,
+        camera=camera,
+        drone_max_speed_ms=profile.max_speed_ms,
+        takeoff_lon=opts.takeoff_lon,
+        takeoff_lat=opts.takeoff_lat,
+        target_gsd_m=opts.target_gsd_m,
+        agl_m=opts.agl_m,
+        front_overlap=opts.front_overlap,
+        side_overlap=opts.side_overlap,
+        heading_deg=opts.heading_deg,
+        crosshatch=opts.crosshatch,
+        gimbal_pitch_deg=-(90.0 - opts.tilt_deg),
+        photo_mode=opts.photo_mode,
+        dem=dem,
+        flat_terrain=opts.flat_terrain,
+        takeoff_elevation_m=opts.takeoff_elevation_m,
+        terrain=opts.terrain,
+        shutter_s=opts.shutter_s,
+        wind_ms=opts.wind_ms,
+        speed_limit_ms=opts.speed_limit_ms,
+        limits=limits,
+        surface_height_m=opts.surface_height_m,
+        calibrate_height=opts.calibrate_height,
+        name=opts.name,
     )
+    result = plan(request)
+    tilted = None
+    if opts.tilted_pass and opts.tilt_deg == 0.0 and result.ok:
+        tilted = plan(
+            replace(
+                request,
+                heading_deg=(result.summary.heading_deg + 90.0) % 360.0,
+                crosshatch=False,
+                gimbal_pitch_deg=-(90.0 - TILTED_PASS_DEG),
+                front_overlap=TILTED_FRONT,
+                side_overlap=TILTED_SIDE,
+                name=f"{opts.name}_tilted",
+            )
+        )
+        result = PlanResult(
+            (*result.missions, *tilted.missions), result.summary, (*result.issues, *tilted.issues)
+        )
     warnings = [i for i in result.issues if i.level == "warning"]
     warnings += _extra_warnings(template, profile, opts)
     warnings += capped_note
@@ -257,6 +277,14 @@ def run_plan(
             for m, p in zip(result.missions, kmz_paths, strict=True)
         ],
         "warnings": [asdict(i) for i in warnings],
+        "tilted_pass": None
+        if tilted is None
+        else {
+            "tilt_deg": TILTED_PASS_DEG,
+            "missions": len(tilted.missions),
+            "photos": sum(m.photo_count for m in tilted.missions),
+            "why": "convergent views against the doming of heights (James and Robson 2014)",
+        },
     }
     report_path = out_dir / "plan_report.json"
     safe_write.write_text(report_path, json.dumps(report, indent=2, default=str))

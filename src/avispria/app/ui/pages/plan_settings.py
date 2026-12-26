@@ -30,6 +30,13 @@ PHOTO_MODE_HELP = (
 )
 
 AREA_KINDS = ("flat", "area_3d")
+TILTED_LABEL = "Add a tilted pass across the lines (truer heights, about a third more photos)"
+TILTED_HELP = (
+    "Straight-down photos alone can bend the whole height map into a slight dome or bowl. "
+    "A second, lighter set of lines across the first with the camera tilted 25 degrees ties "
+    "the views together and keeps tree and building heights honest. Worth it for forests, "
+    "towns and riverbanks; not needed for a quick look at a flat field."
+)
 TILT_HELP = (
     "How far the camera leans from straight down. About 30 degrees sees the sides of trees and "
     "buildings as well as the ground; more shows more of the sides but gives coarser detail at the "
@@ -269,6 +276,9 @@ class SettingsCards:
             self.crosshatch = ui.switch(
                 "Fly a second set of lines across the first (better 3D, twice the flying)"
             ).mark("crosshatch-switch")
+            with show_when(self.scan_type, "flat", gap="gap-0"):
+                self.tilted = ui.switch(TILTED_LABEL).mark("tilted-switch")
+                ui.label(TILTED_HELP).classes("text-sm av-muted").mark("tilted-help")
             self.calibrate = ui.switch(
                 "Tune height and spacing to the real terrain", value=True
             ).mark("calibrate-switch")

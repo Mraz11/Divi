@@ -75,6 +75,29 @@ def write_raster(path: Path, values: np.ndarray, grid: Affine, crs: object) -> N
         dst.write(values.astype(np.float32), 1)
 
 
+TRUST_COLOURS = {1: (46, 160, 67), 2: (230, 160, 20), 3: (200, 40, 40)}  # seen, spanned, guessed
+
+
+def write_classes(path: Path, values: np.ndarray, grid: Affine, crs: object) -> None:
+    """A small class grid (uint8, 0 = none) with the height-trust colours."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        height=values.shape[0],
+        width=values.shape[1],
+        count=1,
+        dtype="uint8",
+        crs=crs,
+        transform=grid,
+        nodata=0,
+        compress="deflate",
+    ) as dst:
+        dst.write(values.astype(np.uint8), 1)
+        dst.write_colormap(1, {k: (*rgb, 255) for k, rgb in TRUST_COLOURS.items()})
+
+
 TREE_FIELDS = (
     "id",
     "lon",

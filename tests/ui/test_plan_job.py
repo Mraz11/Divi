@@ -186,3 +186,24 @@ def test_a_drawn_area_that_is_missing_or_unusable_is_explained(plan_form) -> Non
     multi = '{"type":"MultiPolygon","coordinates":[]}'
     with pytest.raises(FormError, match="single Polygon"):
         build_inputs(replace(plan_form, area_mode="drawn", drawn_area_geojson=multi))
+
+
+def test_a_flat_map_can_add_a_tilted_pass_across_its_lines(plan_form: PlanForm) -> None:
+    from avispria.app.workflow import TILTED_PASS_DEG
+
+    flat = execute_plan(plan_form, now_ms=1_793_200_000_000)
+    assert flat.outputs is not None
+    out = Path(plan_form.out_dir)
+    first = {p.name for p in out.glob("*.kmz")}
+    tilted_form = replace(plan_form, tilted_pass=True, out_dir=str(out.parent / "tilted"))
+    both = execute_plan(tilted_form, now_ms=1_793_200_000_000)
+    assert both.outputs is not None and not both.blocked
+    names = sorted(p.name for p in Path(tilted_form.out_dir).glob("*.kmz"))
+    tilted = [n for n in names if "_tilted_" in n]
+    assert tilted and len(names) == len(first) + len(tilted)
+    pitches = {w.gimbal_pitch_deg for m in both.outputs.result.missions if "_tilted_" in m.name
+               for w in m.waypoints}  # fmt: skip
+    assert pitches == {-(90.0 - TILTED_PASS_DEG)}
+    report = json.loads((Path(tilted_form.out_dir) / "plan_report.json").read_text("utf-8"))
+    assert report["tilted_pass"]["tilt_deg"] == TILTED_PASS_DEG
+    assert report["tilted_pass"]["missions"] == len(tilted)

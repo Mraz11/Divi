@@ -1444,3 +1444,14 @@ Next: colour indices made meaningful (units, classes, explanations), then the re
 - River width tile is "Mean equivalent width" (chars bias it). `Field.over_water` (water
   >= 30 %): crop heights there are above the water.
 Next: tilted passes in the planner and a ground-support confidence layer.
+
+## Patch 0116: tilted pass and where heights can be trusted (2026-12-26)
+
+- Flat maps: switch "Add a tilted pass across the lines" (`--tilted-pass`). A second plan at
+  right angles, camera 25 degrees (`TILTED_PASS_DEG`), overlap 70/50; missions `<name>_tilted_NN`.
+  About a third more photos. `plan_report.json` has `tilted_pass`; result tile "Tilted pass".
+- `core.ground_sources.height_trust/trust_shares`: 1 ground seen within 10 m, 2 within 10-50 m,
+  3 farther; all 1 for a ground from a file. Writes `analysis/ground_distance.tif` (map layer
+  "Where heights can be trusted") and `analysis/height_trust.tif` (coloured classes, for GIS).
+- Inventory summary `height_trust` (shares of canopy >= 2 m); report methods say them.
+- To verify in the field: one flight with and one without the tilted pass, compare doming.

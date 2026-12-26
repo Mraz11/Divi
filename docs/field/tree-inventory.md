@@ -9,6 +9,8 @@ colour indices. Everything is in `results/analysis/`:
 | `trees.csv` | every tree: position, height as modelled and corrected, crown diameter, biomass and CO2 with 95 % ranges, colour score, symptom flag |
 | `inventory_summary.json` | the quality grade and findings, the ground model used, the doming check, the height correction, the stand's totals, every assumption |
 | `ground_sigma.tif` | how uncertain the ground is at each place (m) |
+| `ground_distance.tif` | how far each place is from where the photos saw bare ground (m) |
+| `height_trust.tif` | 1 ground seen within 10 m (heights reliable), 2 within 10-50 m (check a few), 3 farther (heights guessed); all 1 when the ground came from a file |
 | `indices/` | colour indices (relative within this flight) and the vegetation mask |
 
 Run it again with other inputs: `divi analyse results/ --field-heights trees.csv --reference glo30.tif`

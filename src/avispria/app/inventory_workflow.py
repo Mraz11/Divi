@@ -32,6 +32,7 @@ from avispria.app.ground_choice import onto
 from avispria.app.inventory_files import (
     InventoryError,
     read_field_heights,
+    write_classes,
     write_raster,
     write_trees,
 )
@@ -45,10 +46,13 @@ from avispria.core.ground_sources import (
     BASE_SIGMA_M,
     GROWTH_M_PER_M,
     OUTSIDE_KINDS,
+    TRUST_TEXT,
     GroundChoice,
     align,
     distance_to_seen,
     ground_sigma,
+    height_trust,
+    trust_shares,
 )
 from avispria.core.height_calibration import NONE, HeightCalibration, calibrate
 from avispria.core.indices import (
@@ -66,6 +70,8 @@ from avispria.core.tree_edits import Tree
 
 APEX_SD_M = 0.7  # crown tops smoothed away: -0.5 to -0.8 m (Young et al. 2021), as uncertainty
 MEASURED_SD_M = 0.5  # a height measured in the field (clinometer or laser): its own error
+
+TREE_M = 2.0  # canopy: taller than this (as the canopy summary counts trees)
 
 
 @dataclass(frozen=True)
@@ -161,9 +167,11 @@ def run_inventory(
     out.mkdir(parents=True, exist_ok=True)
     cell = abs(grid.a)
     dsm, ground, seen = grids["dsm"], grids["ground"], grids["seen"]
-    sigma = ground_sigma(choice.kind, distance_to_seen(seen, cell))
-    write_raster(out / "ground_sigma.tif", np.where(np.isfinite(dsm), sigma, np.nan), grid, crs)
+    distance = np.where(np.isfinite(dsm), distance_to_seen(seen, cell), np.nan)
+    sigma = ground_sigma(choice.kind, distance)
+    write_raster(out / "ground_sigma.tif", sigma, grid, crs)
     canopy = np.where(np.isfinite(dsm) & np.isfinite(ground), np.maximum(dsm - ground, 0), np.nan)
+    trust = _ground_support(out, distance, choice.kind, canopy, grid, crs)
     try:
         applied = corrected(results_dir, crowns, canopy, grid, crs)
     except ValueError as exc:
@@ -233,6 +241,7 @@ def run_inventory(
     record = {
         "trees": {"count": len(trees), "edits": applied.record()},
         "quality": asdict(quality),
+        "height_trust": trust,
         "ground_choice": asdict(choice),
         "height_calibration": asdict(calibration),
         "biomass": None if stand is None else _biomass_record(stand, area_ha, inputs),
@@ -260,6 +269,21 @@ def run_inventory(
     return InventoryOutcome(
         quality, calibration, stand, symptoms, trees_path, summary_path, area_ha
     )
+
+
+def _ground_support(
+    out: Path, distance: np.ndarray, kind: str, canopy: np.ndarray, grid: Affine, crs: object
+) -> dict[str, object] | None:
+    """Where the heights rest on seen ground: the distance (m) and three trust classes."""
+    write_raster(out / "ground_distance.tif", np.where(np.isinf(distance), np.nan, distance),
+                 grid, crs)  # fmt: skip
+    trust = height_trust(distance, kind)
+    write_classes(out / "height_trust.tif", trust, grid, crs)
+    with np.errstate(invalid="ignore"):
+        shares = trust_shares(trust, canopy >= TREE_M)
+    if shares is None:
+        return None
+    return shares | {"classes": {str(k): v for k, v in TRUST_TEXT.items()}}
 
 
 def write_rank_change(before: Path, after: Path, out: Path) -> Path:

@@ -230,6 +230,7 @@ class PlanFormUi(TypeCard, ObjectCards, SettingsCards, AreaFileSection):
             speed_limit_ms=self.speed_limit.value or 0.0,
             photo_interval_s=self.interval.value or 0.0,
             crosshatch=bool(self.crosshatch.value),
+            tilted_pass=kind == "flat" and bool(self.tilted.value),
             heading_text=self.heading.value or "",
             calibrate=bool(self.calibrate.value),
             straight_legs=bool(self.straight.value),

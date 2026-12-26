@@ -242,6 +242,17 @@ def _trees(inventory: Record) -> list[str]:
     cal = inventory.get("height_calibration") or {}
     bio = inventory.get("biomass") or {}
     heights = [f"Tree heights: {cal['note']}." if cal.get("note") else ""]
+    trust = inventory.get("height_trust") or {}
+    outside = _get(inventory, "ground_choice", "kind") in ("lidar", "leaf-off", "survey", "global")
+    if trust and outside:
+        heights.append("The ground came from a file, so heights do not rest on the ground seen.")
+    elif trust:
+        heights.append(
+            f"{num(trust.get('seen_pct'), 0)} % of the canopy stands within 10 m of seen ground, "
+            f"{num(trust.get('spanned_pct'), 0)} % within 10-50 m and "
+            f"{num(trust.get('guessed_pct'), 0)} % farther, where the ground and so the "
+            "heights are guessed."
+        )
     if cal.get("matched"):
         heights.append(
             f"Calibrated on {num(cal['matched'], 0)} field trees: height = "

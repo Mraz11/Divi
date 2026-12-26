@@ -152,3 +152,22 @@ def test_index_maps_have_no_data_beyond_the_photos(tmp_path: Path) -> None:
     assert np.isnan(tgi[:, :5]).all() and np.isfinite(tgi[:, 5:]).all()
     assert np.isnan(mask[:, :5]).all() and (mask[:, 5:] == 1).all()
     assert summary["vegetation_mask"]["share_pct"] == 100.0
+
+
+def test_a_map_says_where_the_heights_rest_on_seen_ground(tmp_path: Path) -> None:
+    import rasterio
+
+    root, _ = scene(tmp_path)
+    inv = run_analysis(root, "forest").inventory
+    assert inv is not None
+    with rasterio.open(root / "analysis" / "height_trust.tif") as src:
+        trust = src.read(1)
+        assert src.nodata == 0
+    assert set(np.unique(trust)) <= {0, 1, 2, 3}
+    with rasterio.open(root / "analysis" / "ground_distance.tif") as src:
+        assert np.nanmin(src.read(1)) == 0.0
+    summary = json.loads(inv.summary_path.read_text("utf-8"))
+    shares = summary["height_trust"]
+    assert shares is not None and shares["classes"]["3"].startswith("ground guessed")
+    pct = [v for k, v in shares.items() if k.endswith("_pct")]
+    assert len(pct) == 3 and abs(sum(pct) - 100.0) < 0.5

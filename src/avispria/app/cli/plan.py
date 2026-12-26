@@ -56,6 +56,13 @@ def plan(
             "model of an area (use --crosshatch with it)"
         ),
     ] = 0.0,
+    tilted_pass: Annotated[
+        bool,
+        typer.Option(
+            help="A flat map: add a lighter set of lines across, camera tilted 25 degrees, for "
+            "truer heights (no doming)"
+        ),
+    ] = False,
     photo_mode: Annotated[
         PhotoMode,
         typer.Option(
@@ -104,6 +111,7 @@ def plan(
         heading_deg=heading,
         crosshatch=crosshatch,
         tilt_deg=tilt,
+        tilted_pass=tilted_pass,
         photo_mode=photo_mode,
         dem_path=dem,
         flat_terrain=flat,

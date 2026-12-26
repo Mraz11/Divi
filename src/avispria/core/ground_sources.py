@@ -67,6 +67,16 @@ GROWTH_M_PER_M = 0.03  # ground guessed from this flight: error grows with dista
 MAX_SIGMA_M = 6.0
 SEEN_TOLERANCE_M = 0.5  # surface this close to the ground: the ground was seen there
 CLOSED_CANOPY_SEEN_PCT = 10.0
+# how far a height may be from seen ground and still be trusted: the ground's error grows by
+# GROWTH_M_PER_M, so 10 m adds about 0.3 m and 50 m about 1.5 m (as large as a young tree's
+# yearly growth many times over)
+NEAR_M, TRUST_FAR_M = 10.0, 50.0
+SEEN, SPANNED, GUESSED = 1, 2, 3  # height trust classes (0: no surface)
+TRUST_TEXT = {
+    SEEN: "ground seen within 10 m: heights reliable",
+    SPANNED: "ground spanned 10-50 m: heights usable, check a few",
+    GUESSED: "ground guessed beyond 50 m: heights may be off by metres",
+}
 MIN_ALIGN_CELLS = 30
 
 
@@ -119,6 +129,34 @@ def distance_to_seen(seen: BoolArray, cell_m: float) -> FloatArray:
     if not seen.any():
         return np.full(seen.shape, np.inf)
     return np.asarray(ndi.distance_transform_edt(~seen), dtype=float) * cell_m
+
+
+def height_trust(distance_m: FloatArray, kind: str) -> NDArray[np.uint8]:
+    """How far each height can be trusted, from the distance to seen ground: SEEN, SPANNED or
+    GUESSED (0 where there is no surface). A ground model given as a file does not rest on
+    this flight's view of the ground, so all its heights count as SEEN."""
+    finite = np.isfinite(distance_m)
+    out = np.zeros(distance_m.shape, dtype=np.uint8)
+    if kind in OUTSIDE_KINDS:
+        out[finite] = SEEN
+        return out
+    d = np.where(finite, distance_m, 0.0)
+    out[finite & (d <= NEAR_M)] = SEEN
+    out[finite & (d > NEAR_M) & (d <= TRUST_FAR_M)] = SPANNED
+    out[finite & (d > TRUST_FAR_M)] = GUESSED
+    out[np.isinf(distance_m) & ~np.isnan(distance_m)] = GUESSED  # no ground seen at all
+    return out
+
+
+def trust_shares(trust: NDArray[np.uint8], canopy: BoolArray) -> dict[str, float] | None:
+    """The share (%) of the canopy in each trust class, or None without canopy."""
+    cells = trust[canopy & (trust > 0)]
+    if cells.size == 0:
+        return None
+    return {
+        f"{name}_pct": round(float((cells == value).mean() * 100), 1)
+        for name, value in (("seen", SEEN), ("spanned", SPANNED), ("guessed", GUESSED))
+    }
 
 
 def ground_sigma(kind: str, distance_m: FloatArray) -> FloatArray:

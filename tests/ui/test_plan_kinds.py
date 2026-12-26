@@ -239,3 +239,26 @@ async def test_the_pin_map_is_built_once_and_a_location_can_become_the_object(
     await user.should_see("Use it as the object's position")
     user.find(marker="map-takeoff-here").click()
     assert value_of(user, "object-centre-input") == "12.345600, 98.765400"
+
+
+async def test_a_flat_map_can_add_the_tilted_pass_from_the_screen(
+    user: User, plan_form: PlanForm
+) -> None:
+    await user.open("/plan")
+    choose(user, "flat")
+    await user.should_see("Add a tilted pass across the lines")
+    set_text(user, "centre-input", plan_form.centre)
+    set_text(user, "width-input", "80")
+    set_text(user, "length-input", "80")
+    next(iter(user.find(marker="tilted-switch").elements)).set_value(True)
+    fill_files(user, plan_form)
+    user.find(marker="run").click()
+    await user.should_see("Tilted pass", retries=300)
+    pitches = {
+        w.gimbal_pitch_deg
+        for f in Path(plan_form.out_dir).glob("*_tilted_*.kmz")
+        for w in read_mission(f.read_bytes()).waypoints
+    }
+    assert pitches == {-65.0}
+    choose(user, "area_3d")
+    await user.should_not_see("Add a tilted pass across the lines")

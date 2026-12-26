@@ -79,6 +79,20 @@ class ExportOutcome:
     reused: int = 0  # files kept from the last export: their sources had not changed
 
 
+SURFACES = (  # (what it is, source, title, ramp, stretch)
+    ("surface model: height above sea level of the top surface (m)", "odm_dem/dsm.tif",
+     "surface height (DSM)", "terrain", (2.0, 98.0)),
+    ("ground model from the map engine (m)", "odm_dem/dtm.tif", "ground height (DTM)",
+     "terrain", (2.0, 98.0)),
+    ("canopy height model: height above ground (m), from Dīvi's checked ground",
+     "canopy/chm.tif", "canopy height above ground", "greens", (0.0, 99.0)),
+    ("uncertainty of the ground under each cell (1 sd, m)", "analysis/ground_sigma.tif",
+     "ground uncertainty (1 sd)", "magma", (2.0, 98.0)),
+    ("distance to where the ground was seen (m): heights far from it are guessed",
+     "analysis/ground_distance.tif", "distance to seen ground", "magma", (2.0, 98.0)),
+)  # fmt: skip
+
+
 def _spec(results: Path, rel: str, out: Path, name: str, **kw: Any) -> BandSpec:
     return BandSpec(results / rel, kw.pop("band", 1), out, name, **kw)
 
@@ -112,50 +126,18 @@ def raster_jobs(results: Path, folder: Path, options: ExportOptions) -> list[tup
     if options.surfaces:
         jobs += [
             (
-                "surface model: height above sea level of the top surface (m)",
+                what,
                 _spec(
                     results,
-                    "odm_dem/dsm.tif",
-                    folder / "surfaces" / "dsm.tif",
-                    "surface height (DSM)",
+                    rel,
+                    folder / "surfaces" / Path(rel).name,
+                    name,
                     unit="m",
-                    ramp="terrain",
+                    ramp=ramp,
+                    stretch=stretch,
                 ),
-            ),
-            (
-                "ground model from the map engine (m)",
-                _spec(
-                    results,
-                    "odm_dem/dtm.tif",
-                    folder / "surfaces" / "dtm.tif",
-                    "ground height (DTM)",
-                    unit="m",
-                    ramp="terrain",
-                ),
-            ),
-            (
-                "canopy height model: height above ground (m), from Dīvi's checked ground",
-                _spec(
-                    results,
-                    "canopy/chm.tif",
-                    folder / "surfaces" / "chm.tif",
-                    "canopy height above ground",
-                    unit="m",
-                    ramp="greens",
-                    stretch=(0.0, 99.0),
-                ),
-            ),
-            (
-                "uncertainty of the ground under each cell (1 sd, m)",
-                _spec(
-                    results,
-                    "analysis/ground_sigma.tif",
-                    folder / "surfaces" / "ground_sigma.tif",
-                    "ground uncertainty (1 sd)",
-                    unit="m",
-                    ramp="magma",
-                ),
-            ),
+            )
+            for what, rel, name, ramp, stretch in SURFACES
         ]
     if options.analysis:
         jobs += [

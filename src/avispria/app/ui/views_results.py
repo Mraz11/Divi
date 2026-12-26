@@ -86,6 +86,16 @@ def plan_tiles(result: PlanResult) -> list[Tile]:
                 "on flat ground; overlap is counted along it and across its centre",
             ),
         ]
+    tilted = [m for m in result.missions if "_tilted_" in m.name]
+    if tilted:
+        tiles.append(
+            Tile(
+                "Tilted pass",
+                f"{len(tilted)} mission{'s' if len(tilted) != 1 else ''}, "
+                f"{sum(m.photo_count for m in tilted)} photos",
+                "lines across the map, camera tilted 25 degrees: keeps heights from doming",
+            )
+        )
     n = len(result.missions)
     tiles.append(
         Tile(

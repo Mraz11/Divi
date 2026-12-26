@@ -65,6 +65,16 @@ LAYERS: dict[str, LayerInfo] = {
     "ground_sigma": LayerInfo(
         "Ground uncertainty (1 sd)", "analysis/ground_sigma.tif", "continuous", "magma", "m"
     ),
+    "ground_distance": LayerInfo(
+        "Where heights can be trusted (distance to seen ground)",
+        "analysis/ground_distance.tif",
+        "continuous",
+        "magma",
+        "m",
+        (0.0, 99.0),
+        "ground seen here: heights reliable",
+        "far from seen ground (over 50 m): heights guessed",
+    ),
     "landcover": LayerInfo("Land cover", "analysis/landcover.tif", "classes"),
     "heat_index": LayerInfo(
         "Sun and brightness rank (not temperature)",

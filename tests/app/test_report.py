@@ -108,6 +108,9 @@ def test_a_measured_project_gets_its_numbers_methods_and_references(measured: Pa
     }
     assert not parts["Canopy height model"][0].count("Ground: ground:")
     assert "Calibrated on" in parts["Trees, biomass and carbon"][0]
+    assert (
+        "of the canopy stands within 10 m of seen ground" in parts["Trees, biomass and carbon"][0]
+    )
     assert "97.5th percentiles" in parts["Trees, biomass and carbon"][1]
     assert any("Jucker" in r for r in references(data.provenance, data.inventory))
     assert findings(data.canopy, data.surface, data.inventory)  # the doming note at least
@@ -167,3 +170,14 @@ def test_the_maps_chosen_go_in_with_their_numbers(measured: Path) -> None:
 def test_a_project_without_maps_has_no_files_to_read() -> None:
     data = gather(Links(plan_files=("a.kmz",)))
     assert data.provenance is None and data.maps == [] and "Unnamed project" in render(data)
+
+
+def test_the_methods_say_how_much_canopy_rests_on_seen_ground() -> None:
+    trust = {"seen_pct": 70.0, "spanned_pct": 20.0, "guessed_pct": 10.0}
+    inventory = {"ground_choice": {"kind": "engine"}, "height_trust": trust}
+    text = dict(methods(None, None, None, inventory))["Trees, biomass and carbon"][0]
+    assert "70 % of the canopy stands within 10 m of seen ground" in text
+    assert "10 % farther" in text
+    lidar = {"ground_choice": {"kind": "lidar"}, "height_trust": trust}
+    text = dict(methods(None, None, None, lidar))["Trees, biomass and carbon"][0]
+    assert "do not rest on the ground seen" in text
