@@ -77,3 +77,23 @@ land cover before the corrections is kept by the analysis from this version on, 
 painting areas run the analysis once more before scoring. Class limits you set by hand count as
 part of the rules. Inside an area nobody corrected anything, the score is perfect by
 construction: Dīvi says so.
+
+## Checking a training set's sources
+
+BrODi's larger sizes are paid, so everything it learns from must allow commercial use.
+`divi labels sources SOURCES.csv [EXPORTS_FOLDER ...] --credits ATTRIBUTION.md` judges each
+source (not legal advice; recheck each source's terms before training):
+
+- **allowed**: attribution licences (CC BY 4.0, Etalab 2.0, CC0) and tiles shared as `brodi`;
+- **check**: share-alike licences (CC BY-SA, ODbL: their terms may reach a model trained on
+  them) and anything not recognised: a lawyer decides;
+- **refused**: non-commercial and research-only licences, and `private` tiles. The command
+  fails while any is listed.
+
+The CSV has the columns `source, licence, items, credit`. Known datasets are judged by their
+published licence whatever the row says. OAM-TCD is published in three parts by licence:
+`restor/tcd` (CC BY 4.0, about nine tenths: allowed), `restor/tcd-nc` (CC BY-NC 4.0: refused)
+and `restor/tcd-sa` (CC BY-SA 4.0: check). The models published with OAM-TCD were trained on the
+first two together, so their weights are not a starting point either. A folder is searched for
+Dīvi label exports, and each export counts its tiles by licence. `--credits` writes the credits
+the attribution licences ask for, for the model's documentation.

@@ -17,7 +17,9 @@ from avispria.app.cli._base import app
 from avispria.app.labels_export import LABELS_DIR, LabelsError, export_labels
 from avispria.app.labels_score import SCORES_JSON, ScoreError, score_rules
 from avispria.app.labels_sources import results_of
+from avispria.app.training_sources import SourcesError, check_sources
 from avispria.core import labels as L
+from avispria.core.data_licences import ALLOWED, CHECK, REFUSED
 from avispria.core.scores import as_markdown
 
 labels = typer.Typer(
@@ -173,3 +175,41 @@ def score(
     typer.echo(as_markdown(done.scores))
     _print(done.problems)
     typer.secho(f"Scores in {target / SCORES_JSON}", bold=True)
+
+
+@labels.command("sources")
+def sources(
+    paths: Annotated[
+        list[Path],
+        typer.Argument(
+            exists=True,
+            help="A CSV of sources (source, licence, items, credit) and/or folders holding "
+            "Dīvi label exports",
+        ),
+    ],
+    credits: Annotated[
+        Path | None, typer.Option(help="Write the credits the licences ask for (Markdown)")
+    ] = None,
+) -> None:
+    """Check that every source of a training set allows commercial use (BrODi's larger sizes
+    are paid): attribution licences pass, share-alike ones need a lawyer, non-commercial and
+    private ones are refused. Not legal advice."""
+    try:
+        verdicts = check_sources(paths, credits)
+    except (SourcesError, OSError, ValueError) as exc:
+        raise _fail(f"Not checked: {exc}") from exc
+    colours = {ALLOWED: typer.colors.GREEN, CHECK: typer.colors.YELLOW, REFUSED: typer.colors.RED}
+    for v in verdicts:
+        items = f" ({v.source.items} items)" if v.source.items else ""
+        typer.secho(f"  {v.verdict:8} {v.source.name}{items}: {v.licence or '?'}; {v.why}",
+                    fg=colours[v.verdict])  # fmt: skip
+    refused = [v for v in verdicts if v.verdict == REFUSED]
+    unsure = [v for v in verdicts if v.verdict == CHECK]
+    if refused:
+        raise _fail(f"{len(refused)} source(s) may not teach a model that is sold: leave them out")
+    typer.secho(
+        "All sources may teach BrODi" + (f", {len(unsure)} after a legal check" if unsure else ""),
+        bold=True,
+    )
+    if credits is not None:
+        typer.echo(f"Credits written to {credits}")

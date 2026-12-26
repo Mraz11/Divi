@@ -1549,3 +1549,11 @@ Next: tilted passes in the planner and a ground-support confidence layer.
   r = plane_spread (1.5 m); `height_change(..., stable)` uses it; `Change.lod`.
 - Workflow writes `analysis/change/lod.tif`, summary `lod_median_m`, `lod_p90_m`; layer
   `change_lod`; exported; methods and screen lines say smooth vs rough.
+
+## Patch 0128: a training set's sources checked for commercial use (2026-12-27)
+
+- `core/data_licences.py`: canonical licence names; verdicts allowed / check / refused; KNOWN
+  datasets (OAM-TCD split restor/tcd, tcd-nc, tcd-sa; NeonTreeEvaluation; FLAIR; OSM; ImageNet,
+  DOTA, LoveDA refused); `attribution` credits.
+- `app/training_sources.py` + `divi labels sources PATHS [--credits FILE]` (CSV and/or folders of
+  Dīvi exports, counted by tile licence); fails while a refused source is listed.
