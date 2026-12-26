@@ -40,3 +40,30 @@ def test_puddles_are_not_water_bodies() -> None:
     classes = np.full((50, 50), lc.SOIL, np.uint8)
     classes[10:15, 10:15] = lc.WATER  # 25 m2
     assert W.water_bodies(classes, np.zeros((50, 50)), 1.0).bodies == []
+
+
+def test_a_river_is_measured_across_at_stations_along_it() -> None:
+    classes, height = riverside()
+    found = W.water_bodies(classes, height, 1.0)
+    river = max(found.bodies, key=lambda b: b.water_m2)
+    ours = [t for t in found.transects if t.body == river.id]
+    assert len(ours) >= 3  # every 20 m, none where the circle reaches the map's edge
+    assert all(abs(t.width_m - 20.0) <= 1.5 for t in ours)
+    assert river.width_median_m is not None and abs(river.width_median_m - 20.0) <= 1.5
+    for t in ours:  # across the river: north to south, ends on the banks
+        (r0, c0), (r1, c1) = t.start, t.end
+        assert abs(c0 - c1) < 2 and abs(abs(r1 - r0) - t.width_m) < 2
+    pond = min(found.bodies, key=lambda b: b.water_m2)
+    assert pond.width_median_m is None and not [t for t in found.transects if t.body == pond.id]
+
+
+def test_a_widening_river_has_its_narrows_and_its_widths() -> None:
+    classes = np.full((120, 200), lc.SOIL, np.uint8)
+    for col in range(200):
+        half = 5 + col * 10 // 200  # from 10 m to 30 m wide
+        classes[60 - half : 60 + half, col] = lc.WATER
+    found = W.water_bodies(classes, np.zeros(classes.shape), 1.0)
+    (river,) = found.bodies
+    assert river.width_p10_m is not None and river.width_p90_m is not None
+    assert river.width_p10_m < river.width_median_m < river.width_p90_m
+    assert river.width_p10_m >= 10 and river.width_p90_m <= 31

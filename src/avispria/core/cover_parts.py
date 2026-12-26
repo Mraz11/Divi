@@ -8,6 +8,11 @@
   recognised by how *uniform* its colour is. Within 2.5 m its chromaticity hardly varies, where
   grass, crops, soil and crowns all vary. Grey (asphalt, concrete) and bright warm surfaces
   (soil, sand) are left out, and so is a piece standing above the ground around it (a roof).
+  Grey water (silt-laden, or reflecting an overcast sky) looks like asphalt; it is told apart by
+  the 3D model's failure over it: water gives the matching nothing to hold, so the engine
+  stretches a smooth, level sheet across from the banks, where asphalt is matched like any
+  surface and keeps its small roughness (``_unmatched``; set on test data, not yet on a grey
+  river).
 * ``plane_spread``: how far a surface is from a plane within 1.5 m: a roof face is smooth even
   where it slopes, leaves are not.
 * ``elongated`` and ``bridges_and_crowns``: raised smooth pieces that are no building: long
@@ -37,6 +42,8 @@ WATER_GREY = 0.025  # chromaticity this close to grey: asphalt or concrete, not 
 WATER_MIN_M2 = 100.0  # smaller uniform patches are left to the other rules
 WATER_RISE_M = 1.0  # a piece standing this much above the ground around it is a roof
 WATER_DARK = 40.0  # brown and lighter than this (CIE L*): soil, not muddy water
+UNMATCHED_SMOOTH_M = 0.005  # surface smoother than this within 1.5 m: interpolated, not matched
+UNMATCHED_LEVEL_M = 0.3  # ... and level within this: a sheet stretched over water
 RIM_CHROMA = 0.015  # the edge of a water piece: of its colour within this chromaticity
 ELONGATED = 6.0  # a raised piece this many times longer than wide is no building ...
 ELONGATED_MIN_M = 40.0  # ... if it is at least this long
@@ -89,6 +96,20 @@ def _stands_up(piece: BoolArray, dsm: FloatArray, cell_m: float) -> bool | None:
     return bool(np.median(inside) - np.median(around) > WATER_RISE_M)
 
 
+def _unmatched(piece: BoolArray, dsm: FloatArray | None, cell_m: float) -> bool:
+    """Is the surface over ``piece`` a level sheet the map engine stretched across (smooth and
+    level: nothing matched there), as over water, rather than a surface it measured?"""
+    if dsm is None:
+        return False
+    inner = ndi.binary_erosion(piece, structure=disc(round(2.0 / cell_m))) & np.isfinite(dsm)
+    if inner.sum() < 10:
+        return False
+    filled = np.where(np.isfinite(dsm), dsm, float(np.nanmedian(dsm[inner])))
+    spread = float(np.median(plane_spread(filled, cell_m)[inner]))
+    low, high = np.percentile(dsm[inner], [5, 95])
+    return spread < UNMATCHED_SMOOTH_M and float(high - low) < UNMATCHED_LEVEL_M
+
+
 def open_water(rgb: FloatArray, cell_m: float, dsm: FloatArray | None = None) -> BoolArray:
     """Cells of open water, from the colour (8-bit RGB, NaN = no colour): see the module text.
     With ``dsm`` (same grid), pieces standing above the surface around them are left out."""
@@ -103,24 +124,29 @@ def open_water(rgb: FloatArray, cell_m: float, dsm: FloatArray | None = None) ->
     lightness = srgb_to_lab(safe)[..., 0]
     grey = np.hypot(r - 1 / 3, g - 1 / 3) < WATER_GREY
     warm = (r - g > 0.03) & (lightness > WATER_DARK)  # soil; muddy water is darker
-    candidate = valid & (texture < WATER_TEXTURE) & ~grey & ~warm & (lightness < 75)
-    candidate = ndi.binary_opening(candidate, structure=disc(round(1.5 / cell_m)))
-    labels, _ = ndi.label(candidate)
-    water = np.zeros(candidate.shape, dtype=bool)
-    for i, where in enumerate(ndi.find_objects(labels), start=1):
-        if where is None:
-            continue
-        piece = labels == i
-        if piece.sum() * cell_m * cell_m < WATER_MIN_M2:
-            continue
-        if dsm is not None and _stands_up(piece, dsm, cell_m) is not False:
-            continue  # a roof, or nothing around to tell
-        # the rim the texture window missed: of the same colour, up to 1.5 m out
-        same = (np.abs(r - np.median(r[piece])) < RIM_CHROMA) & (
-            np.abs(g - np.median(g[piece])) < RIM_CHROMA
-        )
-        rim = ndi.binary_dilation(piece, structure=disc(round(1.5 / cell_m))) & same & valid
-        water |= piece | rim
+    uniform = valid & (texture < WATER_TEXTURE) & ~warm & (lightness < 75)
+    water = np.zeros(total.shape, dtype=bool)
+    for candidate, grey_water in ((uniform & ~grey, False), (uniform & grey, True)):
+        if grey_water and dsm is None:
+            break  # grey water needs the 3D model's failure to tell it from asphalt
+        candidate = ndi.binary_opening(candidate, structure=disc(round(1.5 / cell_m)))
+        labels, _ = ndi.label(candidate)
+        for i, where in enumerate(ndi.find_objects(labels), start=1):
+            if where is None:
+                continue
+            piece = labels == i
+            if piece.sum() * cell_m * cell_m < WATER_MIN_M2:
+                continue
+            if dsm is not None and _stands_up(piece, dsm, cell_m) is not False:
+                continue  # a roof, or nothing around to tell
+            if grey_water and not _unmatched(piece, dsm, cell_m):
+                continue  # matched like any surface: asphalt or concrete
+            # the rim the texture window missed: of the same colour, up to 1.5 m out
+            same = (np.abs(r - np.median(r[piece])) < RIM_CHROMA) & (
+                np.abs(g - np.median(g[piece])) < RIM_CHROMA
+            )
+            rim = ndi.binary_dilation(piece, structure=disc(round(1.5 / cell_m))) & same & valid
+            water |= piece | rim
     water = ndi.binary_closing(water, structure=disc(round(1.5 / cell_m)))
     holes = ndi.binary_fill_holes(water) & ~water  # floating weed, glare: small holes only
     labels, _ = ndi.label(holes)

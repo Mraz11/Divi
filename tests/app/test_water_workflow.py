@@ -42,6 +42,13 @@ def test_a_river_is_found_and_measured(tmp_path: Path) -> None:
     with (root / "analysis" / "water_bodies.csv").open(newline="", encoding="utf-8") as f:
         (row,) = list(csv.DictReader(f))
     assert row["kind"] == "river or canal" and float(row["width_m"]) == 20.0
+    assert abs(float(row["width_median_m"]) - 20.0) <= 1.5 and int(row["stations"]) >= 2
+    lines = json.loads((root / "analysis" / "river_widths.geojson").read_text("utf-8"))
+    first = lines["features"][0]
+    assert first["geometry"]["type"] == "LineString" and first["properties"]["body"] == 1
+    (lon0, lat0), (lon1, lat1) = first["geometry"]["coordinates"]
+    assert abs(lon0) <= 180 and abs(lat1) <= 90 and (lon0, lat0) != (lon1, lat1)
+    assert found["narrowest_river_m"] is not None and found["stations"] >= 2
     outlines = json.loads((root / "analysis" / "water_bodies.geojson").read_text("utf-8"))
     assert outlines["features"][0]["properties"]["kind"] == "river or canal"
     summary = summary_of(root)

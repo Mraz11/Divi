@@ -196,19 +196,25 @@ def water_tiles(waters: Mapping[str, Any]) -> list[Tile]:
     if waters.get("error"):
         return [Tile("Water bodies", "-", str(waters["error"]))]
     width = waters.get("widest_river_m")
+    narrow = waters.get("narrowest_river_m")
     return [
         Tile("Water bodies", f"{waters.get('bodies', 0)}",
              f"{waters.get('rivers', 0)} rivers or canals, {waters.get('ponds', 0)} ponds or "
              "lakes"),
         Tile("Open water", f"{waters.get('water_ha', 0):g} ha",
-             "no depth: photogrammetry does not see through water; grey or muddy water and "
-             "glare can be missed: paint it as water, then apply"),
+             "no depth: photogrammetry does not see through water; grey water is found where "
+             "the 3D model had nothing to match, glare can still be missed: paint it as water, "
+             "then apply"),
         Tile("Floating plants", f"{waters.get('floating_pct', 0):.0f}%",
              "of the water surface: water hyacinth and the like (or grass on low chars)"),
         Tile("Chars", f"{waters.get('char_ha', 0):g} ha", "bare sand or silt inside the water"),
         Tile("Mean equivalent width", "-" if width is None else f"{width:.0f} m",
              "the widest river or canal: its area over half its shoreline; chars and side "
-             "channels bias it (widths across the channel come next)"),
+             "channels bias it"),
+        Tile("Narrows", "-" if narrow is None else f"{narrow:.0f} m",
+             f"measured across, bank to bank, at {waters.get('stations', 0)} places every 20 m "
+             "(dashed white lines); chars count as river; the narrowest tenth of the river is "
+             "this wide or less"),
         Tile("Banks", f"{waters.get('trees_10_pct', 0):.0f}% trees",
              f"within 10 m of {waters.get('shoreline_km', 0):g} km of shore; green within 30 m "
              f"{waters.get('green_30_pct', 0):.0f}%, built {waters.get('built_30_pct', 0):.0f}%"),

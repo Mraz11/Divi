@@ -1466,3 +1466,14 @@ Next: tilted passes in the planner and a ground-support confidence layer.
 - Fields: `height_from` column; summary `crop_height_from` {fields, reference}; tile "Crop height
   from"; card "Bare soil for the crop height"; CLI `--bare-soil` / `--forget-bare-soil`.
 - To verify in the field: a bare-soil flight and a crop flight over the same farm.
+
+## Patch 0118: grey water and river widths across (2026-12-26)
+
+- `cover_parts.open_water`: grey uniform pieces are water where the DSM is an interpolated
+  sheet (`_unmatched`: plane spread < 5 mm, level within 0.3 m). Only with a DSM. Untested on
+  a real grey river.
+- `core/waterbodies.py`: `Transect`s every `STATION_M` (20 m) along the ridge of the distance to
+  the banks, at right angles, walked bank to bank; dropped off the map or into no data.
+  WaterBody gets width_median_m, width_p10_m, width_p90_m, stations.
+- `analysis/river_widths.geojson` (lon/lat lines), summary narrowest_river_m and stations, tile
+  "Narrows", map layer "River widths". Not yet in the QGIS export (lines not supported there).

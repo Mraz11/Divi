@@ -60,11 +60,11 @@ CATALOGUE: tuple[Analysis, ...] = (
         "water",
         "Rivers and water bodies",
         "Water",
-        "Where is the water, how much is covered by floating plants, where are the chars, and "
-        "how planted or built-up are the banks?",
+        "Where is the water, how wide are the rivers, how much is covered by floating plants, "
+        "where are the chars, and how planted or built-up are the banks?",
         None,
         ("landcover", "orthophoto"),
-        ("water_bodies",),
+        ("water_bodies", "river_widths"),
         (),
         ("water",),
     ),

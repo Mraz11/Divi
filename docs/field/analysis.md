@@ -138,11 +138,25 @@ rest are *ponds or lakes*. `analysis/water_bodies.csv`, one row a body:
 | `char_m2`, `island_m2` | bare chars and sandbars; other land inside (trees, houses) |
 | `shoreline_m` | the banks (the map's edge is not a shore) |
 | `width_m` | rivers and canals: the mean equivalent width, area over half the shoreline (chars and side channels bias it) |
+| `width_median_m`, `width_p10_m`, `width_p90_m`, `stations` | rivers and canals: measured across, bank to bank, at stations every 20 m along the middle of the river; the median, the narrows (10th percentile) and the wide reaches (90th) |
 | `trees_10_pct`, `green_30_pct`, `built_30_pct` | tree canopy within 10 m of the shore; all green, and buildings and paving, within 30 m |
 
+**Widths across the river** (`analysis/river_widths.geojson`, dashed white lines on the map, in
+longitude and latitude): the middle line of each river is the ridge of the distance to its banks;
+every 20 m along it a line is drawn at right angles to the middle line there and walked to both
+banks. Chars and islands count as river (bank to bank). A line that runs off the map or into no
+data is dropped, so a river cut by the map's edge has no width at the edge.
+
+**Grey water.** Turbid water is found by how uniform its colour is; grey water (silt-laden, or
+an overcast sky reflected) looks like asphalt. It is told apart by the 3D model's failure over
+it: water gives the matching nothing to hold, so the engine stretches a smooth (under 5 mm
+within 1.5 m), level (within 0.3 m) sheet across from the banks, where asphalt is matched like
+any surface and keeps its small roughness. Set on test data; not yet on a real grey river.
+Glare and grey water over a matched surface can still be missed: correct them with the land
+cover brush, then apply.
+
 Not measured: depth (photogrammetry does not see through water) and the water's own height
-(the smooth surface gives the matching nothing to hold). Turbid, grey water under cloud can be
-missed as water: correct it with the land cover brush, then apply.
+(the smooth surface gives the matching nothing to hold).
 
 ## Objects and numbers
 

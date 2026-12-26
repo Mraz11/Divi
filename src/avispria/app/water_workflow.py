@@ -2,17 +2,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Rivers, canals, ponds and lakes one by one (core/waterbodies.py on the analysis maps):
 ``analysis/water_bodies.geojson`` (each body's outline, chars and floating plants included)
-and ``analysis/water_bodies.csv``, one row a body."""
+and ``analysis/water_bodies.csv``, one row a body; ``analysis/river_widths.geojson``, the lines
+across each river where its width was measured (in longitude and latitude)."""
 
 from __future__ import annotations
 
 import csv
 import io
+import json
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 import rasterio
+from pyproj import Transformer
 
 from avispria.adapters import safe_write
 from avispria.app import drawn_areas as D
@@ -20,7 +23,7 @@ from avispria.app.map_files import write_outlines
 from avispria.core import waterbodies as W
 
 ANALYSIS_DIR = "analysis"
-GEOJSON, TABLE = "water_bodies.geojson", "water_bodies.csv"
+GEOJSON, TABLE, WIDTHS = "water_bodies.geojson", "water_bodies.csv", "river_widths.geojson"
 COLUMNS = tuple(W.WaterBody.__dataclass_fields__)
 
 
@@ -43,6 +46,7 @@ def run_water(results: Path) -> dict[str, Any]:
     for row in rows.values():
         writer.writerow(["" if row[c] is None else row[c] for c in COLUMNS])
     safe_write.write_text(out / TABLE, table.getvalue())
+    _write_widths(found.transects, maps.grid, maps.crs, out / WIDTHS)
     water = sum(b.water_m2 for b in found.bodies)
     floating = sum(b.floating_m2 for b in found.bodies)
     rivers = [b for b in found.bodies if b.kind == "river or canal"]
@@ -59,13 +63,36 @@ def run_water(results: Path) -> dict[str, Any]:
         "floating_pct": round(100 * floating / max(water + floating, 1.0), 1),
         "char_ha": round(sum(b.char_m2 for b in found.bodies) / 10_000, 2),
         "widest_river_m": max((b.width_m or 0 for b in rivers), default=0) or None,
+        "narrowest_river_m": min(
+            (b.width_p10_m for b in rivers if b.width_p10_m is not None), default=None
+        ),
+        "stations": len(found.transects),
         "shoreline_km": round(shore / 1000, 2) if found.bodies else 0,
         "trees_10_pct": along("trees_10_pct"),
         "green_30_pct": along("green_30_pct"),
         "built_30_pct": along("built_30_pct"),
-        "method": "open water and what it holds, banks within 10 and 30 m (core/waterbodies.py); "
-        "no depth, no water level",
+        "method": "open water and what it holds, banks within 10 and 30 m, rivers measured "
+        f"across every {W.STATION_M:.0f} m (core/waterbodies.py); no depth, no water level",
     }
+
+
+def _write_widths(transects: list[W.Transect], grid: Any, crs: Any, path: Path) -> None:
+    to_ll = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
+
+    def lonlat(cell: tuple[float, float]) -> list[float]:
+        x, y = grid * (cell[1] + 0.5, cell[0] + 0.5)  # column, row: the cell's centre
+        lon, lat = to_ll.transform(x, y)
+        return [round(lon, 7), round(lat, 7)]
+
+    features = [
+        {
+            "type": "Feature",
+            "geometry": {"type": "LineString", "coordinates": [lonlat(t.start), lonlat(t.end)]},
+            "properties": {"body": t.body, "width_m": t.width_m},
+        }
+        for t in transects
+    ]
+    safe_write.write_text(path, json.dumps({"type": "FeatureCollection", "features": features}))
 
 
 def water_or_why(results: Path) -> dict[str, Any]:

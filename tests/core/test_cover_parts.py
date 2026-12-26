@@ -128,3 +128,16 @@ def test_the_land_cover_paves_a_raised_road_and_keeps_water() -> None:
     assert (cover.classes[embankment & ~where] == lc.PAVED).mean() > 0.9
     assert (cover.classes[where] == lc.WATER).mean() > 0.95 and cover.buildings.max() == 0
     assert srgb_to_lab(np.array([[[255.0, 255, 255]]]))[0, 0, 0] == pytest.approx(100, abs=0.1)
+
+
+def test_grey_water_is_found_where_the_3d_model_found_nothing_to_match() -> None:
+    rng = np.random.default_rng(3)
+    rgb, where = pond(field(), (118, 118, 116))  # grey, turbid with silt: like asphalt
+    ground = rng.normal(0, 0.05, (N, N))  # grass: a real surface, never quite smooth
+    interpolated = np.where(where, 0.0, ground)  # water: a level sheet stretched from the banks
+    water = open_water(rgb, CELL, interpolated)
+    assert water[where].mean() > 0.95 and water[~where].mean() < 0.01
+    asphalt = np.where(where, rng.normal(0, 0.02, (N, N)), ground)  # matched, so not smooth
+    assert not open_water(rgb, CELL, asphalt).any()
+    sloping = np.where(where, np.mgrid[0:N, 0:N][1] * 0.05, ground)  # smooth but 3 m of slope
+    assert not open_water(rgb, CELL, sloping).any()

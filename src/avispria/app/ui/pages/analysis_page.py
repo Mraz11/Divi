@@ -92,6 +92,7 @@ TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each
         "Floating plants",
         "Chars",
         "Mean equivalent width",
+        "Narrows",
         "Banks",
     ),
     "landcover": ("All green", "Sealed", "Tree canopy", "Confidence"),
@@ -117,7 +118,11 @@ FILES: dict[str, tuple[str, ...]] = {
         "analysis/roads.geojson",
     ),
     "fields": ("analysis/fields.csv", "analysis/fields.geojson", "analysis/weak_patches.geojson"),
-    "water": ("analysis/water_bodies.csv", "analysis/water_bodies.geojson"),
+    "water": (
+        "analysis/water_bodies.csv",
+        "analysis/water_bodies.geojson",
+        "analysis/river_widths.geojson",
+    ),
     "zones": (
         "analysis/zones.csv",
         "analysis/zones.geojson",

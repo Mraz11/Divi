@@ -60,6 +60,11 @@ VECTORS: dict[str, tuple[str, str, dict[str, Any]]] = {
         "analysis/water_bodies.geojson",
         {"color": "#4FC3F7", "weight": 2, "fill": False},
     ),
+    "river_widths": (
+        "River widths",
+        "analysis/river_widths.geojson",
+        {"color": "#FFFFFF", "weight": 1.5, "dashArray": "2 3"},
+    ),
     "places_to_plant": (
         "Places to plant",
         "analysis/places_to_plant.geojson",

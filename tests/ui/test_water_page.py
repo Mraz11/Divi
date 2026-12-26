@@ -23,6 +23,6 @@ async def test_a_river_survey_has_a_water_page(user: User, tmp_path: Path) -> No
     with pytest.raises(AssertionError):
         user.find(marker="card-street_shade")
     user.find(marker="open-water").click()
-    for tile in ("Water bodies", "Open water", "Floating plants", "Chars", "Banks"):
+    for tile in ("Water bodies", "Open water", "Floating plants", "Chars", "Narrows", "Banks"):
         await user.should_see(tile, retries=100)
     await user.should_see("no depth")
