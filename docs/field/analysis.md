@@ -63,6 +63,14 @@ in place of those drawn) and `--forget`. Dīvi keeps them with the corrections
 | `trees_pct` | tree canopy, roofs and other tall things inside the field |
 | `crop_height_m` | median height above ground of its plants; rough below 0.3 m (the height model's noise) |
 | `crop_top_m` | the top of the crop: the 90th percentile of its plants' height |
+| `weak_pct` | share of the field in weak patches |
+
+**Weak patches** (`analysis/weak_patches.geojson`, dashed orange on the Fields map): places in a
+field clearly *thinner* (plant cover 30 points below the field's own) or *lower* (crop under
+half the field's own height, where that is at least 0.3 m) than the rest of that same field,
+read in blocks of 5 m; at least two blocks together (50 m2). Each has its field, size and why.
+They say where to walk, not what is wrong: waterlogging, a poor sowing, pests, a different
+crop or a late planting all look alike from above. Bare and flooded fields have none.
 
 Dīvi does not find the fields itself. Outlining them from the orthophoto was tried (the ridges
 between plots as thin straight lines): it worked on clean ploughed plots, but over a whole 35 ha

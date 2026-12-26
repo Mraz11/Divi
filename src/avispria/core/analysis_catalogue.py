@@ -40,7 +40,7 @@ CATALOGUE: tuple[Analysis, ...] = (
         "and what does each field hold?",
         None,
         ("landcover", "orthophoto"),
-        ("fields",),
+        ("fields", "weak_patches"),
         (),
         ("farm",),
     ),

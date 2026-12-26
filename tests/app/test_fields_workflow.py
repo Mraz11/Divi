@@ -8,11 +8,12 @@ import csv
 import json
 from pathlib import Path
 
+import numpy as np
 from typer.testing import CliRunner
 
 from avispria.app.cli import app
 from avispria.app.edits import EditFile
-from avispria.app.fields_workflow import FIELDS, drawn
+from avispria.app.fields_workflow import FIELDS, drawn, keep_drawn
 from avispria.app.surface_workflow import run_analysis
 from avispria.app.ui.pages.analysis_section import field_tiles
 from forestscene import area_file, scene
@@ -76,3 +77,29 @@ def test_the_fields_on_the_land_cover_page() -> None:
     found = field_tiles({"fields": 71, "fields_ha": 4.3, "states": states})
     assert found[0].value == "71" and "4.3 ha" in found[0].hint
     assert found[1].value == "bare or ploughed" and "green crop 31" in found[1].hint
+
+
+def test_a_low_corner_of_a_crop_field_is_a_weak_patch(tmp_path: Path) -> None:
+    import rasterio
+
+    from avispria.app.fields_workflow import run_fields
+    from avispria.core import landcover as lc
+
+    root, _ = scene(tmp_path)
+    run_analysis(root, "farm")
+    cover = root / "analysis" / "landcover.tif"
+    with rasterio.open(cover, "r+") as dst:  # a crop over the whole map
+        dst.write(np.full((dst.height, dst.width), lc.SHRUB, np.uint8), 1)
+    with rasterio.open(root / "canopy" / "chm.tif", "r+") as dst:
+        crop = np.full((dst.height, dst.width), 1.2, np.float32)
+        crop[: dst.height // 4, : dst.width // 4] = 0.3  # a low corner
+        dst.write(crop, 1)
+    keep_drawn(root, area_file(tmp_path, (0, 200), (0, 200), "kml"))
+    found = run_fields(root)
+    assert found["weak_patches"] >= 1 and found["weak_ha"] > 0
+    patches = json.loads((root / "analysis" / "weak_patches.geojson").read_text("utf-8"))
+    assert {f["properties"]["why"] for f in patches["features"]} == {"lower"}
+    assert patches["features"][0]["properties"]["field"] == 1
+    with (root / "analysis" / "fields.csv").open(newline="", encoding="utf-8") as f:
+        (row,) = list(csv.DictReader(f))
+    assert float(row["weak_pct"]) > 0

@@ -50,6 +50,11 @@ VECTORS: dict[str, tuple[str, str, dict[str, Any]]] = {
         "analysis/fields.geojson",
         {"color": "#F5F0E1", "weight": 1.4, "fill": False},
     ),
+    "weak_patches": (
+        "Weak patches",
+        "analysis/weak_patches.geojson",
+        {"color": "#FF8A3D", "weight": 2, "dashArray": "4 3", "fillOpacity": 0.15},
+    ),
     "checked": (
         "Checked areas",
         CHECKED,

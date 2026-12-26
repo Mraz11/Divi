@@ -26,19 +26,22 @@ from rasterio.enums import Resampling
 from rasterio.features import rasterize
 from rasterio.transform import Affine
 from rasterio.vrt import WarpedVRT
+from scipy import ndimage as ndi
 
 from avispria.adapters import overviews, safe_write
 from avispria.adapters.area_file import AreaFileError, read_area_file
 from avispria.app.edits import EditFile
 from avispria.app.labels_sources import to_map_shape
 from avispria.app.map_edits import area
+from avispria.app.map_files import write_outlines
 from avispria.core import fields as F
 
 ANALYSIS_DIR = "analysis"
 FIELDS = "fields"  # the edit file of the fields drawn by hand
-GEOJSON, TABLE = "fields.geojson", "fields.csv"
+GEOJSON, TABLE, WEAK = "fields.geojson", "fields.csv", "weak_patches.geojson"
 COLUMNS = ("id", "area_m2", "state", "green_pct", "flowering_pct", "bare_pct", "water_pct",
-           "trees_pct", "crop_height_m", "crop_top_m")  # fmt: skip
+           "trees_pct", "crop_height_m", "crop_top_m", "weak_pct")  # fmt: skip
+WHY = {F.THIN: "thinner", F.LOW: "lower", F.THIN | F.LOW: "thinner and lower"}
 NOT_YET = (
     "no fields drawn yet: draw your fields on the map of the Fields page (or give a file of "
     "them there), then apply"
@@ -115,14 +118,17 @@ def run_fields(results: Path) -> dict[str, Any]:
     farm = {} if whole is None else {k: v for k, v in asdict(whole).items() if k != "id"}
     rings = drawn(results)
     if not rings:
-        for name in (GEOJSON, TABLE):
+        for name in (GEOJSON, TABLE, WEAK):
             (out / name).unlink(missing_ok=True)
         return {"fields": 0, "note": NOT_YET, "farm": farm}
     labels = _labels(rings, crs, grid, shape)
     fields = F.field_stats(labels, classes, rgb.astype(float), height, abs(grid.a))
-    by_id = {f.id: f for f in fields}
+    weak = F.weak_patches(labels, classes, height, abs(grid.a))
+    patches = _write_weak(weak, labels, grid, crs, out / WEAK)
+    weak_pct = {f.id: weak.pct.get(f.id, 0.0) for f in fields}
+    by_id = {f.id: {**asdict(f), "weak_pct": weak_pct[f.id]} for f in fields}
     features = [
-        {"type": "Feature", "geometry": _geometry(ring), "properties": asdict(by_id[i])}
+        {"type": "Feature", "geometry": _geometry(ring), "properties": by_id[i]}
         for i, ring in enumerate(rings, start=1)
         if i in by_id
     ]
@@ -133,7 +139,8 @@ def run_fields(results: Path) -> dict[str, Any]:
     writer = csv.writer(table, lineterminator="\n")
     writer.writerow(COLUMNS)
     for f in fields:
-        writer.writerow(["" if getattr(f, c) is None else getattr(f, c) for c in COLUMNS])
+        row = by_id[f.id]
+        writer.writerow(["" if row.get(c) is None else row[c] for c in COLUMNS])
     safe_write.write_text(out / TABLE, table.getvalue())
     states: dict[str, int] = {}
     for f in fields:
@@ -143,9 +150,31 @@ def run_fields(results: Path) -> dict[str, Any]:
         "fields_ha": round(sum(f.area_m2 for f in fields) / 10_000, 2),
         "states": states,
         "farm": farm,
+        "weak_patches": len(patches),
+        "weak_ha": round(sum(p["area_m2"] for p in patches) / 10_000, 2),
         "method": "fields drawn by hand; what each holds from the land cover, states by colour "
         "alone (core/fields.py); crops are not told apart",
     }
+
+
+def _write_weak(
+    weak: F.WeakPatches, labels: np.ndarray, grid: Affine, crs: Any, path: Path
+) -> list[dict[str, Any]]:
+    """The weak patches as outlines, each with its field, size and why; returns their records."""
+    pieces, _ = ndi.label(weak.mask > 0)
+    records: dict[int, dict[str, Any]] = {}
+    cell2 = abs(grid.a) * abs(grid.e)
+    for i, where in enumerate(ndi.find_objects(pieces), start=1):
+        if where is None:
+            continue
+        here = pieces[where] == i
+        records[i] = {
+            "field": int(np.bincount(labels[where][here]).argmax()),
+            "area_m2": round(float(here.sum()) * cell2, 1),
+            "why": WHY[int(np.bitwise_or.reduce(weak.mask[where][here]))],
+        }
+    write_outlines(pieces, records, grid, crs, path)
+    return list(records.values())
 
 
 def fields_or_why(results: Path) -> dict[str, Any]:

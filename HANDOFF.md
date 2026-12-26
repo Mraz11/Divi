@@ -1362,3 +1362,13 @@ Next (0108): the farm profile made real (summary, per-field states, weak patches
 - `pages/field_editor.py`: draw (polygon, square), remove (click inside, `field_at`), add a file;
   the page shows farm tiles (`analysis_section.farm_tiles`) and field tiles.
 Next (0109): weak patches inside each field; then the town profile.
+
+## Patch 0109: weak patches inside each field (2026-12-26)
+
+- `core.fields.weak_patches`: per field, blocks of 5 m (aligned to the field's box), mostly in
+  the field; THIN if plant share < field median - 0.30, LOW if median plant height < half the
+  field's (field's >= 0.3 m); groups under 2 blocks dropped; bare/flooded fields (plants < 30 %)
+  none. Returns the cell mask (bits) and each field's share.
+- `run_fields` writes `analysis/weak_patches.geojson` (field, area_m2, why), `weak_pct` per
+  field (CSV, GeoJSON), summary `weak_patches`, `weak_ha`. Map layer "Weak patches", tile.
+Next: the town profile (summary, zones, places to plant).

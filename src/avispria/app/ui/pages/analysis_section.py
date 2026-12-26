@@ -112,6 +112,12 @@ def field_tiles(fields: Mapping[str, Any]) -> list[Tile]:
             states[0][0] if states else "-",
             "; ".join(f"{name} {n}" for name, n in states) + " (by colour; crops not told apart)",
         ),
+        Tile(
+            "Weak patches",
+            f"{fields.get('weak_patches', 0)}",
+            f"{fields.get('weak_ha', 0):g} ha thinner or lower than the rest of their field: "
+            "places to walk to (a guide, not a diagnosis)",
+        ),
     ]
 
 

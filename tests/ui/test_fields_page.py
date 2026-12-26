@@ -45,6 +45,8 @@ async def test_a_farm_has_a_fields_page_where_the_fields_are_given(
     user.find(marker="fields-apply").click()
     await user.should_see("Field states", retries=300)
     await user.should_see("0.3 ha, drawn")
+    await user.should_see("Weak patches")
+    await user.should_see("places to walk to")
 
 
 def test_a_click_inside_a_field_finds_it() -> None:

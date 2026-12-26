@@ -61,3 +61,30 @@ def test_the_whole_farm_and_the_top_of_the_crop() -> None:
     assert whole.green_pct == 50.0 and whole.bare_pct == 50.0
     assert whole.crop_height_m == 0.6 and whole.crop_top_m == 1.0  # its tallest tenth
     assert F.whole_farm(np.zeros((3, 3), np.uint8), rgb[:3, :3], height[:3, :3], 1.0) is None
+
+
+def test_weak_patches_are_lower_or_thinner_than_the_rest_of_their_field() -> None:
+    size = 40  # a 40 m field at 1 m
+    classes = np.full((size, size), lc.SHRUB, np.uint8)
+    height = np.full((size, size), 1.0)
+    height[:10, :10] = 0.3  # a low corner
+    classes[30:, 30:] = lc.SOIL  # a thin corner: soil showing
+    labels = np.ones((size, size), np.int32)
+    labels[:, :2] = 0  # a ridge outside the field
+    weak = F.weak_patches(labels, classes, height, 1.0)
+    assert weak.mask[5, 5] == F.LOW and weak.mask[35, 35] == F.THIN
+    assert weak.mask[20, 20] == 0 and weak.mask[5, 0] == 0  # the rest; outside the field
+    exact = 100 * (8 * 10 + 10 * 10) / (38 * 40)  # 11.8 %: the patches cell by cell
+    assert exact <= weak.pct[1] <= exact + 4  # read in 5 m blocks: their edges round outward
+
+
+def test_a_bare_field_has_no_weak_patches_and_a_small_spot_is_not_one() -> None:
+    classes = np.full((40, 40), lc.SOIL, np.uint8)
+    labels = np.ones((40, 40), np.int32)
+    weak = F.weak_patches(labels, classes, np.zeros((40, 40)), 1.0)
+    assert not weak.mask.any() and weak.pct == {1: 0.0}
+    classes[:] = lc.SHRUB
+    height = np.full((40, 40), 1.0)
+    height[:4, :4] = 0.2  # under one block of 5 m: noise, not a patch
+    weak = F.weak_patches(labels, classes, height, 1.0)
+    assert not weak.mask.any()

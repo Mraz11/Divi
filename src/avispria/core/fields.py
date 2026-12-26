@@ -7,8 +7,9 @@ From the land cover (core/landcover.py) on the analysis grid: the shares of gree
 flower (yellow: hue 70-105 degrees in CIE Lab, chroma over 40), bare or ploughed soil and water;
 the crop height (median height above ground of its plants; rough below 0.3 m, the height model's
 noise); and its state, named by colour alone: green crop, crop in flower, bare or ploughed,
-flooded or mixed. Which crop it is cannot be told from colour: that is for a trained model
-(BrODi).
+flooded or mixed. Weak patches: blocks of 5 m clearly thinner or lower than the rest of
+their own field (``weak_patches``), places to walk to. Which crop it is cannot be told from
+colour: that is for a trained model (BrODi).
 
 The outlines are drawn by hand. Finding them from the orthophoto was tried (the ridges between
 plots as thin straight lines that stand out, then a seeded watershed): it outlined clean ploughed
@@ -19,11 +20,13 @@ trained model.
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
+from scipy import ndimage as ndi
 
 from avispria.core import landcover as lc
 from avispria.core.crowns import srgb_to_lab
@@ -109,3 +112,77 @@ def whole_farm(
     labels = (classes != lc.NO_DATA).astype(np.int32)
     found = field_stats(labels, classes, rgb, height, cell_m)
     return found[0] if found else None
+
+
+THIN, LOW = 1, 2  # why a patch is weak (bits: 3 is both)
+BLOCK_M = 5.0  # a field is read in blocks of 5 m
+MIN_BLOCKS = 2  # a patch is at least two blocks together (50 m2): one is noise
+THIN_GAP = 0.30  # plant cover this far below the field's own (0.3 = 30 points)
+LOW_SHARE = 0.5  # a crop under half the field's own height ...
+LOW_FROM_M = 0.3  # ... where the field's crop is at least this tall (below: the height noise)
+
+
+@dataclass(frozen=True)
+class WeakPatches:
+    mask: NDArray[np.uint8]  # THIN, LOW or both, in the cells of the weak patches
+    pct: dict[int, float]  # each field's share in weak patches
+
+
+def weak_patches(
+    labels: NDArray[Any], classes: NDArray[Any], height: NDArray[Any], cell_m: float
+) -> WeakPatches:
+    """Places in a field clearly thinner (less plant cover) or lower than the rest of that same
+    field, read in blocks of 5 m: a guide for where to walk, not a diagnosis. Bare and flooded
+    fields (plants under 30 %) have none."""
+    mask = np.zeros(labels.shape, np.uint8)
+    pct: dict[int, float] = {}
+    k = max(1, round(BLOCK_M / cell_m))
+    plant = np.isin(classes, PLANTS)
+    for i in (int(v) for v in np.unique(labels) if v > 0):
+        inside = labels == i
+        rows, cols = np.nonzero(inside)
+        pct[i] = 0.0
+        if plant[inside].mean() < 0.3:
+            continue
+        r0, c0 = rows.min(), cols.min()
+        r1 = r0 + -(-(rows.max() + 1 - r0) // k) * k
+        c1 = c0 + -(-(cols.max() + 1 - c0) // k) * k
+        why = _blocks(inside, plant, height, (r0, r1, c0, c1), k)
+        cells = np.kron(why, np.ones((k, k), np.uint8))
+        r1, c1 = min(r1, labels.shape[0]), min(c1, labels.shape[1])
+        mask[r0:r1, c0:c1] |= np.where(inside[r0:r1, c0:c1], cells[: r1 - r0, : c1 - c0], 0)
+        pct[i] = round(100 * float((mask[inside] > 0).mean()), 1)
+    return WeakPatches(mask, pct)
+
+
+def _blocks(
+    inside: NDArray[Any], plant: NDArray[Any], height: NDArray[Any],
+    box: tuple[int, int, int, int], k: int,
+) -> NDArray[np.uint8]:  # fmt: skip
+    """Why each block of one field is weak (0: it is not)."""
+    r0, r1, c0, c1 = box
+    pad = ((0, max(0, r1 - inside.shape[0])), (0, max(0, c1 - inside.shape[1])))
+    ins = np.pad(inside, pad)[r0:r1, c0:c1]
+    pla = np.pad(plant, pad)[r0:r1, c0:c1] & ins
+    hgt = np.where(pla, np.pad(height, pad, constant_values=np.nan)[r0:r1, c0:c1], np.nan)
+    nr, nc = (r1 - r0) // k, (c1 - c0) // k
+
+    def blocks(a: NDArray[Any]) -> NDArray[Any]:
+        return a.reshape(nr, k, nc, k).swapaxes(1, 2).reshape(nr, nc, k * k)
+
+    n_in = blocks(ins).sum(axis=2)
+    kept = n_in >= k * k / 2  # blocks mostly in the field
+    share = np.where(kept, blocks(pla).sum(axis=2) / np.maximum(n_in, 1), np.nan)
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        tall = np.nanmedian(blocks(hgt), axis=2)
+    tall = np.where(kept, tall, np.nan)
+    why = np.zeros((nr, nc), np.uint8)
+    why[kept & (share < np.nanmedian(share) - THIN_GAP)] |= THIN
+    own = float(np.nanmedian(tall)) if np.isfinite(tall).any() else 0.0
+    if own >= LOW_FROM_M:
+        why[kept & np.isfinite(tall) & (tall < LOW_SHARE * own)] |= LOW
+    groups, n = ndi.label(why > 0)
+    sizes = np.bincount(groups.ravel(), minlength=n + 1)
+    why[sizes[groups] < MIN_BLOCKS] = 0
+    return why
