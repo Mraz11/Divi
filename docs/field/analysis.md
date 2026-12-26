@@ -71,6 +71,7 @@ in place of those drawn) and `--forget`. Dīvi keeps them with the corrections
 | `trees_pct` | tree canopy, roofs and other tall things inside the field |
 | `crop_height_m` | median height above ground of its plants; rough below 0.3 m (the height model's noise) |
 | `crop_top_m` | the top of the crop: the 90th percentile of its plants' height |
+| `over_water` | the field is 30 % or more under water (a paddy): its crop heights are above the water, not the soil |
 | `weak_pct` | share of the field in weak patches |
 
 **Weak patches** (`analysis/weak_patches.geojson`, dashed orange on the Fields map): places in a
@@ -121,7 +122,7 @@ rest are *ponds or lakes*. `analysis/water_bodies.csv`, one row a body:
 | `water_m2`, `floating_m2`, `floating_pct` | open water; floating plants, and their share of the water surface |
 | `char_m2`, `island_m2` | bare chars and sandbars; other land inside (trees, houses) |
 | `shoreline_m` | the banks (the map's edge is not a shore) |
-| `width_m` | rivers and canals: area over half the shoreline |
+| `width_m` | rivers and canals: the mean equivalent width, area over half the shoreline (chars and side channels bias it) |
 | `trees_10_pct`, `green_30_pct`, `built_30_pct` | tree canopy within 10 m of the shore; all green, and buildings and paving, within 30 m |
 
 Not measured: depth (photogrammetry does not see through water) and the water's own height

@@ -60,7 +60,7 @@ ABOUT = {
     "grows with the distance to where the ground was seen.",
     "landcover": "What covers each place, by rules on height, colour and shadow.",
     "confidence": "How sure the land cover is at each place (0 to 100).",
-    "heat_index": "Relative rank of heat exposure by day within this map, not a temperature.",
+    "heat_index": "Relative rank of sun and darkness by day within this map, not a temperature.",
     "sun_hours": "Share of 09:00 to 16:00 in direct sun on the flight day.",
     "sky_view": "Share of the sky open above each place.",
     "index:vegetation_mask": "1 where the colours say green vegetation, 0 elsewhere: its mean "

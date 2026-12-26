@@ -34,7 +34,7 @@ ANALYSIS_DIR = "analysis"
 FIELDS = "fields"  # the edit file of the fields drawn by hand
 GEOJSON, TABLE, WEAK = "fields.geojson", "fields.csv", "weak_patches.geojson"
 COLUMNS = ("id", "area_m2", "state", "green_pct", "flowering_pct", "bare_pct", "water_pct",
-           "trees_pct", "crop_height_m", "crop_top_m", "weak_pct")  # fmt: skip
+           "trees_pct", "crop_height_m", "crop_top_m", "over_water", "weak_pct")  # fmt: skip
 WHY = {F.THIN: "thinner", F.LOW: "lower", F.THIN | F.LOW: "thinner and lower"}
 NOT_YET = (
     "no fields drawn yet: draw your fields on the map of the Fields page (or give a file of "

@@ -31,6 +31,7 @@ from scipy import ndimage as ndi
 from avispria.core import landcover as lc
 from avispria.core.crowns import srgb_to_lab
 
+OVER_WATER_PCT = 30.0  # a field this much under water: its crop stands in water (a paddy)
 PLANTS = (lc.GRASS, lc.SHRUB)  # on a farm, crops taller than 0.3 m are in the shrub class
 YELLOW_HUE = (70.0, 105.0)  # degrees in CIE Lab
 YELLOW_CHROMA = 40.0
@@ -50,6 +51,7 @@ class Field:
     crop_height_m: float | None  # the median height of its plants
     state: str
     crop_top_m: float | None = None  # the top of the crop: 90th percentile of plant height
+    over_water: bool = False  # standing in water (30 % or more): heights are above the water
 
 
 def _yellow(rgb: NDArray[Any]) -> NDArray[np.bool_]:
@@ -101,7 +103,7 @@ def field_stats(
             else (None, None)
         )
         out.append(Field(i, round(n * cell_m * cell_m, 1), g, f, b, w, pct(tall_things), middle,
-                         _state(g, f, b, w), top))  # fmt: skip
+                         _state(g, f, b, w), top, w >= OVER_WATER_PCT))  # fmt: skip
     return out
 
 

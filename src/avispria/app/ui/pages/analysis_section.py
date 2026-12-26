@@ -99,7 +99,7 @@ def farm_tiles(farm: Mapping[str, Any]) -> list[Tile]:
             "-" if middle is None else f"{middle:.1f} m",
             "median of the crop"
             + ("" if top is None else f"; its top {top:.1f} m")
-            + " (below 0.3 m: rough)",
+            + " (below 0.3 m: rough; in a flooded paddy it is the height above the water)",
         ),
     ]
 
@@ -172,12 +172,14 @@ def water_tiles(waters: Mapping[str, Any]) -> list[Tile]:
              f"{waters.get('rivers', 0)} rivers or canals, {waters.get('ponds', 0)} ponds or "
              "lakes"),
         Tile("Open water", f"{waters.get('water_ha', 0):g} ha",
-             "no depth: photogrammetry does not see through water"),
+             "no depth: photogrammetry does not see through water; grey or muddy water and "
+             "glare can be missed: paint it as water, then apply"),
         Tile("Floating plants", f"{waters.get('floating_pct', 0):.0f}%",
              "of the water surface: water hyacinth and the like (or grass on low chars)"),
         Tile("Chars", f"{waters.get('char_ha', 0):g} ha", "bare sand or silt inside the water"),
-        Tile("River width", "-" if width is None else f"{width:.0f} m",
-             "the widest river or canal: area over half its shoreline"),
+        Tile("Mean equivalent width", "-" if width is None else f"{width:.0f} m",
+             "the widest river or canal: its area over half its shoreline; chars and side "
+             "channels bias it (widths across the channel come next)"),
         Tile("Banks", f"{waters.get('trees_10_pct', 0):.0f}% trees",
              f"within 10 m of {waters.get('shoreline_km', 0):g} km of shore; green within 30 m "
              f"{waters.get('green_30_pct', 0):.0f}%, built {waters.get('built_30_pct', 0):.0f}%"),

@@ -44,7 +44,7 @@ def test_heat_bands_are_written_and_described(timed: Path) -> None:
     assert {"heat_index", "sun_hours", "sky_view"} <= set(layers(timed))
     draw(FigureSpec("heat_index", width_mm=85, dpi=72), timed)
     report = write_record(Links(maps_folder=str(timed.parent))).read_text("utf-8")
-    assert "Heat exposure (relative)" in report and "thermal camera" in report
+    assert "Sun and brightness (relative, not temperature)" in report and "thermal camera" in report
 
 
 def test_no_heat_without_photo_times_or_when_switched_off(timed: Path, tmp_path: Path) -> None:

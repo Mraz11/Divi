@@ -87,14 +87,15 @@ SWITCHES: tuple[Switch, ...] = (
     ),
     Switch(
         "heat",
-        "Heat exposure (relative)",
-        "Which surfaces gain the most heat by day, from sun hours, darkness and greenness, ranked "
-        "within this flight; not temperature. Needs the photos' times.",
+        "Sun and brightness (relative, not temperature)",
+        "Which surfaces get the most sun by day and are darkest, from sun hours, brightness and "
+        "greenness, ranked within this flight; not temperature. Needs the photos' times.",
     ),
     Switch(
         "biomass",
         "Biomass and carbon",
-        "Above-ground biomass, carbon and CO2 equivalent per tree and in total, with 95 % ranges.",
+        "Indicative above-ground biomass, carbon and CO2 equivalent from tree height and crown, "
+        "with 95 % ranges; not a carbon inventory without field plots.",
     ),
     Switch(
         "indices",

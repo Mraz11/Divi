@@ -1433,3 +1433,14 @@ Next: colour indices made meaningful (units, classes, explanations), then the re
   `green_cover`. `figure.index_layer`: plain titles, units, `low_text`/`high_text` on the legend;
   the main ones first, experimental marked; the bare vegetation mask is no longer a map layer.
 - `pages/index_guide.py`: "How to use these maps" and a card per index on its page.
+
+## Patch 0115: honest wording from the research (2026-12-26)
+
+- "Heat exposure" is "Sun and brightness (not temperature)" on screen, layer, switch, report.
+- Biomass: "indicative, from height and crown; not a carbon inventory without field plots".
+- 3-30-300: "30% canopy (measured)", "300 m to green space (estimated)"; the 3 not measured.
+- Ground seen under 50 %: heights may be underestimated by metres (give an outside ground).
+- Tree tops: upper-canopy trees only. Open water: grey, muddy water and glare can be missed.
+- River width tile is "Mean equivalent width" (chars bias it). `Field.over_water` (water
+  >= 30 %): crop heights there are above the water.
+Next: tilted passes in the planner and a ground-support confidence layer.

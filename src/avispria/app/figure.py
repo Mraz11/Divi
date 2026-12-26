@@ -67,7 +67,7 @@ LAYERS: dict[str, LayerInfo] = {
     ),
     "landcover": LayerInfo("Land cover", "analysis/landcover.tif", "classes"),
     "heat_index": LayerInfo(
-        "Heat exposure (relative rank)",
+        "Sun and brightness rank (not temperature)",
         "analysis/heat/heat_index.tif",
         "continuous",
         "magma",

@@ -40,12 +40,20 @@ def canopy_tiles(canopy: Mapping[str, Any]) -> list[Tile]:
         Tile(
             "Tree tops",
             f"{canopy.get('tree_tops', 0)}",
-            f"about {canopy.get('tree_tops_per_ha', 0):.0f} per hectare (a rough crown count)",
+            f"about {canopy.get('tree_tops_per_ha', 0):.0f} per hectare (a rough crown count; "
+            "upper-canopy trees only, the understorey is not seen)",
         ),
         Tile(
             "Ground seen",
             f"{canopy.get('ground_seen_pct', 0):.0f}%",
-            f"of the area ({ground})",
+            f"of the area ({ground})"
+            + (
+                "; under 50 %: the ground is hidden under much of the canopy, so heights there "
+                "may be underestimated by metres (give a ground model from a leafless or LiDAR "
+                "survey if you have one)"
+                if (canopy.get("ground_seen_pct") or 0) < 50
+                else ""
+            ),
         ),
     ]
 
@@ -124,8 +132,9 @@ def inventory_tiles(inv: Mapping[str, Any]) -> list[Tile]:
             Tile(
                 "Biomass above ground",
                 _t(agb),
-                f"95 % range {_t({'median': agb.get('low', 0)})} to "
-                f"{_t({'median': agb.get('high', 0)})}; {b.get('trees')} trees",
+                f"indicative, from height and crown: 95 % range "
+                f"{_t({'median': agb.get('low', 0)})} to {_t({'median': agb.get('high', 0)})}; "
+                f"{b.get('trees')} trees; not a carbon inventory without field plots",
             )
         )
         tiles.append(

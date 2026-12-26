@@ -88,3 +88,14 @@ def test_a_bare_field_has_no_weak_patches_and_a_small_spot_is_not_one() -> None:
     height[:4, :4] = 0.2  # under one block of 5 m: noise, not a patch
     weak = F.weak_patches(labels, classes, height, 1.0)
     assert not weak.mask.any()
+
+
+def test_a_paddy_standing_in_water_says_its_heights_are_above_the_water() -> None:
+    classes = np.full((10, 10), lc.GRASS, np.uint8)
+    classes[:, :4] = lc.WATER  # 40 % water between the rice
+    rgb = np.full((10, 10, 3), (60.0, 140.0, 50.0))
+    (paddy,) = F.field_stats(np.ones((10, 10), np.int32), classes, rgb, np.full((10, 10), 0.4), 1.0)
+    assert paddy.over_water
+    classes[:] = lc.GRASS
+    (dry,) = F.field_stats(np.ones((10, 10), np.int32), classes, rgb, np.full((10, 10), 0.4), 1.0)
+    assert not dry.over_water

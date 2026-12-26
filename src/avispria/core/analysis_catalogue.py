@@ -130,9 +130,10 @@ CATALOGUE: tuple[Analysis, ...] = (
     ),
     Analysis(
         "heat",
-        "Heat exposure",
+        "Sun and brightness (not temperature)",
         "Climate",
-        "Which surfaces get the most sun and keep the most heat by day (a relative rank)?",
+        "Which surfaces get the most sun by day and are darkest, so likely to heat most (a "
+        "relative rank; an RGB camera cannot measure temperature)?",
         "heat",
         ("heat_index", "sun_hours", "sky_view"),
         (),
@@ -302,9 +303,9 @@ def headline(
         "biomass": (
             bool(agb),
             f"{_num((agb.get('median') or 0) / 1000, 1)} t",
-            f"above-ground biomass ({_num((agb.get('low') or 0) / 1000, 1)} to "
+            f"indicative above-ground biomass ({_num((agb.get('low') or 0) / 1000, 1)} to "
             f"{_num((agb.get('high') or 0) / 1000, 1)} t); CO2 "
-            f"{_num((co2.get('median') or 0) / 1000, 1)} t",
+            f"{_num((co2.get('median') or 0) / 1000, 1)} t; not a carbon inventory",
         ),
         "indices": (
             bool(indices),

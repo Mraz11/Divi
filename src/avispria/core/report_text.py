@@ -132,9 +132,9 @@ def key_numbers(
     if isinstance(biomass, Mapping):
         rows += [
             (
-                "Above-ground biomass",
+                "Above-ground biomass (indicative)",
                 ranged(biomass.get("agb_kg_jucker"), "t", 2, 0.001),
-                "Jucker et al. 2017, Monte Carlo",
+                "Jucker et al. 2017, Monte Carlo; from height and crown, not a carbon inventory",
             ),
             ("Biomass per hectare", ranged(biomass.get("agb_t_per_ha_jucker"), "t/ha", 1), ""),
             (
@@ -225,7 +225,8 @@ def _heat(heat: Record) -> list[str]:
     return [
         _sentence(
             [
-                f"Heat exposure: {heat.get('method')}, on {heat.get('day')} at "
+                f"Sun and brightness (not temperature): {heat.get('method')}, on "
+                f"{heat.get('day')} at "
                 f"{num(heat.get('sun_positions'), 0)} sun positions.",
                 "Mean rank of green cells "
                 f"{num(heat.get('index_mean_green'), 2)}, of other cells "
@@ -282,7 +283,7 @@ def methods(
         found.append(("Land cover", _land(surface)))
         heat = surface.get("heat")
         if isinstance(heat, Mapping) and heat.get("made"):
-            found.append(("Heat exposure (relative)", _heat(heat)))
+            found.append(("Sun and brightness (relative, not temperature)", _heat(heat)))
     if inventory:
         found.append(("Trees, biomass and carbon", _trees(inventory)))
     return [(h, [p for p in ps if p]) for h, ps in found if any(ps)]

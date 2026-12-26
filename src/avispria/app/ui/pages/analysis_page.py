@@ -88,7 +88,7 @@ TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each
         "Open water",
         "Floating plants",
         "Chars",
-        "River width",
+        "Mean equivalent width",
         "Banks",
     ),
     "landcover": ("All green", "Sealed", "Tree canopy", "Confidence"),
@@ -168,10 +168,11 @@ def tiles_for(key: str, folder: Path) -> list[Tile]:
         )
         every.append(
             Tile(
-                "Heat rank",
+                "Brightness rank",
                 f"{heat.get('index_mean_not_green') or 0:.2f} / "
                 f"{heat.get('index_mean_green') or 0:.2f}",
-                "mean rank, not green / green surfaces (0 to 1, relative to this map)",
+                "mean rank, not green / green surfaces (0 to 1, relative to this map; sun and "
+                "darkness, not temperature)",
             )
         )
     every += farm_tiles((surface.get("fields") or {}).get("farm") or {})
@@ -188,7 +189,7 @@ def tiles_for(key: str, folder: Path) -> list[Tile]:
         smallest = metrics.get("green_space_min_m2", 5000) / 10_000
         every.append(
             Tile(
-                "30% canopy",
+                "30% canopy (measured)",
                 "met" if metrics["canopy_30_rule_met"] else "not met",
                 f"tree canopy {metrics.get('tree_canopy_pct', 0):.0f}% of the area "
                 f"(target {target:g}%)",
@@ -196,16 +197,16 @@ def tiles_for(key: str, folder: Path) -> list[Tile]:
         )
         every.append(
             Tile(
-                "300 m to green space",
+                "300 m to green space (estimated)",
                 "-" if near is None else f"{near:.0f}%",
-                f"of homes within {reach:g} m of {smallest:g} ha of green (only what the map "
-                "shows)",
+                f"of homes within {reach:g} m of {smallest:g} ha of green, in a straight line and "
+                "only what the map shows; the 3 (trees seen from each home) is not measured",
             )
         )
     wanted = {
         **TILE_TITLES,
-        "heat": ("Sun hours", "Heat rank"),
-        "rule_3_30_300": ("30% canopy", "300 m to green space"),
+        "heat": ("Sun hours", "Brightness rank"),
+        "rule_3_30_300": ("30% canopy (measured)", "300 m to green space (estimated)"),
     }.get(key, ())
     return [t for t in every if t.label in wanted]
 

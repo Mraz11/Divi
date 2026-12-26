@@ -93,7 +93,10 @@ def test_a_measured_project_gets_its_numbers_methods_and_references(measured: Pa
     rows = {
         what: value for what, value, _ in key_numbers(data.canopy, data.surface, data.inventory)
     }
-    assert rows["Area measured"].endswith(" ha") and "95% range" in rows["Above-ground biomass"]
+    assert (
+        rows["Area measured"].endswith(" ha")
+        and "95% range" in rows["Above-ground biomass (indicative)"]
+    )
     assert rows["Quality grade of the height model"] in {"good", "fair", "poor"}
     assert "tree canopy" in rows["Land cover"]
     parts = dict(methods(data.provenance, data.canopy, data.surface, data.inventory))
