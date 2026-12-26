@@ -258,7 +258,7 @@ def run_analysis(
             summary["heat"] = write_heat(out, dsm, rgb, cell, grid, crs, record)
     if prof.zones and on("landcover", off):  # a town: where to plant, then zone by zone
         with timed("analysis: places to plant"):
-            summary["planting"] = run_planting(results_dir)
+            summary["planting"] = run_planting(results_dir, record)
         with timed("analysis: zones"):
             summary["zones"] = zones_or_why(results_dir)
     else:

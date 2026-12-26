@@ -119,8 +119,17 @@ with longitude and latitude, best first): open ground (bare soil, grass, or pavi
 a pit) off the road and 5 m in from the map's edge, at least 3 m from a wall and 5 m from tree canopy, with open ground all
 round the trunk, the places at least 8 m apart (at most 2000). Ranked: hot surfaces first (the
 heat rank, when made), then by a road (within 10 m: street trees), then near a building (within
-15 m); paving counts a little against. Each zone counts its places (`places_to_plant`). A list
-to walk with, not a design: pipes, cables, overhead lines, sight lines at junctions and
+15 m); paving counts a little against. Each zone counts its places (`places_to_plant`).
+
+When the flight day is known (from the photos), places are ranked by **the shade a tree there
+would give** instead of "by a road" and "near a building": for each hour from 12:00 to 15:00, the
+street and wall (ground within 3 m of a building) still in the sun, as the surface model shades
+it now, under the shadow of a grown tree (crown 3 m in radius, centred 6 m up), which falls away
+from the sun. Summed in square metre hours (`shade_m2h`): a place with 60 would shade 60 m² of
+sunny street or wall for an hour. A tree whose shadow would fall on a street already shaded by
+buildings or trees gets nothing for it. A young tree shades less and nearer.
+
+A list to walk with, not a design: pipes, cables, overhead lines, sight lines at junctions and
 ownership are not on the maps.
 
 ## Rivers, canals and ponds (water)

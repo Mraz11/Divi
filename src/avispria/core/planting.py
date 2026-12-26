@@ -8,7 +8,9 @@ the road surface and ``EDGE_M`` in from the edge of the map, with room for a cro
 open ground around it. Places are spread at
 least ``SPACING_M`` apart and ranked: hot surfaces first (the heat rank, when made), then by a
 road (street trees shade people), then near a building (shade on walls and windows); paving
-counts a little against (a pit costs more). A list to walk with, not a design: underground pipes
+counts a little against (a pit costs more). With the sun of the flight day, the street and wall
+a grown tree would shade in the hot afternoon hours (core/shade_value.py) replaces "by a road"
+and "near a building" as the main reason. A list to walk with, not a design: underground pipes
 and cables, overhead lines, sight lines at junctions and ownership are not on the maps."""
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ class Spot:
     near_building: bool
     paved: bool
     heat: float | None
+    shade_m2h: float | None = None  # sunny street and wall it would shade (core/shade_value.py)
 
 
 def places_to_plant(
@@ -49,6 +52,7 @@ def places_to_plant(
     roads: NDArray[Any],
     heat: NDArray[Any] | None,
     cell_m: float,
+    shade: NDArray[Any] | None = None,
 ) -> list[Spot]:
     """The places, best first (see the module's text for the rules)."""
     ground = np.isin(classes, OPEN) & ~roads
@@ -70,7 +74,11 @@ def places_to_plant(
     by_road, near = to_road <= ROAD_M, to_building <= BUILDING_NEAR_M
     hot = np.nan_to_num(heat, nan=0.5) if heat is not None else np.full(classes.shape, 0.5)
     paved = classes == lc.PAVED
-    score = hot + 0.5 * by_road + 0.3 * near - 0.2 * paved
+    if shade is not None and float(np.nanmax(shade, initial=0.0)) > 0:
+        useful = np.nan_to_num(shade, nan=0.0) / float(np.nanmax(shade))
+        score = hot + useful + 0.1 * by_road + 0.1 * near - 0.2 * paved
+    else:
+        score = hot + 0.5 * by_road + 0.3 * near - 0.2 * paved
     rows, cols = np.nonzero(can)
     order = np.lexsort((cols, rows, -score[rows, cols]))  # best first; ties: top left
     rows, cols = rows[order], cols[order]
@@ -96,6 +104,7 @@ def places_to_plant(
         Spot(int(rows[i]), int(cols[i]), round(float(score[rows[i], cols[i]]), 3),
              bool(by_road[rows[i], cols[i]]), bool(near[rows[i], cols[i]]),
              bool(paved[rows[i], cols[i]]),
-             None if heat is None else round(float(hot[rows[i], cols[i]]), 2))
+             None if heat is None else round(float(hot[rows[i], cols[i]]), 2),
+             None if shade is None else round(float(shade[rows[i], cols[i]]), 1))
         for i in chosen
     ]  # fmt: skip

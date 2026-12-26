@@ -1520,3 +1520,11 @@ Next: tilted passes in the planner and a ground-support confidence layer.
 - `app/accuracy_workflow.py`: CSV (usual column names), DSM sampled at each point, map position
   from map_lat/map_lon -> `analysis/accuracy/checkpoints.csv`, summary `accuracy`.
 - CLI `divi accuracy MAPS POINTS`; Analyse tool "Check against points measured on the ground".
+
+## Patch 0124: places to plant by afternoon shade (2026-12-26)
+
+- `core/shade_value.py`: m2 h of sunny street and wall (sunlit per `shade.shadow_mask`) under a
+  grown crown's shadow (r 3 m, centre 6 m up, offset away from the sun), hours 12-15, 1 m grid.
+- `planting.places_to_plant(shade=)`: shade rank replaces road/building as the main term;
+  `Spot.shade_m2h`. `run_planting(results, record)` from the flight day (`day_suns`); CSV column
+  `shade_m2h`; summary `shade_used`, `shade_hours`; tile says what places are ranked by.

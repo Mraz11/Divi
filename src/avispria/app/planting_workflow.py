@@ -17,16 +17,26 @@ from typing import Any
 import numpy as np
 import rasterio
 from pyproj import Transformer
+from rasterio.enums import Resampling
 from rasterio.features import rasterize
+from scipy import ndimage as ndi
 
 from avispria.adapters import safe_write
-from avispria.app.heat_workflow import HEAT_DIR
+from avispria.app import drawn_areas as D
+from avispria.app.heat_workflow import HEAT_DIR, day_suns
 from avispria.app.labels_sources import to_map_shape
+from avispria.app.paths import provenance_file
+from avispria.core import landcover as lc
 from avispria.core import planting as P
+from avispria.core.heat import HOURS
+from avispria.core.shade_value import shade_value
 
 ANALYSIS_DIR = "analysis"
 TABLE, GEOJSON = "places_to_plant.csv", "places_to_plant.geojson"
-COLUMNS = ("id", "lon", "lat", "score", "by_road", "near_building", "paved", "heat")
+COLUMNS = ("id", "lon", "lat", "score", "by_road", "near_building", "paved", "heat",
+           "shade_m2h")  # fmt: skip
+HOT_HOURS = (12, 13, 14, 15)  # the hottest part of the day, local time
+WALL_M = 3.0  # ground this close to a building is a wall's foot: its shade cools the wall
 CROWN_M = 2.0  # the radius each place is drawn with
 
 
@@ -42,7 +52,30 @@ def _roads(out: Path, crs: Any, grid: Any, shape: tuple[int, int]) -> np.ndarray
     return rasterize(shapes, out_shape=shape, transform=grid, dtype="uint8").astype(bool)
 
 
-def run_planting(results: Path) -> dict[str, Any]:
+def _shade(results: Path, classes: np.ndarray, roads: np.ndarray, grid: Any, crs: Any,
+           record: dict[str, Any] | None) -> np.ndarray | None:  # fmt: skip
+    """Afternoon shade a grown tree would give each place (None without the flight day)."""
+    dsm = results / "odm_dem" / "dsm.tif"
+    if record is None:
+        try:
+            record = json.loads(provenance_file(results.parent).read_text("utf-8"))
+        except (OSError, ValueError):
+            return None
+    suns, _ = day_suns(record or {}, grid, crs, classes.shape)
+    if not suns or not dsm.is_file():
+        return None
+    hot = [sun for hour, sun in zip(HOURS, suns, strict=True) if hour in HOT_HOURS]
+    surface = D.read_layer(dsm, crs, grid, classes.shape, (1,), Resampling.bilinear)[0]
+    surface = np.where(surface == 0, np.nan, surface.astype(float))
+    buildings = classes == lc.BUILDING
+    walls = np.zeros(classes.shape, bool)
+    if buildings.any():
+        near = ndi.distance_transform_edt(~buildings) * abs(grid.a) <= WALL_M
+        walls = near & ~buildings
+    return shade_value(surface, roads | walls, abs(grid.a), hot)
+
+
+def run_planting(results: Path, record: dict[str, Any] | None = None) -> dict[str, Any]:
     """Choose and write the places; returns the summary's ``planting`` part."""
     out = results / ANALYSIS_DIR
     with rasterio.open(out / "landcover.tif") as src:
@@ -53,7 +86,9 @@ def run_planting(results: Path) -> dict[str, Any]:
         with rasterio.open(heat_file) as src:
             if src.shape == classes.shape:
                 heat = src.read(1).astype(float)
-    spots = P.places_to_plant(classes, _roads(out, crs, grid, classes.shape), heat, abs(grid.a))
+    roads = _roads(out, crs, grid, classes.shape)
+    shade = _shade(results, classes, roads, grid, crs, record)
+    spots = P.places_to_plant(classes, roads, heat, abs(grid.a), shade=shade)
     to_ll = Transformer.from_crs(crs, "EPSG:4326", always_xy=True)
     xs, ys = grid * (np.array([s.col + 0.5 for s in spots]), np.array([s.row + 0.5 for s in spots]))
     table = io.StringIO()
@@ -64,7 +99,8 @@ def run_planting(results: Path) -> dict[str, Any]:
     for i, (s, x, y) in enumerate(zip(spots, np.atleast_1d(xs), np.atleast_1d(ys), strict=True), 1):
         lon, lat = to_ll.transform(x, y)
         writer.writerow([i, f"{lon:.7f}", f"{lat:.7f}", s.score, s.by_road, s.near_building,
-                         s.paved, "" if s.heat is None else s.heat])  # fmt: skip
+                         s.paved, "" if s.heat is None else s.heat,
+                         "" if s.shade_m2h is None else s.shade_m2h])  # fmt: skip
         ring = [to_ll.transform(x + CROWN_M * np.cos(a), y + CROWN_M * np.sin(a)) for a in angles]
         features.append({
             "type": "Feature",
@@ -82,8 +118,12 @@ def run_planting(results: Path) -> dict[str, Any]:
         "near_buildings": sum(s.near_building for s in spots),
         "paved": sum(s.paved for s in spots),
         "heat_used": heat is not None,
-        "method": "open ground with room for a crown, ranked by heat, roads and buildings "
-        "(core/planting.py); not checked for pipes, cables or ownership",
+        "shade_used": shade is not None,
+        "shade_hours": list(HOT_HOURS) if shade is not None else [],
+        "method": "open ground with room for a crown, ranked by heat and by the sunny street "
+        "and wall a grown tree would put in afternoon shade on the flight day (or, without "
+        "it, by roads and buildings) (core/planting.py, core/shade_value.py); not checked for "
+        "pipes, cables or ownership",
     }
 
 

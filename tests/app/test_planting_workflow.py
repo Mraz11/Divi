@@ -40,3 +40,26 @@ def test_a_forest_or_farm_gets_no_places_to_plant(tmp_path: Path) -> None:
     run_analysis(root, "forest")
     assert "planting" not in summary_of(root)
     assert not (root / "analysis" / "places_to_plant.csv").exists()
+
+
+def test_with_the_flight_day_places_are_ranked_by_afternoon_shade(tmp_path: Path) -> None:
+    root, _ = scene(tmp_path)
+    sun = {"elevation_deg": 50, "azimuth_deg": 160, "local_date": "2026-12-15", "utc_offset_h": 6}
+    (root.parent / "divi_provenance.json").write_text(json.dumps({"sun": sun}), "utf-8")
+    run_analysis(root, "urban")
+    planting = summary_of(root)["planting"]
+    assert planting["shade_used"] and planting["shade_hours"] == [12, 13, 14, 15]
+    with (root / "analysis" / "places_to_plant.csv").open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert "shade_m2h" in rows[0] and rows[0]["shade_m2h"] != ""
+    assert "afternoon shade" in planting["method"]
+
+
+def test_the_tile_says_what_the_places_are_ranked_by() -> None:
+    from avispria.app.ui.pages.analysis_section import town_tiles
+
+    town = {"town": {"canopy_pct": 10.0}}
+    shaded = town_tiles(town, {"places": 3, "shade_used": True})
+    assert any("afternoon first" in t.hint for t in shaded)
+    plain = town_tiles(town, {"places": 3})
+    assert any("hottest first" in t.hint for t in plain)

@@ -176,8 +176,10 @@ def town_tiles(zones: Mapping[str, Any], planting: Mapping[str, Any]) -> list[Ti
         tiles.append(Tile(
             "Places to plant", f"{planting.get('places', 0)}",
             f"{planting.get('by_road', 0)} by roads, {planting.get('near_buildings', 0)} near "
-            f"buildings, {planting.get('paved', 0)} on paving (a pit); hottest first. Check for "
-            "pipes, cables and ownership on the ground",
+            f"buildings, {planting.get('paved', 0)} on paving (a pit); "
+            + ("those whose shade would fall on sunny streets and walls in the afternoon first"
+               if planting.get("shade_used") else "hottest first")
+            + ". Check for pipes, cables and ownership on the ground",
         ))  # fmt: skip
     if zones.get("error") or zones.get("note"):
         return [*tiles, Tile("Zones", "-", str(zones.get("error") or zones.get("note")))]
