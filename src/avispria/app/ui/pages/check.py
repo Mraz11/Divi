@@ -16,6 +16,7 @@ from avispria.app.ui.drafts import keep
 from avispria.app.ui.inputs import parse_latlon_text, parse_number
 from avispria.app.ui.jobs import JobResult, run_job
 from avispria.app.ui.layout import frame
+from avispria.app.ui.pages.kinds_picker import KindsPicker
 from avispria.app.ui.state import STATE
 from avispria.app.ui.views import explain_issues, qa_tiles, qa_verdict
 from avispria.app.ui.widgets import PathField, echart, issue_cards, tile_row, verdict_banner
@@ -105,6 +106,8 @@ async def check_page() -> None:
             ui.label("First, after landing").classes("font-bold")
             for line in COPY_FIRST:
                 ui.label(line).classes("text-sm")
+        with ui.card().classes("w-full").mark("check-kinds"):
+            KindsPicker()
         ui.label(
             "Choose the folder with your drone photos. Dīvi reads where and how each "
             "photo was taken (it does not look at the pictures themselves) and tells you "

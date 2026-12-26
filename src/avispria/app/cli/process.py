@@ -24,7 +24,7 @@ from avispria.app.process_workflow import (
 from avispria.app.result_quality import report_quality
 from avispria.core.feasibility import gb
 from avispria.core.processing import DEFAULT_RESIZE_MP, PRESETS
-from avispria.core.profiles import PROFILES
+from avispria.core.profiles import PROFILES, known
 
 MAX_NAMES = 20  # photos not placed, named one by one
 
@@ -71,7 +71,10 @@ def process(
     token: Annotated[str | None, typer.Option(help="Engine token (default: read from it)")] = None,
     name: Annotated[str | None, typer.Option(help="Task name (default: folder name)")] = None,
     profile: Annotated[
-        str, typer.Option(help=f"What was mapped: {', '.join(PROFILES)}")
+        str,
+        typer.Option(
+            help=f"What to analyse: any of {', '.join(PROFILES)}, joined by + (e.g. farm+water)"
+        ),
     ] = "forest",
     keep_repeats: Annotated[
         bool, typer.Option(help="Also send photos taken while hovering or in a repeated pass")
@@ -99,7 +102,7 @@ def process(
         raise typer.BadParameter(f"unknown engine {engine!r}; choose auto, odm or webodm")
     if preset not in PRESETS:
         raise typer.BadParameter(f"unknown preset {preset!r}; choose {', '.join(PRESETS)}")
-    if profile not in PROFILES:
+    if not known(profile):
         raise typer.BadParameter(f"unknown profile {profile!r}; choose {', '.join(PROFILES)}")
     if clip is not None and (problem := area_problem(clip, clip_buffer)):
         raise typer.BadParameter(problem)

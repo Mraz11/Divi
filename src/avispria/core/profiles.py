@@ -18,7 +18,7 @@ ProfileName = Literal["forest", "farm", "urban", "water"]
 
 @dataclass(frozen=True)
 class Profile:
-    name: ProfileName
+    name: str  # one kind (ProfileName), or several joined by "+" (``combine``)
     title: str
     ground_window_m: float  # wider than the widest object with no ground in it
     low_m: float  # below: ground level (grass, crops, paving, soil, water)
@@ -95,8 +95,57 @@ PROFILES: dict[ProfileName, Profile] = {
 }
 
 
+KINDS: tuple[ProfileName, ...] = ("forest", "farm", "urban", "water")
+SHORT = {"forest": "Forest", "farm": "Farm", "urban": "Town", "water": "Water"}
+
+
+def kinds_of(name: str) -> tuple[ProfileName, ...]:
+    """The kinds in a profile's name ("farm+water", or "water,farm"), in KINDS order."""
+    parts = {p.strip() for p in name.replace(",", "+").split("+") if p.strip()}
+    unknown = parts - set(KINDS)
+    if unknown or not parts:
+        raise ValueError(
+            f"unknown kind of place {', '.join(sorted(unknown)) or name!r}: choose any of "
+            f"{', '.join(KINDS)}"
+        )
+    return tuple(k for k in KINDS if k in parts)
+
+
+def combine(kinds: tuple[ProfileName, ...]) -> Profile:
+    """One profile that does what each kind does: the analyses any of them wants, limits that
+    keep the finest detail any needs (the lowest heights, the widest ground window)."""
+    if len(kinds) == 1:
+        return PROFILES[kinds[0]]
+    each = [PROFILES[k] for k in kinds]
+    wanted_by_all = set.intersection(*(set(p.not_here) for p in each))
+    return Profile(
+        name="+".join(kinds),
+        title=", ".join(SHORT[k] for k in kinds[:-1]) + f" and {SHORT[kinds[-1]].lower()}",
+        ground_window_m=max(p.ground_window_m for p in each),
+        low_m=min(p.low_m for p in each),
+        raised_m=min(p.raised_m for p in each),
+        green_threshold=min(p.green_threshold for p in each),
+        flat_spread_m=min(p.flat_spread_m for p in each),
+        building_min_m2=min(p.building_min_m2 for p in each),
+        roads=any(p.roads for p in each),
+        buildings=any(p.buildings for p in each),
+        grey_is_soil="farm" in kinds and "urban" not in kinds,  # a town's grey is paving
+        not_here=tuple(a for a in each[0].not_here if a in wanted_by_all),
+        fields=any(p.fields for p in each),
+        zones=any(p.zones for p in each),
+        water=any(p.water for p in each),
+    )
+
+
 def profile(name: str) -> Profile:
+    """The profile of one kind of place, or of several ("farm+water")."""
+    return combine(kinds_of(name))
+
+
+def known(name: str) -> bool:
+    """Is ``name`` one kind of place, or several joined by "+"?"""
     try:
-        return PROFILES[name]  # type: ignore[index]
-    except KeyError:
-        raise ValueError(f"unknown profile {name!r}: choose {', '.join(PROFILES)}") from None
+        kinds_of(name)
+    except ValueError:
+        return False
+    return True

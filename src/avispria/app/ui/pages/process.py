@@ -19,6 +19,7 @@ from avispria.app.ui import live_job
 from avispria.app.ui.drafts import keep
 from avispria.app.ui.jobs import QueueReporter, run_job
 from avispria.app.ui.layout import frame
+from avispria.app.ui.pages.kinds_picker import chosen
 from avispria.app.ui.pages.plan_form_parts import select_fit
 from avispria.app.ui.pages.process_engine import ENGINES, EngineSection
 from avispria.app.ui.pages.process_progress import ProgressPanel
@@ -40,7 +41,7 @@ from avispria.app.ui.process_job import (
 )
 from avispria.app.ui.state import STATE
 from avispria.app.ui.widgets import PathField
-from avispria.core.profiles import PROFILES
+from avispria.core.profiles import profile
 
 PRESET_TEXT = {
     "fast": "Fast: the map only, quickest and needs the least memory",
@@ -95,20 +96,14 @@ async def process_page() -> None:
                 hint="A new folder is made. Results can be several gigabytes.",
             )
             suggested["out"] = out.value
-            mapped = (
-                ui.select(
-                    {name: p.title for name, p in PROFILES.items()},
-                    value="forest",
-                    label="What did you map? (decides what is measured)",
-                )
-                .classes("w-80")
-                .mark("profile-select")
-            )
-            select_fit(mapped, "What did you map? (decides what is measured)")
+            with ui.row().classes("items-center gap-2").mark("process-kinds"):
+                ui.label(f"Then analysed for: {profile(chosen()).title}.").classes("text-sm")
+                ui.link("Change", "/check").classes("text-sm")
             ui.label(
-                "Once the maps are made, Dīvi measures them as this kind of place. To cut them "
-                "to a study area, switch measures off, or add a ground model or trees measured "
-                "on the ground, go on to Analyse and run it again there."
+                "Once the maps are made, Dīvi measures them for what you chose on Check my "
+                "photos (any of forest, farm, town, water). To cut them to a study area, switch "
+                "measures off, or add a ground model or trees measured on the ground, go on to "
+                "Analyse and run it again there."
             ).classes("text-xs av-muted")
             preset = ui.radio(PRESET_TEXT, value="standard").mark("preset-radio")
             cameras_first = ui.switch(
@@ -175,7 +170,6 @@ async def process_page() -> None:
                 size=size,
                 force=force,
                 repeats=repeats,
-                mapped=mapped,
                 engine_url=engine_url,
                 engine=engine,
             ),
@@ -218,7 +212,7 @@ async def process_page() -> None:
             photo_size=str(size.value),
             force=bool(force.value),
             keep_repeats=bool(repeats.value),
-            profile=str(mapped.value or "forest"),
+            profile=chosen(),
             engine=str(engine.value or "auto"),
             engine_url=engine_url.value or "",
             engine_token=engine_token.value or "",

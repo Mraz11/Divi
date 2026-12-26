@@ -17,11 +17,9 @@ from nicegui import ui
 from avispria.app.ui.after_job import AfterError, maps_folder, run_cut, run_measure, undo_cut
 from avispria.app.ui.jobs import run_job
 from avispria.app.ui.pages.analysis_switches import SwitchSection
-from avispria.app.ui.pages.plan_form_parts import select_fit
+from avispria.app.ui.pages.kinds_picker import KindsPicker
 from avispria.app.ui.pages.process_trees import ClipSection, TreeSection
-from avispria.core.profiles import PROFILES
 
-WHAT = "What did you map? (decides what is measured)"
 Done = Callable[[], Awaitable[None] | None]
 
 
@@ -106,7 +104,7 @@ class StudyArea:
 class RunAgain:
     """Run the analyses again on the maps that are there, with the chosen settings."""
 
-    def __init__(self, folder: Callable[[], str], done: Done, profile: str, opened: bool) -> None:
+    def __init__(self, folder: Callable[[], str], done: Done, opened: bool) -> None:
         self.folder, self.done = folder, done
         with (
             ui.expansion("Run the analyses again", icon="refresh", value=opened)
@@ -118,16 +116,7 @@ class RunAgain:
                 "After cutting the maps, with a better ground model, with trees measured on the "
                 "ground, or with other analyses switched on. The photos are not stitched again."
             ).classes("text-sm")
-            self.mapped = (
-                ui.select(
-                    {name: p.title for name, p in PROFILES.items()},
-                    value=profile if profile in PROFILES else "forest",
-                    label=WHAT,
-                )
-                .classes("w-80")
-                .mark("measure-profile")
-            )
-            select_fit(self.mapped, WHAT)
+            self.kinds = KindsPicker()
             self.switches = SwitchSection()
             self.trees = TreeSection()
             self.button = ui.button("Run the analyses", icon="play_arrow", on_click=self.run)
@@ -143,7 +132,7 @@ class RunAgain:
         _busy(self.box, "Running the analyses... a large map takes a few minutes.")
         self.button.disable()
         inputs = replace(self.trees.inputs(), off=self.switches.off())
-        outcome = await run_job(run_measure, self.folder(), str(self.mapped.value), inputs)
+        outcome = await run_job(run_measure, self.folder(), self.kinds.value(), inputs)
         self.button.enable()
         if not outcome.ok or outcome.value is None:
             _problem(self.box, outcome.error or "Nothing was measured.")

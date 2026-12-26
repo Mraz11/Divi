@@ -82,7 +82,7 @@ def test_profiles_change_what_is_extracted() -> None:
     assert forest.roads is not None  # forest roads and tracks, and the roads along a forest
     without = analyse_surface(s.height, CELL, replace(profile("farm"), roads=False), rgb=s.rgb)
     assert without.roads is None and "roads" not in without.metrics
-    with pytest.raises(ValueError, match="unknown profile"):
+    with pytest.raises(ValueError, match="unknown kind of place"):
         profile("ocean")
 
 

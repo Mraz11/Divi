@@ -1,7 +1,15 @@
-# What Dīvi measures: one engine for forest, farm and town
+# What Dīvi measures: one engine for forest, farm, town and water
 
-After "Make maps", Dīvi analyses the results for what you mapped. Choose it on the Make maps
-screen ("What did you map?"), or with `divi analyse <results> --profile forest|farm|urban|water`.
+After "Make maps", Dīvi analyses the results for what you chose: **What do you want to
+analyse?** on Check my photos (the first screen after the flight), or under *Run the analyses
+again* on Analyse. Tick any of Forest and trees, Farm and fields, Town, Rivers and water: one
+survey can be analysed for all four at once. On the command line: `divi analyse <results>
+--profile farm+water` (any of forest, farm, urban, water, joined by +). The flight does not
+depend on it; the flight type on the Plan screen (flat map, 3D model) does change the flight.
+
+With several kinds, each adds its analyses and its page; the limits keep the finest detail any
+of them needs (the lowest heights, the widest ground window), and grey ground is bare soil only
+for a farm without a town.
 
 ## How it works
 

@@ -1408,3 +1408,16 @@ Next (0111): places to plant in a town.
 Decided by MD (2026-12-26): water profile for rivers and ponds both; comparing two surveys
 after the basics; a corridor flight plan (MD sets its width).
 Next (0113): water flight planning: more overlap, glint warning, corridor along a drawn line.
+
+## Patch 0113: what to analyse, chosen after the flight, any kinds at once (2026-12-26)
+
+- MD: the goal does not belong before the flight; one survey may be analysed for all four.
+  The Plan screen's flight type (flat map, 3D, object) stays: it sets overlap, crosshatch, tilt.
+- `core.profiles`: `KINDS`, `kinds_of`, `combine` (any of the four; limits: min heights, max
+  ground window; analyses any kind wants; grey is soil for a farm without a town), `profile`
+  parses "farm+water" or "water,farm", `known`. `Profile.name` is a str.
+- `pages/kinds_picker.py`: `KindsPicker` (four tick boxes, at least one), `chosen()`; state
+  `analyse_kinds` (remembered). On Check my photos and in Run again; Make maps shows it.
+- Overview: a card shows when any chosen kind is among `Analysis.profiles`. CLI `--profile`
+  takes "+"-joined kinds.
+Next: colour indices made meaningful (units, classes, explanations), then the research roadmap.

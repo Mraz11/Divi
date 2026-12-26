@@ -29,7 +29,7 @@ from avispria.core.analysis_catalogue import (
     headline,
     status,
 )
-from avispria.core.profiles import PROFILES
+from avispria.core.profiles import kinds_of, profile
 from avispria.core.safety import Issue
 
 SURFACE = "analysis/surface_summary.json"
@@ -117,11 +117,15 @@ def overview(folder: Path) -> Overview:
     marked = edits.checked(results)
     cards = []
     profile_name = str(surface.get("profile") or provenance.get("analysis_profile") or "")
-    hidden = PROFILES[profile_name].not_here if profile_name in PROFILES else ()  # type: ignore[index]
+    try:
+        here = profile(profile_name)
+        hidden, kinds = here.not_here, kinds_of(profile_name)
+    except ValueError:
+        hidden, kinds = (), ()
     for analysis in CATALOGUE:
         key = analysis.key
         if key in hidden or (
-            analysis.profiles is not None and profile_name not in analysis.profiles
+            analysis.profiles is not None and not set(kinds) & set(analysis.profiles)
         ):
             continue  # a measure that means nothing for this kind of place
         number, label = headline(key, surface, canopy, inventory)

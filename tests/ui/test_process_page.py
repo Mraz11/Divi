@@ -281,11 +281,15 @@ def known(user: User, marker: str) -> str:
 
 
 async def test_make_maps_asks_only_what_making_the_maps_needs(user: User) -> None:
-    """What the place is decides what is measured, so it is in sight; cutting to a study area,
-    switching measures off and ground or tree inputs are on Analyse, where they are run."""
+    """What to analyse is chosen on Check my photos and only shown here; cutting to a study
+    area, switching measures off and ground or tree inputs are on Analyse, where they run."""
+    STATE.analyse_kinds = ["farm", "water"]
     await user.open("/process")
-    user.find(marker="profile-select")
+    user.find(marker="process-kinds")
+    await user.should_see("Then analysed for: Farm and water.")
     await user.should_see("go on to Analyse")
+    with pytest.raises(AssertionError):
+        user.find(marker="profile-select")
     for marker in ("clip-inputs", "trees-inputs", "analysis-switches"):
         with pytest.raises(AssertionError):
             user.find(marker=marker)

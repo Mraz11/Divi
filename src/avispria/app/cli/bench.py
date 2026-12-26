@@ -48,7 +48,10 @@ def bench(
     ] = None,
     recursive: Annotated[bool, typer.Option("--recursive", "-r")] = False,
     profile: Annotated[
-        str, typer.Option(help=f"What was mapped: {', '.join(PROFILES)}")
+        str,
+        typer.Option(
+            help=f"What to analyse: any of {', '.join(PROFILES)}, joined by + (e.g. farm+water)"
+        ),
     ] = "forest",
 ) -> None:
     """Make the maps of one block of photos again and again, one engine change at a time on top

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Steps 5 to 7 on their own: analyse (with its tools), export and report on existing maps."""
 
+import json
 import shutil
 from pathlib import Path
 
@@ -82,8 +83,11 @@ def test_measuring_on_its_own(tmp_path: Path, maps: Path) -> None:
     assert canopy["canopy"]["height_max_m"] > 20
     assert (maps / "results" / "analysis" / "surface_summary.json").is_file()
     assert projects.state_of("analyse").done
-    with pytest.raises(AfterError, match="Choose what you mapped"):
+    with pytest.raises(AfterError, match="Choose what to analyse"):
         run_measure(str(maps), "ocean", TreeInputs())
+    run_measure(str(maps), "farm+water", TreeInputs())  # several kinds at once
+    summary = json.loads((maps / "results" / "analysis" / "surface_summary.json").read_text())
+    assert summary["profile"] == "farm+water" and "fields" in summary and "water_bodies" in summary
     with pytest.raises(AfterError, match="was not found"):
         run_measure(str(maps), "forest", TreeInputs(ground_file=tmp_path / "none.tif"))
     (maps / "results" / "odm_dem" / "dsm.tif").write_bytes(b"not a raster")

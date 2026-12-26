@@ -26,6 +26,7 @@ from avispria.app.ui.result_map import ResultMap
 from avispria.app.ui.state import STATE
 from avispria.app.ui.widgets import PathField
 from avispria.core.analysis_catalogue import GROUPS, STATES
+from avispria.core.profiles import known, profile
 
 FOLDER_HINT = "The folder that 'Make maps' saved to. It has a 'results' folder inside."
 CHIP = {  # state -> (icon, colour)
@@ -58,7 +59,8 @@ def summary_line(found: Overview) -> str:
     if found.sun_deg is not None:
         parts.append(f"sun {found.sun_deg:.0f} degrees up")
     if found.profile:
-        parts.append(f"measured as {found.profile}")
+        what = profile(found.profile).title.lower() if known(found.profile) else found.profile
+        parts.append(f"analysed for: {what}")
     return "; ".join(parts)
 
 
@@ -155,7 +157,7 @@ async def _hub(folder: Path, found: Overview, field: PathField, refresh: Done) -
             _cards(found)
     ui.label("Tools").classes("av-group-title")
     StudyArea(lambda: field.value, refresh, is_cut(folder / "results"))
-    RunAgain(lambda: field.value, refresh, found.profile, opened=not found.made)
+    RunAgain(lambda: field.value, refresh, opened=not found.made)
     CarryOver(lambda: field.value, refresh)
     CheckedAreas(lambda: field.value, refresh)
     ui.label("Use the results").classes("av-group-title")

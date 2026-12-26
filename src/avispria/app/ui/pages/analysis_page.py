@@ -331,4 +331,4 @@ async def analysis_page(key: str) -> None:
                 _files(key, folder)
         if editor is not None:
             editor.table()
-        RunAgain(lambda: str(folder), lambda: ui.navigate.reload(), found.profile, opened=False)
+        RunAgain(lambda: str(folder), lambda: ui.navigate.reload(), opened=False)

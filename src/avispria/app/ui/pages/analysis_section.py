@@ -14,6 +14,7 @@ from nicegui import ui
 from avispria.app.ui.views import Tile, explain_issues
 from avispria.app.ui.widgets import issue_cards, tile_row
 from avispria.core.landcover import CLASSES
+from avispria.core.profiles import profile
 from avispria.core.safety import Issue
 
 TITLES = {
@@ -189,6 +190,8 @@ def show_analysis(out_dir: Path) -> None:
     if not isinstance(metrics, Mapping):
         return
     title = TITLES.get(str(summary.get("profile")), "Your map")
+    if "+" in str(summary.get("profile")):
+        title = f"Your map: {profile(str(summary['profile'])).title.lower()}"
     ui.label(title).classes("text-lg font-bold").mark("analysis-title")
     tile_row(analysis_tiles(metrics))
     preview = out_dir / "results" / "analysis" / "landcover_preview.png"

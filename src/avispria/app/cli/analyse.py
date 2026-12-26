@@ -19,7 +19,7 @@ from avispria.app.surface_workflow import describe_analysis, run_analysis
 from avispria.core.analyses import KEYS, SwitchError, checked
 from avispria.core.biomass import BiomassInputs
 from avispria.core.ground_sources import OUTSIDE_KINDS
-from avispria.core.profiles import PROFILES
+from avispria.core.profiles import PROFILES, known
 
 
 @app.command()
@@ -28,7 +28,10 @@ def analyse(
         Path, typer.Argument(exists=True, file_okay=False, help="Results folder of `process`")
     ],
     profile: Annotated[
-        str, typer.Option(help=f"What was mapped: {', '.join(PROFILES)}")
+        str,
+        typer.Option(
+            help=f"What to analyse: any of {', '.join(PROFILES)}, joined by + (e.g. farm+water)"
+        ),
     ] = "forest",
     cell: Annotated[float, typer.Option(help="Grid cell size (m)")] = 0.5,
     ground: Annotated[
@@ -60,7 +63,7 @@ def analyse(
 ) -> None:
     """Land cover, trees, buildings, roads, green numbers, and the tree inventory: checked
     heights, biomass and carbon with ranges, visible symptoms, colour indices."""
-    if profile not in PROFILES:
+    if not known(profile):
         typer.secho(f"Unknown profile {profile!r}: choose {', '.join(PROFILES)}", fg="red")
         raise typer.Exit(2)
     try:

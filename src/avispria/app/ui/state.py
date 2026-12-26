@@ -20,6 +20,7 @@ from avispria.adapters import safe_write
 from avispria.app import project
 from avispria.app.paths import app_home
 from avispria.core.analyses import KEYS
+from avispria.core.profiles import KINDS
 
 PERSISTED = (
     "photo_folder",
@@ -32,6 +33,7 @@ PERSISTED = (
     "project_folder",
     "projects",
     "analyses_off",
+    "analyse_kinds",
 )
 # what belongs to the project in hand: written through to its record when a project is open
 LINKS = {
@@ -61,9 +63,8 @@ class SharedState:
     maps_folder: str = ""  # where this project's maps are made
     project_folder: str = ""  # the open project ('' = an unnamed one, kept only in the settings)
     projects: list[str] = field(default_factory=list)
-    analyses_off: list[str] = field(
-        default_factory=list
-    )  # remembered switches (core/analyses)  # folders of the projects made or opened
+    analyses_off: list[str] = field(default_factory=list)  # remembered switches (core/analyses)
+    analyse_kinds: list[str] = field(default_factory=lambda: ["forest"])  # what to analyse
 
     def __setattr__(self, name: str, value: Any) -> None:
         super().__setattr__(name, value)
@@ -94,6 +95,10 @@ class SharedState:
             if name == "analyses_off":
                 found = value if isinstance(value, list) else []
                 object.__setattr__(self, name, [k for k in KEYS if k in found])
+            elif name == "analyse_kinds":
+                found = value if isinstance(value, list) else []
+                kinds = [k for k in KINDS if k in found]
+                object.__setattr__(self, name, kinds or ["forest"])
             elif name == "projects":
                 found = value if isinstance(value, list) else []
                 kept = [p for p in found if isinstance(p, str) and project.is_project(Path(p))]
@@ -137,3 +142,4 @@ def reset() -> None:
     STATE.last_sent_files = []
     STATE.maps_folder = ""
     STATE.analyses_off = []
+    STATE.analyse_kinds = ["forest"]

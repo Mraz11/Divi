@@ -32,7 +32,7 @@ from avispria.app.report_workflow import ReportError
 from avispria.app.ui import projects
 from avispria.app.ui.process_job import ProcessFormError, _check_trees, _clip_file
 from avispria.core.analyses import checked as checked_off
-from avispria.core.profiles import PROFILES
+from avispria.core.profiles import kinds_of, known
 
 DSM = "odm_dem/dsm.tif"
 
@@ -92,8 +92,10 @@ def undo_cut(folder_text: str) -> list[Path]:
 def run_measure(folder_text: str, profile: str, trees: TreeInputs) -> dict[str, Any]:
     """Measure the maps in a folder again; returns the canopy numbers for the screen."""
     folder = maps_folder(folder_text)
-    if profile not in PROFILES:
-        raise AfterError("Choose what you mapped from the list.")
+    try:
+        kinds_of(profile)
+    except ValueError:
+        raise AfterError("Choose what to analyse: forest, farm, town or water.") from None
     if not (folder / "results" / DSM).is_file():
         raise AfterError(
             "These maps have no surface model, so nothing can be measured. Make the maps again "
@@ -123,7 +125,7 @@ def apply_edits(folder_text: str) -> dict[str, Any]:
     (results / "edits" / "landcover_preview.tif").unlink(missing_ok=True)  # it is the real one now
     return run_measure(
         folder_text,
-        profile if profile in PROFILES else "forest",
+        profile if known(profile) else "forest",
         replace(inputs, off=checked_off(off)),
     )
 
