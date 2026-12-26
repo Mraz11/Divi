@@ -59,6 +59,7 @@ from avispria.app.planting_workflow import GEOJSON as PLANT_GEOJSON
 from avispria.app.planting_workflow import TABLE as PLANT_TABLE
 from avispria.app.planting_workflow import run_planting
 from avispria.app.timing import timed
+from avispria.app.water_workflow import water_or_why
 from avispria.app.zones_workflow import zones_or_why
 from avispria.core.analyses import checked, on, trim_metrics
 from avispria.core.cover_parts import Piece
@@ -263,6 +264,9 @@ def run_analysis(
     else:
         for name in (PLANT_TABLE, PLANT_GEOJSON):
             (out / name).unlink(missing_ok=True)
+    if prof.water and on("landcover", off):
+        with timed("analysis: water bodies"):
+            summary["water_bodies"] = water_or_why(results_dir)
     summary_path = out / "surface_summary.json"
     safe_write.write_text(summary_path, json.dumps(summary, indent=2, default=_plain))
     inventory = None

@@ -1,7 +1,7 @@
 # What Dīvi measures: one engine for forest, farm and town
 
 After "Make maps", Dīvi analyses the results for what you mapped. Choose it on the Make maps
-screen ("What did you map?"), or with `avispria analyse <results> --profile forest|farm|urban`.
+screen ("What did you map?"), or with `divi analyse <results> --profile forest|farm|urban|water`.
 
 ## How it works
 
@@ -98,6 +98,27 @@ heat rank, when made), then by a road (within 10 m: street trees), then near a b
 15 m); paving counts a little against. Each zone counts its places (`places_to_plant`). A list
 to walk with, not a design: pipes, cables, overhead lines, sight lines at junctions and
 ownership are not on the maps.
+
+## Rivers, canals and ponds (water)
+
+A river or pond survey gets **Rivers and water bodies** (first on the Analyse screen; no street
+shade or 3-30-300). Each water body of at least 50 m2 of open water is found by itself, with
+what it holds: low green inside it (floating plants such as water hyacinth, or grass on a low
+char: colour and height cannot tell them apart), bare chars and sandbars, and islands. A *river
+or canal* crosses the map's edge on two sides or is at least five times longer than wide; the
+rest are *ponds or lakes*. `analysis/water_bodies.csv`, one row a body:
+
+| Column | Meaning |
+|---|---|
+| `water_m2`, `floating_m2`, `floating_pct` | open water; floating plants, and their share of the water surface |
+| `char_m2`, `island_m2` | bare chars and sandbars; other land inside (trees, houses) |
+| `shoreline_m` | the banks (the map's edge is not a shore) |
+| `width_m` | rivers and canals: area over half the shoreline |
+| `trees_10_pct`, `green_30_pct`, `built_30_pct` | tree canopy within 10 m of the shore; all green, and buildings and paving, within 30 m |
+
+Not measured: depth (photogrammetry does not see through water) and the water's own height
+(the smooth surface gives the matching nothing to hold). Turbid, grey water under cloud can be
+missed as water: correct it with the land cover brush, then apply.
 
 ## Objects and numbers
 

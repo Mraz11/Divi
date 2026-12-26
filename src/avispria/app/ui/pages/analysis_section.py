@@ -16,7 +16,12 @@ from avispria.app.ui.widgets import issue_cards, tile_row
 from avispria.core.landcover import CLASSES
 from avispria.core.safety import Issue
 
-TITLES = {"forest": "Your forest", "farm": "Your farm", "urban": "Your town"}
+TITLES = {
+    "forest": "Your forest",
+    "farm": "Your farm",
+    "urban": "Your town",
+    "water": "Your river or water body",
+}
 
 
 def read_summary(out_dir: Path) -> Mapping[str, Any]:
@@ -151,6 +156,30 @@ def town_tiles(zones: Mapping[str, Any], planting: Mapping[str, Any]) -> list[Ti
         Tile("Zones", f"{zones.get('zones', 0)}", f"{zones.get('zones_ha', 0):g} ha, drawn"),
         Tile("Zones at 30% canopy", f"{zones.get('meeting_30', 0)}",
              "of the zones drawn; the rest fall short (zones.csv has each)"),
+    ]  # fmt: skip
+
+
+def water_tiles(waters: Mapping[str, Any]) -> list[Tile]:
+    """Rivers and water bodies (app/water_workflow.py)."""
+    if not waters:
+        return []
+    if waters.get("error"):
+        return [Tile("Water bodies", "-", str(waters["error"]))]
+    width = waters.get("widest_river_m")
+    return [
+        Tile("Water bodies", f"{waters.get('bodies', 0)}",
+             f"{waters.get('rivers', 0)} rivers or canals, {waters.get('ponds', 0)} ponds or "
+             "lakes"),
+        Tile("Open water", f"{waters.get('water_ha', 0):g} ha",
+             "no depth: photogrammetry does not see through water"),
+        Tile("Floating plants", f"{waters.get('floating_pct', 0):.0f}%",
+             "of the water surface: water hyacinth and the like (or grass on low chars)"),
+        Tile("Chars", f"{waters.get('char_ha', 0):g} ha", "bare sand or silt inside the water"),
+        Tile("River width", "-" if width is None else f"{width:.0f} m",
+             "the widest river or canal: area over half its shoreline"),
+        Tile("Banks", f"{waters.get('trees_10_pct', 0):.0f}% trees",
+             f"within 10 m of {waters.get('shoreline_km', 0):g} km of shore; green within 30 m "
+             f"{waters.get('green_30_pct', 0):.0f}%, built {waters.get('built_30_pct', 0):.0f}%"),
     ]  # fmt: skip
 
 

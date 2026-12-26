@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-ProfileName = Literal["forest", "farm", "urban"]
+ProfileName = Literal["forest", "farm", "urban", "water"]
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,7 @@ class Profile:
     not_here: tuple[str, ...] = ()  # analyses (core/analyses.py) that mean nothing here
     fields: bool = False  # outline the fields one by one (core/fields.py)
     zones: bool = False  # read the town zone by zone (core/zones.py)
+    water: bool = False  # rivers, canals, ponds one by one (core/waterbodies.py)
 
 
 PROFILES: dict[ProfileName, Profile] = {
@@ -76,6 +77,20 @@ PROFILES: dict[ProfileName, Profile] = {
         roads=True,
         buildings=True,
         zones=True,
+    ),
+    "water": Profile(
+        name="water",
+        title="River, canal or pond",
+        ground_window_m=80.0,  # banks, chars and embankments are open ground
+        low_m=0.3,  # floating plants, grass on the banks and low chars stay ground level
+        raised_m=2.0,
+        green_threshold=0.02,
+        flat_spread_m=0.15,
+        building_min_m2=10.0,
+        roads=True,  # embankment roads and ghat lanes
+        buildings=True,  # houses close to the water
+        not_here=("street_shade", "rule_3_30_300"),
+        water=True,
     ),
 }
 

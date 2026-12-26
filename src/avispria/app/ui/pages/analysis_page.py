@@ -29,6 +29,7 @@ from avispria.app.ui.pages.analysis_section import (
     farm_tiles,
     field_tiles,
     town_tiles,
+    water_tiles,
 )
 from avispria.app.ui.pages.canopy_section import canopy_tiles, crown_tiles, inventory_tiles
 from avispria.app.ui.pages.drawn_editors import AREA_DRAW, FieldEditor, ZoneEditor
@@ -81,6 +82,14 @@ TILE_TITLES: dict[str, tuple[str, ...]] = {  # which tiles of the summaries each
         "Zones",
         "Zones at 30% canopy",
     ),
+    "water": (
+        "Water bodies",
+        "Open water",
+        "Floating plants",
+        "Chars",
+        "River width",
+        "Banks",
+    ),
     "landcover": ("All green", "Sealed", "Tree canopy", "Confidence"),
     "buildings": ("Buildings",),
     "roads": ("Street trees",),
@@ -104,6 +113,7 @@ FILES: dict[str, tuple[str, ...]] = {
         "analysis/roads.geojson",
     ),
     "fields": ("analysis/fields.csv", "analysis/fields.geojson", "analysis/weak_patches.geojson"),
+    "water": ("analysis/water_bodies.csv", "analysis/water_bodies.geojson"),
     "zones": (
         "analysis/zones.csv",
         "analysis/zones.geojson",
@@ -167,6 +177,8 @@ def tiles_for(key: str, folder: Path) -> list[Tile]:
     every += field_tiles(surface.get("fields") or {})
     if key == "zones":  # its own All green and Sealed, for the whole map
         every = town_tiles(surface.get("zones") or {}, surface.get("planting") or {})
+    if key == "water":
+        every = water_tiles(surface.get("water_bodies") or {})
     metrics = surface.get("metrics") or {}
     if "canopy_30_rule_met" in metrics:
         near = metrics.get("buildings_near_green_space_pct")

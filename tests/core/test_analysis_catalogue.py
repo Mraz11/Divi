@@ -26,6 +26,7 @@ def test_every_analysis_has_a_group_a_question_and_a_real_switch() -> None:
     assert [(a.key, a.profiles) for a in CATALOGUE if a.profiles] == [
         ("fields", ("farm",)),
         ("zones", ("urban",)),
+        ("water", ("water",)),
     ]
 
 

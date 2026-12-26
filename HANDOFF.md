@@ -1395,3 +1395,16 @@ Next (0111): places to plant in a town.
   `places_to_plant.csv` (lon, lat, why) and `.geojson` (4 m crowns); `places_in` counts per zone.
 - Towns: heat now runs before places and zones; zones.csv gets `places_to_plant`. Map layer and
   tile on Town and zones. Other profiles remove the files.
+
+## Patch 0112: a fourth profile, River, canal or pond (2026-12-26)
+
+- `Profile` "water" (low 0.3 m; roads and buildings; no street shade, no 3-30-300),
+  `Profile.water`. `core/waterbodies.py`: open-water components >= 50 m2, holes filled; inside:
+  floating (green, < 0.5 m), chars (soil, ground), islands; kind by touching two map sides or
+  length >= 5 x width; width = filled area / (shoreline / 2), shoreline not counting the map
+  edge; banks: trees within 10 m, green and built within 30 m.
+- `app/water_workflow.py`: `water_bodies.geojson|csv`, summary `water_bodies` (totals, banks
+  weighted by shoreline). Catalogue "water" (group "Water", water profile only), tiles, layer.
+Decided by MD (2026-12-26): water profile for rivers and ponds both; comparing two surveys
+after the basics; a corridor flight plan (MD sets its width).
+Next (0113): water flight planning: more overlap, glint warning, corridor along a drawn line.

@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-GROUPS = ("Farm", "Town", "Foundations", "Cover", "Climate", "Carbon", "Plant health")
+GROUPS = ("Farm", "Town", "Water", "Foundations", "Cover", "Climate", "Carbon", "Plant health")
 
 
 @dataclass(frozen=True)
@@ -55,6 +55,18 @@ CATALOGUE: tuple[Analysis, ...] = (
         ("zones", "places_to_plant"),
         (),
         ("urban",),
+    ),
+    Analysis(
+        "water",
+        "Rivers and water bodies",
+        "Water",
+        "Where is the water, how much is covered by floating plants, where are the chars, and "
+        "how planted or built-up are the banks?",
+        None,
+        ("landcover", "orthophoto"),
+        ("water_bodies",),
+        (),
+        ("water",),
     ),
     Analysis(
         "ground",
@@ -225,10 +237,17 @@ def headline(
     fields = surface.get("fields") or {}
     farm = fields.get("farm") or {}
     zones = surface.get("zones") or {}
+    waters = surface.get("water_bodies") or {}
     town = zones.get("town") or {}
     found: dict[str, tuple[bool, str, str]] = {
         "fields": (bool(farm), *_farm_line(fields, farm)),
         "zones": (bool(town), *_town_line(zones, town)),
+        "water": (
+            "bodies" in waters,
+            f"{_num(waters.get('bodies'))} water bod{'y' if waters.get('bodies') == 1 else 'ies'}",
+            f"{_num(waters.get('water_ha'), 2)} ha of water; floating plants "
+            f"{_num(waters.get('floating_pct'))}%; chars {_num(waters.get('char_ha'), 2)} ha",
+        ),
         "ground": (
             "height_p95_m" in canopy,
             f"{_num(canopy.get('height_p95_m'), 1)} m",
