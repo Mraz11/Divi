@@ -73,7 +73,12 @@ def test_everything_is_exported_one_band_per_file_with_names_and_styles(measured
     with _read(folder / "analysis" / "landcover.tif") as src:
         assert src.colormap(1)  # the class colours travel with the file
     for tif in folder.rglob("*.tif"):
-        if tif.name not in {"orthophoto_rgb.tif", "landcover.tif"}:
+        if tif.name not in {
+            "orthophoto_rgb.tif",
+            "landcover.tif",
+            "height_trust.tif",
+            "change.tif",
+        }:
             assert tif.with_suffix(".qml").is_file(), tif
     manifest = json.loads((folder / MANIFEST).read_text("utf-8"))
     assert manifest["crs"] == "EPSG:32646" and len(manifest["files"]) == len(outcome.files)
@@ -299,3 +304,38 @@ def test_what_is_no_longer_exported_is_removed(measured: Path) -> None:
     assert not (folder / "bands" / "red.tif").exists()
     assert not (folder / "bands" / "red.qml").exists()
     assert (folder / "surfaces" / "chm.tif").is_file()
+
+
+def test_the_newer_outputs_travel_to_qgis_too(measured: Path) -> None:
+    import shutil
+
+    results = measured / "results"
+    lon, lat = -0.0005, 51.4769  # inside the test scene
+    line = {"type": "LineString", "coordinates": [[lon, lat], [lon + 0.0002, lat]]}
+    box = {"type": "Polygon", "coordinates": [[[lon, lat], [lon + 1e-4, lat], [lon + 1e-4,
+           lat + 1e-4], [lon, lat]]]}  # fmt: skip
+    for name, geometry, props in (
+        ("river_widths", line, {"body": 1, "width_m": 21.5}),
+        ("water_bodies", box, {"id": 1, "kind": "pond or lake"}),
+        ("fields", box, {"id": 1, "crop_height_m": 1.1}),
+        ("places_to_plant", box, {"id": 1, "shade_m2h": 40.0}),
+    ):
+        feature = {"type": "Feature", "geometry": geometry, "properties": props}
+        collection = {"type": "FeatureCollection", "features": [feature]}
+        safe_write.write_text(results / "analysis" / f"{name}.geojson", json.dumps(collection))
+    (results / "analysis" / "accuracy").mkdir()
+    (results / "analysis" / "accuracy" / "checkpoints.csv").write_text(
+        f"name,lat,lon,measured_m,map_m,dz_m,dx_m,dy_m\nCP1,{lat},{lon},10.0,10.2,0.2,,\n", "utf-8"
+    )
+    (results / "analysis" / "change").mkdir()
+    shutil.copy(results / "canopy" / "chm.tif", results / "analysis/change/height_change.tif")
+    outcome = run_export(measured)
+    names = {f["file"] for f in outcome.files}
+    assert {"analysis/change/height_change.tif", "analysis/height_trust.tif"} <= names
+    with closing(sqlite3.connect(measured / "export" / LAYERS)) as db:
+        kinds = dict(db.execute("SELECT table_name, geometry_type_name FROM gpkg_geometry_columns"))
+        width = db.execute("SELECT width_m FROM river_widths").fetchone()[0]
+        error = db.execute("SELECT dz_m FROM checkpoints").fetchone()[0]
+    assert kinds["river_widths"] == "LINESTRING" and width == 21.5
+    assert kinds["checkpoints"] == "POINT" and error == 0.2
+    assert {"water_bodies", "fields", "places_to_plant"} <= set(kinds)

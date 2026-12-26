@@ -228,7 +228,10 @@ again*. **Analyse** then shows everything in one place:
 - **Run the analyses again** (a tool): after a cut, or with a better ground model, trees measured on
   the ground or other analyses switched on. The photos are not stitched again.
 - **Export** saves everything for QGIS and other programs: one GeoTIFF per band with its
-  name, unit and style, and a GeoPackage of editable layers (see `export/README.txt`). Its
+  name, unit and style, and a GeoPackage of editable layers (see `export/README.txt`). What the
+  other analyses made goes too, when they made it: fields and weak patches, town zones and places
+  to plant, water bodies and the river-width lines, the blocks checked in full, the checkpoints
+  with the maps' errors, the height-trust classes, and the height and greenness change maps. Its
   *Training data for BrODi* card cuts the maps into labelled tiles for Dīvi's own model, your
   corrections included, and scores the automatic analysis in the areas you checked by hand
   (see [brodi-labels.md](brodi-labels.md)).

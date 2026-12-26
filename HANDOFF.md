@@ -1535,3 +1535,10 @@ Next: tilted passes in the planner and a ground-support confidence layer.
   cells needed), `level_change` (each flight's own bank; the earlier surface lined up first).
 - Water: CSV `level_m`, `level_spread_m`; summary `levels`, `levels_date`; tile "Water level".
 - Change: summary `water_levels` per body (now, then, change, beyond_noise); report rows.
+
+## Patch 0126: the newer outputs in the QGIS export (2026-12-26)
+
+- `app/export_extra.py` (GeoJSON helpers moved here from export_workflow): layers fields,
+  weak_patches, zones, places_to_plant, water_bodies, checked_areas (polygons), river_widths
+  (LINESTRING), checkpoints (POINT); rasters height_trust.tif and change.tif copied whole,
+  height_change/greenness_change as bands. Only what exists is exported (no "not exported" line).

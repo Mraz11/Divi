@@ -20,12 +20,10 @@ from __future__ import annotations
 import csv
 import json
 import time
-from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import rasterio
 import shapely
 from pyproj import CRS, Transformer
@@ -34,6 +32,13 @@ from avispria.adapters import safe_write
 from avispria.adapters.gpkg import GpkgError, Layer, write_gpkg
 from avispria.adapters.safe_write import FileBusy
 from avispria.app import export_corrections
+from avispria.app.export_extra import (
+    extra_rasters,
+    extra_vectors,
+    geojson_layer,
+    number,
+    to_map,
+)
 from avispria.app.export_rasters import (
     BandSpec,
     ExportError,
@@ -182,58 +187,16 @@ def raster_jobs(results: Path, folder: Path, options: ExportOptions) -> list[tup
                     ),
                 )
             )
+    if options.analysis:
+        jobs += extra_rasters(results, folder)
     return jobs
-
-
-def _to_map(crs: CRS) -> Callable[[shapely.Geometry], shapely.Geometry]:
-    move = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
-    return lambda g: shapely.transform(
-        g, lambda xy: np.column_stack(move.transform(xy[:, 0], xy[:, 1]))
-    )
-
-
-def _geojson_layer(
-    path: Path,
-    name: str,
-    kind: str,
-    to_map: Callable[[shapely.Geometry], shapely.Geometry],
-    style: str,
-    description: str,
-) -> Layer | None:
-    if not path.is_file():
-        return None
-    found = json.loads(path.read_text(encoding="utf-8"))
-    features = [f for f in found.get("features", []) if f.get("geometry")]
-    geoms = [to_map(shapely.geometry.shape(f["geometry"])) for f in features]
-    rows = [
-        {k: v for k, v in (f.get("properties") or {}).items() if k.lower() not in {"fid", "geom"}}
-        for f in features
-    ]
-    if kind == "POLYGON" and any(g.geom_type == "MultiPolygon" for g in geoms):
-        kind = "MULTIPOLYGON"
-        geoms = [shapely.multipolygons([g]) if g.geom_type == "Polygon" else g for g in geoms]
-    return Layer(name, kind, geoms, rows, description, style)
-
-
-def _number(text: str) -> Any:
-    if text in {"", "None"}:
-        return None
-    if text in {"True", "False"}:
-        return text == "True"
-    try:
-        return int(text)
-    except ValueError:
-        try:
-            return float(text)
-        except ValueError:
-            return text
 
 
 def _trees_layer(path: Path, crs: CRS) -> Layer | None:
     if not path.is_file():
         return None
     with path.open(encoding="utf-8", newline="") as f:
-        rows = [{k: _number(v) for k, v in row.items()} for row in csv.DictReader(f)]
+        rows = [{k: number(v) for k, v in row.items()} for row in csv.DictReader(f)]
     move = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
     points = [shapely.Point(*move.transform(r["lon"], r["lat"])) for r in rows]
     style = vector("point", "#2e7d32", "#ffffff", 2.4, "id")
@@ -255,11 +218,12 @@ OUTLINES = (  # file, layer, (fill, line, width), title
 
 
 def vector_layers(results: Path, crs: CRS) -> list[Layer]:
-    to_map = _to_map(crs)
+    move = to_map(crs)
     found = [_trees_layer(results / "analysis" / "trees.csv", crs)]
     for rel, name, (fill, line, width), title in OUTLINES:
         style = vector("polygon", fill, line, width)
-        found.append(_geojson_layer(results / rel, name, "POLYGON", to_map, style, title))
+        found.append(geojson_layer(results / rel, name, "POLYGON", move, style, title))
+    found += extra_vectors(results, crs)
     found += export_corrections.layers(results, crs)
     return [layer for layer in found if layer is not None and layer.geometries]
 
