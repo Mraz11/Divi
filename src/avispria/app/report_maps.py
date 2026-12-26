@@ -46,6 +46,7 @@ _GROUP_OF = {
     "ground_sigma": "Heights and ground",
     "ground_distance": "Heights and ground",
     "height_change": "Heights and ground",
+    "greenness_change": "Colour indices",
     "landcover": "Cover",
     "confidence": "Cover",
     "heat_index": "Climate",
@@ -62,6 +63,9 @@ ABOUT = {
     "grows with the distance to where the ground was seen.",
     "height_change": "Now minus the earlier flight, after lining the two up on roads and "
     "roofs. Only changes larger than the noise left there are shown; the rest is blank.",
+    "greenness_change": "The plants' share of green now minus then, in percentage points, after "
+    "matching the earlier flight's colours to this one's on roads and roofs. Only changes "
+    "larger than the noise left there are shown. A colour change, not a diagnosis.",
     "ground_distance": "How far each place is from where the photos saw bare ground. Within "
     "10 m the heights are reliable; from 10 to 50 m usable but worth checking; beyond 50 m the "
     "ground under the canopy is guessed and heights may be off by metres (unless the ground "

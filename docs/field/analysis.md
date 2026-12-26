@@ -176,9 +176,22 @@ not the change. Dīvi:
    (1 higher, 2 lower), with the areas and volumes raised and lowered, and what turned into what:
    water to land, land to water, trees lost (and lower), trees gained.
 
+**Colours.** The same field looks different on two days (the sun's height, haze, the camera's
+exposure and white balance), so a colour index on each flight as it is changes with the light as
+much as with the plants. The earlier orthophoto is moved as the heights were, then its colours are
+matched to this flight's on the same unchanging ground: a straight line per band, earlier to now,
+fitted again without the worst-fitting tenth (relative radiometric normalisation on
+pseudo-invariant features; the gains, offsets and fit in the summary's `change.colour.match`).
+Then the plants' green chromatic coordinate (green over the sum of the bands, in percentage
+points) is compared; its spread on the unchanging ground times 1.96 is the level of detection.
+`analysis/change/greenness_change.tif` (the layer "Greenness change of the plants") and the area
+greener and paler. A colour change, not a diagnosis: greener may be growth, weeds or a wetter soil
+between the rows; paler, harvest, drought or disease alike.
+
 The level of detection is one number for the whole map; on steep or leafy ground the real noise
 is larger, so a small change in a crown is less sure than the same change on a road. Fly both
-flights with the same plan, and in the same season for crops and water levels.
+flights with the same plan, and in the same season for crops and water levels; near the same
+time of day helps the colours (the shadows fall the same way).
 
 ## Objects and numbers
 

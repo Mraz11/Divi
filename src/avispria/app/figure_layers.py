@@ -50,6 +50,17 @@ LAYERS: dict[str, LayerInfo] = {
         "higher now (grown, built, deposited)",
         centred=True,
     ),
+    "greenness_change": LayerInfo(
+        "Greenness change of the plants since the earlier flight",
+        "analysis/change/greenness_change.tif",
+        "continuous",
+        "diverging",
+        "points",
+        (2.0, 98.0),
+        "paler now (harvest, drought, disease alike)",
+        "greener now (growth, weeds, wetter soil alike)",
+        centred=True,
+    ),
     "ground_distance": LayerInfo(
         "Where heights can be trusted (distance to seen ground)",
         "analysis/ground_distance.tif",

@@ -26,6 +26,10 @@ def test_two_flights_are_compared_beyond_the_noise(tmp_path: Path) -> None:
     assert a["ok"] and a["dz_m"] == pytest.approx(0.3, abs=0.05) and a["lod_m"] < 0.2
     assert found["raised_m2"] > 0 and found["raised_m3"] > 0
     assert set(found["transitions"]) >= {"water_to_land_m2", "trees_lost_m2"}
+    colour = found["colour"]
+    assert colour["match"]["ok"] and colour["match"]["gains"][1] == pytest.approx(1.25, abs=0.05)
+    assert colour["lod_points"] is not None and colour["greener_m2"] >= 0
+    assert (root / CHANGE_DIR / "greenness_change.tif").is_file()
     with rasterio.open(root / CHANGE_DIR / "height_change.tif") as src:
         dz = src.read(1)
     assert np.nanmax(dz) > 5.0 and np.isnan(dz).any()  # small differences are not change
@@ -55,3 +59,10 @@ def test_the_change_map_is_coloured_alike_up_and_down() -> None:
     info = LAYERS["height_change"]
     assert info.limits(-0.5, 4.0) == (-4.0, 4.0) and info.unit == "m"
     assert LAYERS["chm"].limits(1.0, 20.0) == (1.0, 20.0)
+
+
+def test_the_greenness_change_layer_says_it_is_not_a_diagnosis() -> None:
+    from avispria.app.figure import LAYERS
+
+    info = LAYERS["greenness_change"]
+    assert info.centred and "alike" in info.low_text and "alike" in info.high_text

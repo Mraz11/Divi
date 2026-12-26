@@ -24,6 +24,8 @@ from avispria.adapters import safe_write
 from avispria.app import drawn_areas as D
 from avispria.app.labels_sources import results_of
 from avispria.core import change as C
+from avispria.core import colour_match as M
+from avispria.core import landcover as lc
 
 CHANGE_DIR = "analysis/change"
 COLOURS = {C.RAISED: (40, 110, 220), C.LOWERED: (220, 70, 40)}
@@ -83,6 +85,7 @@ def run_change(results: Path, earlier: Path) -> dict[str, Any]:
         for name in ("height_change.tif", "change.tif"):
             (out / name).unlink(missing_ok=True)
         return found | {"note": a.note}
+    colour = _colour(results, earlier, maps, a, classes_then, out)
     change = C.height_change(maps.dsm, before, a)
     _write(out / "height_change.tif", change.dz, maps, "float32", colours=False)
     _write(out / "change.tif", change.code, maps, "uint8", colours=True)
@@ -92,8 +95,39 @@ def run_change(results: Path, earlier: Path) -> dict[str, Any]:
         "raised_m3": round(change.raised_m3, 1),
         "lowered_m3": round(change.lowered_m3, 1),
         "transitions": C.transitions(classes_then, maps.classes, change.dz, cell),
+        "colour": colour,
         "method": "lined up on unchanging ground, changes beyond 1.96 x the spread left there "
         "(core/change.py)",
+    }
+
+
+PLANTS = (lc.GRASS, lc.SHRUB, lc.TREE)
+ORTHO = "odm_orthophoto/odm_orthophoto.tif"
+
+
+def _colour(results: Path, earlier: Path, maps: D.Maps, a: C.Alignment, classes_then: np.ndarray,
+            out: Path) -> dict[str, Any]:  # fmt: skip
+    """The plants' greenness then and now, the earlier colours matched to this flight's."""
+    path = results_of(earlier) / ORTHO
+    if not path.is_file():
+        return {"note": "no orthophoto in the earlier flight: colours not compared"}
+    rgb = D.read_layer(path, maps.crs, maps.grid, maps.classes.shape, (1, 2, 3),
+                       Resampling.average).astype(float)  # fmt: skip
+    then = np.dstack([C.moved(band, a.shift_rows, a.shift_cols) for band in rgb])
+    then[then.sum(axis=-1) <= 0] = np.nan
+    stable = C.stable_ground(classes_then, maps.classes)
+    match = M.fit_bands(maps.rgb, then, stable)
+    if not match.ok:
+        (out / "greenness_change.tif").unlink(missing_ok=True)
+        return {"match": _clean(asdict(match)), "note": match.note}
+    plants = np.isin(maps.classes, PLANTS) | np.isin(classes_then, PLANTS)
+    green = M.green_change(maps.rgb, M.matched(then, match), stable, plants, abs(maps.grid.a))
+    _write(out / "greenness_change.tif", green.dgcc, maps, "float32", colours=False)
+    return {
+        "match": _clean(asdict(match)),
+        "lod_points": None if green.lod != green.lod else green.lod,
+        "greener_m2": green.greener_m2,
+        "paler_m2": green.paler_m2,
     }
 
 
@@ -129,4 +163,14 @@ def describe_change(found: dict[str, Any]) -> list[str]:
         f"{t['land_to_water_m2']:,.0f} m2",
         f"Trees lost: {t['trees_lost_m2']:,.0f} m2; trees gained: {t['trees_gained_m2']:,.0f} m2",
     ]
+    colour = found.get("colour") or {}
+    if colour.get("note"):
+        lines.append(str(colour["note"]))
+    elif colour:
+        lines += [
+            str(colour["match"]["note"]),
+            f"Plants greener: {colour['greener_m2']:,.0f} m2; paler: {colour['paler_m2']:,.0f} "
+            f"m2 (green share changed by more than {colour['lod_points']} points; a colour "
+            "change, not a diagnosis)",
+        ]
     return lines

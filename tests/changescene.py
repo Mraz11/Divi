@@ -16,8 +16,9 @@ from forestscene import scene
 
 
 def two_flights(tmp_path: Path) -> tuple[Path, Path]:
-    """This flight, and an earlier one: the same maps, but a block 6 m lower then (it grew)
-    and the whole surface 0.3 m lower (the earlier flight's height error)."""
+    """This flight, and an earlier one: the same maps, but a block 6 m lower then (it grew),
+    the whole surface 0.3 m lower (the earlier flight's height error), and its colours duller
+    (another day's light)."""
     root, _ = scene(tmp_path / "now")
     run_analysis(root, "forest")
     with rasterio.open(root / "analysis" / "landcover.tif", "r+") as dst:
@@ -32,4 +33,7 @@ def two_flights(tmp_path: Path) -> tuple[Path, Path]:
         dsm = dsm - 0.3 + rng.normal(0, 0.02, dsm.shape).astype("float32")
         dsm[100:140, 100:140] -= 6.0
         dst.write(dsm, 1)
+    with rasterio.open(earlier / "odm_orthophoto" / "odm_orthophoto.tif", "r+") as dst:
+        rgb = dst.read([1, 2, 3]).astype("float32")
+        dst.write((rgb * 0.8).astype(dst.dtypes[0]), [1, 2, 3])  # a duller day
     return root, earlier.parent

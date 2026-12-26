@@ -1497,3 +1497,11 @@ Next: tilted passes in the planner and a ground-support confidence layer.
   `change`; CLI `divi change MAPS EARLIER`; Analyse tool "Compare with an earlier flight";
   layer `height_change` (`LayerInfo.centred`: colours centred on zero).
 - Not yet: M3C2 on point clouds, per-cell LoD, the change in the report.
+
+## Patch 0121: colours of two flights made comparable (2026-12-26)
+
+- `core/colour_match.py`: `fit_bands` (per-band line earlier -> now on stable ground, refitted
+  without the worst 10 %), `matched`, `green_change` (GCC points, LoD95 = 1.96 NMAD on stable).
+- `change_workflow._colour`: earlier orthophoto moved like the heights, matched, compared on
+  plants (grass, shrub, tree then or now) -> `analysis/change/greenness_change.tif`, summary
+  `change.colour`; layer `greenness_change` (centred).
